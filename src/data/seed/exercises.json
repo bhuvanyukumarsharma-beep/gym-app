@@ -1,0 +1,6147 @@
+{
+ "seedVersion": 2,
+ "generatedOn": "2026-11-11",
+ "source": "Gym App — Exercise Database sheet",
+ "muscleRegions": [
+  {
+   "id": "chest_upper",
+   "label": "Upper chest",
+   "view": "front",
+   "group": "chest",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "chest_lower",
+   "label": "Mid & lower chest",
+   "view": "front",
+   "group": "chest",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "delt_front",
+   "label": "Front delts",
+   "view": "front",
+   "group": "shoulders",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "delt_side",
+   "label": "Side delts",
+   "view": "both",
+   "group": "shoulders",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "delt_rear",
+   "label": "Rear delts",
+   "view": "back",
+   "group": "shoulders",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "rotator_cuff",
+   "label": "Rotator cuff",
+   "view": "back",
+   "group": "shoulders",
+   "targetMin": 4,
+   "targetMax": 8
+  },
+  {
+   "id": "biceps",
+   "label": "Biceps",
+   "view": "front",
+   "group": "arms",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "triceps",
+   "label": "Triceps",
+   "view": "back",
+   "group": "arms",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "forearms",
+   "label": "Forearms",
+   "view": "both",
+   "group": "arms",
+   "targetMin": 4,
+   "targetMax": 10
+  },
+  {
+   "id": "traps_upper",
+   "label": "Upper traps",
+   "view": "both",
+   "group": "back",
+   "targetMin": 4,
+   "targetMax": 10
+  },
+  {
+   "id": "upper_back",
+   "label": "Mid back",
+   "view": "back",
+   "group": "back",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "lats",
+   "label": "Lats",
+   "view": "back",
+   "group": "back",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "lower_back",
+   "label": "Lower back",
+   "view": "back",
+   "group": "back",
+   "targetMin": 4,
+   "targetMax": 8
+  },
+  {
+   "id": "abs",
+   "label": "Abs",
+   "view": "front",
+   "group": "core",
+   "targetMin": 6,
+   "targetMax": 12
+  },
+  {
+   "id": "obliques",
+   "label": "Obliques",
+   "view": "front",
+   "group": "core",
+   "targetMin": 4,
+   "targetMax": 10
+  },
+  {
+   "id": "hip_flexors",
+   "label": "Hip flexors",
+   "view": "front",
+   "group": "core",
+   "targetMin": 0,
+   "targetMax": 6
+  },
+  {
+   "id": "glutes",
+   "label": "Glutes",
+   "view": "back",
+   "group": "legs",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "abductors",
+   "label": "Outer hip",
+   "view": "back",
+   "group": "legs",
+   "targetMin": 4,
+   "targetMax": 10
+  },
+  {
+   "id": "adductors",
+   "label": "Inner thigh",
+   "view": "front",
+   "group": "legs",
+   "targetMin": 4,
+   "targetMax": 10
+  },
+  {
+   "id": "quads",
+   "label": "Quads",
+   "view": "front",
+   "group": "legs",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "hamstrings",
+   "label": "Hamstrings",
+   "view": "back",
+   "group": "legs",
+   "targetMin": 10,
+   "targetMax": 20
+  },
+  {
+   "id": "calves",
+   "label": "Calves",
+   "view": "back",
+   "group": "legs",
+   "targetMin": 8,
+   "targetMax": 16
+  },
+  {
+   "id": "tibialis",
+   "label": "Shins",
+   "view": "front",
+   "group": "legs",
+   "targetMin": 0,
+   "targetMax": 6
+  }
+ ],
+ "joints": [
+  {
+   "id": "neck",
+   "sided": false
+  },
+  {
+   "id": "lower_spine",
+   "sided": false
+  },
+  {
+   "id": "shoulder",
+   "sided": true
+  },
+  {
+   "id": "elbow",
+   "sided": true
+  },
+  {
+   "id": "wrist",
+   "sided": true
+  },
+  {
+   "id": "hip",
+   "sided": true
+  },
+  {
+   "id": "knee",
+   "sided": true
+  },
+  {
+   "id": "ankle",
+   "sided": true
+  }
+ ],
+ "exercises": [
+  {
+   "id": "barbell_bench_press",
+   "name": "Barbell Bench Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "barbell",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "chest_upper",
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "barbell.press_horizontal",
+   "cue": "Shoulder blades squeezed; bar touches lower chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "incline_barbell_press",
+   "name": "Incline Barbell Bench Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_incline",
+   "equipment": "barbell",
+   "primary": [
+    "chest_upper"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps",
+    "chest_lower"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "barbell.press_incline",
+   "cue": "Bench at about 30°; bar to upper chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "decline_barbell_press",
+   "name": "Decline Barbell Bench Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_decline",
+   "equipment": "barbell",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_front"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "barbell.press_decline",
+   "cue": "Feet locked in; bar to lower chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "decline_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "close_grip_bench_press",
+   "name": "Close-Grip Bench Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "barbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest_lower",
+    "delt_front"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow",
+    "wrist"
+   ],
+   "iconKey": "barbell.press_horizontal",
+   "cue": "Hands shoulder-width; elbows tucked",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "floor_press",
+   "name": "Barbell Floor Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "barbell",
+   "primary": [
+    "chest_lower",
+    "triceps"
+   ],
+   "secondary": [
+    "delt_front"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "barbell.press_horizontal",
+   "cue": "Pause elbows on the floor, then press; shoulder-friendly",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat",
+    "barbell"
+   ]
+  },
+  {
+   "id": "dumbbell_bench_press",
+   "name": "Dumbbell Bench Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "chest_upper",
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.press_horizontal",
+   "cue": "Lower to chest level; press up and slightly in",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "incline_dumbbell_press",
+   "name": "Incline Dumbbell Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_incline",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest_upper"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.press_incline",
+   "cue": "Bench at about 30°; elbows about 45° from body",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "decline_dumbbell_press",
+   "name": "Decline Dumbbell Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_decline",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_front"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.press_decline",
+   "cue": "Slight decline; press over lower chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "decline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "dumbbell_squeeze_press",
+   "name": "Dumbbell Squeeze (Hex) Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_front"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.press_horizontal",
+   "cue": "Press the dumbbells together for the whole rep",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "smith_bench_press",
+   "name": "Smith Machine Bench Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "smith",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "chest_upper",
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "smith.press_horizontal",
+   "cue": "Bench placed so the bar lands on mid-chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "smith",
+    "flat_bench"
+   ]
+  },
+  {
+   "id": "smith_incline_press",
+   "name": "Smith Machine Incline Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_incline",
+   "equipment": "smith",
+   "primary": [
+    "chest_upper"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "smith.press_incline",
+   "cue": "Bar lands on upper chest at about 30°",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "smith",
+    "incline_bench"
+   ]
+  },
+  {
+   "id": "machine_chest_press",
+   "name": "Machine Chest Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "machine",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "machine.press_horizontal",
+   "cue": "Seat so handles sit at mid-chest height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "chest_press_machine"
+   ]
+  },
+  {
+   "id": "incline_machine_press",
+   "name": "Incline Machine Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_incline",
+   "equipment": "machine",
+   "primary": [
+    "chest_upper"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "machine.press_incline",
+   "cue": "Handles start at upper-chest height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "chest_press_machine"
+   ]
+  },
+  {
+   "id": "plate_loaded_chest_press",
+   "name": "Plate-Loaded Chest Press (Hammer Strength)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_horizontal",
+   "equipment": "plate_machine",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "plate_machine.press_horizontal",
+   "cue": "Log the total plates on both arms",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "plate_loaded_machine"
+   ]
+  },
+  {
+   "id": "pec_deck",
+   "name": "Pec Deck (Machine Fly)",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "fly",
+   "equipment": "machine",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "chest_upper",
+    "delt_front"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "machine.fly",
+   "cue": "Soft elbows; squeeze hands together",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pec_deck"
+   ]
+  },
+  {
+   "id": "dumbbell_fly",
+   "name": "Dumbbell Fly",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "fly",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "delt_front",
+    "chest_upper"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.fly",
+   "cue": "Wide arc; stop at a comfortable stretch",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "incline_dumbbell_fly",
+   "name": "Incline Dumbbell Fly",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "fly",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest_upper"
+   ],
+   "secondary": [
+    "delt_front"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.fly",
+   "cue": "Bench at about 30°; wide arc",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "cable_crossover_high_low",
+   "name": "Cable Crossover (High to Low)",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "fly",
+   "equipment": "cable",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "delt_front"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.fly",
+   "cue": "Pulleys high; hands meet at hip level",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_crossover"
+   ]
+  },
+  {
+   "id": "cable_fly_mid",
+   "name": "Cable Fly (Mid Height)",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "fly",
+   "equipment": "cable",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "chest_upper",
+    "delt_front"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.fly",
+   "cue": "Pulleys at chest height; hands meet in front",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_crossover"
+   ]
+  },
+  {
+   "id": "cable_fly_low_high",
+   "name": "Low-to-High Cable Fly",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "fly",
+   "equipment": "cable",
+   "primary": [
+    "chest_upper"
+   ],
+   "secondary": [
+    "delt_front"
+   ],
+   "repMin": 12,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.fly",
+   "cue": "Pulleys low; hands meet at chin height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_crossover"
+   ]
+  },
+  {
+   "id": "push_up",
+   "name": "Push-Up",
+   "day": "push",
+   "category": "compound",
+   "pattern": "pushup",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps",
+    "abs"
+   ],
+   "repMin": 8,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": 0.64,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist"
+   ],
+   "iconKey": "bodyweight.pushup",
+   "cue": "Body in a straight line; chest close to the floor",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "incline_push_up",
+   "name": "Incline Push-Up (Hands Elevated)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "pushup",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": 0.55,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist"
+   ],
+   "iconKey": "bodyweight.pushup",
+   "cue": "Hands on a bench; easier version",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench"
+   ]
+  },
+  {
+   "id": "decline_push_up",
+   "name": "Decline Push-Up (Feet Elevated)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "pushup",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest_upper"
+   ],
+   "secondary": [
+    "delt_front",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": 0.7,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist",
+    "shoulder"
+   ],
+   "iconKey": "bodyweight.pushup",
+   "cue": "Feet on a bench; harder version",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench"
+   ]
+  },
+  {
+   "id": "diamond_push_up",
+   "name": "Close-Grip (Diamond) Push-Up",
+   "day": "push",
+   "category": "compound",
+   "pattern": "pushup",
+   "equipment": "bodyweight",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest_lower",
+    "delt_front"
+   ],
+   "repMin": 8,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": 0.64,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist",
+    "elbow"
+   ],
+   "iconKey": "bodyweight.pushup",
+   "cue": "Hands under chest; elbows close to body",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "chest_dip",
+   "name": "Chest Dip (Leaning Forward)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "dip",
+   "equipment": "bodyweight",
+   "primary": [
+    "chest_lower"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_front"
+   ],
+   "repMin": 6,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "bodyweight",
+   "bwFactor": 1.0,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "bodyweight.dip",
+   "cue": "Lean forward; stop when shoulders feel stretched",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dip_station"
+   ]
+  },
+  {
+   "id": "assisted_dip",
+   "name": "Assisted Dip (Machine)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "dip",
+   "equipment": "machine",
+   "primary": [
+    "chest_lower",
+    "triceps"
+   ],
+   "secondary": [
+    "delt_front"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "assisted",
+   "bwFactor": 1.0,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "machine.dip",
+   "cue": "Progress by lowering the assist weight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "assist_machine"
+   ]
+  },
+  {
+   "id": "dumbbell_pullover",
+   "name": "Dumbbell Pullover",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "straight_arm",
+   "equipment": "dumbbell",
+   "primary": [
+    "chest_lower",
+    "lats"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.straight_arm",
+   "cue": "One dumbbell, both hands; soft elbows",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "landmine_press",
+   "name": "Landmine Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_incline",
+   "equipment": "landmine",
+   "primary": [
+    "delt_front",
+    "chest_upper"
+   ],
+   "secondary": [
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "landmine.press_incline",
+   "cue": "Press up and forward; ribs down; shoulder-friendly",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "landmine"
+   ]
+  },
+  {
+   "id": "overhead_press",
+   "name": "Standing Barbell Overhead Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "barbell",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps",
+    "chest_upper",
+    "traps_upper",
+    "abs"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "lower_spine"
+   ],
+   "iconKey": "barbell.press_vertical",
+   "cue": "Glutes tight; bar over mid-foot at the top",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "seated_barbell_press",
+   "name": "Seated Barbell Shoulder Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "barbell",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "barbell.press_vertical",
+   "cue": "Back against the pad; bar to chin height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "behind_neck_press",
+   "name": "Behind-the-Neck Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "barbell",
+   "primary": [
+    "delt_front",
+    "delt_side"
+   ],
+   "secondary": [
+    "triceps",
+    "traps_upper"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "neck"
+   ],
+   "iconKey": "barbell.press_vertical",
+   "cue": "Only with good shoulder mobility; keep it light",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "push_press",
+   "name": "Push Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "barbell",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps",
+    "quads",
+    "glutes"
+   ],
+   "repMin": 4,
+   "repMax": 8,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "lower_spine"
+   ],
+   "iconKey": "barbell.press_vertical",
+   "cue": "Short knee dip, drive with legs, press to lockout",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "z_press",
+   "name": "Z Press (Seated on Floor)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "barbell",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps",
+    "abs"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "barbell.press_vertical",
+   "cue": "Sit tall, legs straight, no back support",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat",
+    "barbell"
+   ]
+  },
+  {
+   "id": "dumbbell_shoulder_press",
+   "name": "Seated Dumbbell Shoulder Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "dumbbell",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.press_vertical",
+   "cue": "Lower to ear level; press up without clanking",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "arnold_press",
+   "name": "Arnold Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "dumbbell",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.press_vertical",
+   "cue": "Rotate palms from facing you to facing forward",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "machine_shoulder_press",
+   "name": "Machine Shoulder Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "machine",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "machine.press_vertical",
+   "cue": "Handles start at shoulder height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "shoulder_press_machine"
+   ]
+  },
+  {
+   "id": "smith_shoulder_press",
+   "name": "Smith Machine Shoulder Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "smith",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "delt_side",
+    "triceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "smith.press_vertical",
+   "cue": "Bench upright; bar to chin height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "smith",
+    "incline_bench"
+   ]
+  },
+  {
+   "id": "pike_push_up",
+   "name": "Pike Push-Up",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "bodyweight",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_side",
+    "chest_upper"
+   ],
+   "repMin": 6,
+   "repMax": 15,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "wrist"
+   ],
+   "iconKey": "bodyweight.press_vertical",
+   "cue": "Hips high; head moves between the hands",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "handstand_push_up",
+   "name": "Handstand Push-Up (Wall)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "press_vertical",
+   "equipment": "bodyweight",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_side",
+    "traps_upper"
+   ],
+   "repMin": 3,
+   "repMax": 10,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "wrist",
+    "neck"
+   ],
+   "iconKey": "bodyweight.press_vertical",
+   "cue": "Advanced; use a soft pad under the head",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "dumbbell_lateral_raise",
+   "name": "Dumbbell Lateral Raise",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "raise_lateral",
+   "equipment": "dumbbell",
+   "primary": [
+    "delt_side"
+   ],
+   "secondary": [
+    "traps_upper",
+    "delt_front"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 1,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.raise_lateral",
+   "cue": "Lead with elbows; stop at shoulder height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "cable_lateral_raise",
+   "name": "Cable Lateral Raise",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "raise_lateral",
+   "equipment": "cable",
+   "primary": [
+    "delt_side"
+   ],
+   "secondary": [
+    "traps_upper"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.raise_lateral",
+   "cue": "One arm at a time; slow lowering",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "machine_lateral_raise",
+   "name": "Machine Lateral Raise",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "raise_lateral",
+   "equipment": "machine",
+   "primary": [
+    "delt_side"
+   ],
+   "secondary": [
+    "traps_upper"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "machine.raise_lateral",
+   "cue": "Pads on outer arms; pause at the top",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "lateral_raise_machine"
+   ]
+  },
+  {
+   "id": "dumbbell_front_raise",
+   "name": "Dumbbell Front Raise",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "raise_front",
+   "equipment": "dumbbell",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "chest_upper",
+    "delt_side"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.raise_front",
+   "cue": "Raise to eye level; no swinging",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "plate_front_raise",
+   "name": "Plate Front Raise",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "raise_front",
+   "equipment": "plate",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "chest_upper",
+    "delt_side"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "plate.raise_front",
+   "cue": "Hold the plate at 3 and 9 o'clock",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "plates"
+   ]
+  },
+  {
+   "id": "cable_front_raise",
+   "name": "Cable Front Raise",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "raise_front",
+   "equipment": "cable",
+   "primary": [
+    "delt_front"
+   ],
+   "secondary": [
+    "chest_upper"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.raise_front",
+   "cue": "Cable between the legs; raise to eye level",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "barbell_upright_row",
+   "name": "Upright Row (Barbell or EZ-Bar)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "row_upright",
+   "equipment": "barbell",
+   "primary": [
+    "delt_side",
+    "traps_upper"
+   ],
+   "secondary": [
+    "delt_front",
+    "biceps"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "wrist"
+   ],
+   "iconKey": "barbell.row_upright",
+   "cue": "Hands at least shoulder-width; elbows no higher than shoulders",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "cable_upright_row",
+   "name": "Cable Upright Row",
+   "day": "push",
+   "category": "compound",
+   "pattern": "row_upright",
+   "equipment": "cable",
+   "primary": [
+    "delt_side",
+    "traps_upper"
+   ],
+   "secondary": [
+    "delt_front",
+    "biceps"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.row_upright",
+   "cue": "Wide grip; elbows lead",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "rope_pushdown",
+   "name": "Triceps Rope Pushdown",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "cable.elbow_extension",
+   "cue": "Elbows pinned to sides; spread the rope at the bottom",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "bar_pushdown",
+   "name": "Triceps Pushdown (Straight or V-Bar)",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "cable.elbow_extension",
+   "cue": "Elbows still; full lockout",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "reverse_grip_pushdown",
+   "name": "Reverse-Grip Pushdown",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 12,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow",
+    "wrist"
+   ],
+   "iconKey": "cable.elbow_extension",
+   "cue": "Palms up; wrists straight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "overhead_cable_extension",
+   "name": "Overhead Cable Triceps Extension",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow",
+    "shoulder"
+   ],
+   "iconKey": "cable.elbow_extension",
+   "cue": "Face away from the cable; elbows by ears",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "overhead_dumbbell_extension",
+   "name": "Overhead Dumbbell Triceps Extension",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "dumbbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow",
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.elbow_extension",
+   "cue": "One dumbbell, both hands; lower behind head",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "ez_skull_crusher",
+   "name": "EZ-Bar Skull Crusher",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "ez_bar",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "ez_bar.elbow_extension",
+   "cue": "Lower to forehead or just behind; upper arms still",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "ez_bar"
+   ]
+  },
+  {
+   "id": "dumbbell_lying_extension",
+   "name": "Dumbbell Lying Triceps Extension",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "dumbbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "dumbbell.elbow_extension",
+   "cue": "Palms facing; lower beside the head",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "dumbbell_kickback",
+   "name": "Dumbbell Triceps Kickback",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "dumbbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "delt_rear"
+   ],
+   "repMin": 12,
+   "repMax": 15,
+   "incrementKg": 1,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "dumbbell.elbow_extension",
+   "cue": "Upper arm parallel to floor; straighten fully",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "cable_kickback_triceps",
+   "name": "Cable Triceps Kickback",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "cable",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 12,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "cable.elbow_extension",
+   "cue": "Hinge forward; extend arm back fully",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "bench_dip",
+   "name": "Bench Dip",
+   "day": "push",
+   "category": "compound",
+   "pattern": "dip",
+   "equipment": "bodyweight",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "delt_front",
+    "chest_lower"
+   ],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "bodyweight.dip",
+   "cue": "Hips close to the bench; partial depth",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench"
+   ]
+  },
+  {
+   "id": "triceps_dip",
+   "name": "Triceps Dip (Upright)",
+   "day": "push",
+   "category": "compound",
+   "pattern": "dip",
+   "equipment": "bodyweight",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest_lower",
+    "delt_front"
+   ],
+   "repMin": 6,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "bodyweight",
+   "bwFactor": 1.0,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "elbow"
+   ],
+   "iconKey": "bodyweight.dip",
+   "cue": "Torso upright; elbows travel back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dip_station"
+   ]
+  },
+  {
+   "id": "seated_dip_machine",
+   "name": "Seated Dip Machine",
+   "day": "push",
+   "category": "compound",
+   "pattern": "dip",
+   "equipment": "machine",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest_lower",
+    "delt_front"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "machine.dip",
+   "cue": "Sit tall; press handles to full lockout",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dip_machine"
+   ]
+  },
+  {
+   "id": "machine_triceps_extension",
+   "name": "Machine Triceps Extension",
+   "day": "push",
+   "category": "isolation",
+   "pattern": "elbow_extension",
+   "equipment": "machine",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "machine.elbow_extension",
+   "cue": "Elbows lined up with the machine's pivot",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "arm_machine"
+   ]
+  },
+  {
+   "id": "jm_press",
+   "name": "JM Press",
+   "day": "push",
+   "category": "compound",
+   "pattern": "elbow_extension",
+   "equipment": "barbell",
+   "primary": [
+    "triceps"
+   ],
+   "secondary": [
+    "chest_lower"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow",
+    "wrist"
+   ],
+   "iconKey": "barbell.elbow_extension",
+   "cue": "Advanced: half skull-crusher, half close-grip press",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "pull_up",
+   "name": "Pull-Up",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pullup",
+   "equipment": "bodyweight",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "upper_back",
+    "biceps",
+    "delt_rear",
+    "forearms"
+   ],
+   "repMin": 5,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "bodyweight",
+   "bwFactor": 1.0,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder",
+    "elbow"
+   ],
+   "iconKey": "bodyweight.pullup",
+   "cue": "Dead hang to chin over bar; chest up",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pullup_bar"
+   ]
+  },
+  {
+   "id": "chin_up",
+   "name": "Chin-Up",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pullup",
+   "equipment": "bodyweight",
+   "primary": [
+    "lats",
+    "biceps"
+   ],
+   "secondary": [
+    "upper_back",
+    "forearms"
+   ],
+   "repMin": 5,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "bodyweight",
+   "bwFactor": 1.0,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "bodyweight.pullup",
+   "cue": "Palms facing you; pull chest to bar",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pullup_bar"
+   ]
+  },
+  {
+   "id": "neutral_grip_pull_up",
+   "name": "Neutral-Grip Pull-Up",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pullup",
+   "equipment": "bodyweight",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back",
+    "forearms"
+   ],
+   "repMin": 5,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "bodyweight",
+   "bwFactor": 1.0,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.pullup",
+   "cue": "Palms facing each other; easiest grip on shoulders",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pullup_bar"
+   ]
+  },
+  {
+   "id": "assisted_pull_up",
+   "name": "Assisted Pull-Up (Machine)",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pullup",
+   "equipment": "machine",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "upper_back",
+    "biceps",
+    "delt_rear"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "assisted",
+   "bwFactor": 1.0,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "machine.pullup",
+   "cue": "Progress by lowering the assist weight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "assist_machine"
+   ]
+  },
+  {
+   "id": "lat_pulldown",
+   "name": "Lat Pulldown (Wide Grip)",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pulldown",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "upper_back",
+    "biceps",
+    "delt_rear"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.pulldown",
+   "cue": "Pull bar to upper chest; slight lean back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "lat_pulldown"
+   ]
+  },
+  {
+   "id": "close_grip_pulldown",
+   "name": "Close-Grip Pulldown (V-Handle)",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pulldown",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps",
+    "upper_back"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.pulldown",
+   "cue": "Elbows drive down to the ribs",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "lat_pulldown"
+   ]
+  },
+  {
+   "id": "underhand_pulldown",
+   "name": "Underhand (Reverse-Grip) Pulldown",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pulldown",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "cable.pulldown",
+   "cue": "Shoulder-width, palms facing you",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "lat_pulldown"
+   ]
+  },
+  {
+   "id": "single_arm_pulldown",
+   "name": "Single-Arm Cable Pulldown",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pulldown",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "biceps"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "cable.pulldown",
+   "cue": "Drive the elbow down toward the hip",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "lat_pulldown"
+   ]
+  },
+  {
+   "id": "straight_arm_pulldown",
+   "name": "Straight-Arm Pulldown",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "straight_arm",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "triceps",
+    "delt_rear"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.straight_arm",
+   "cue": "Arms nearly straight; sweep the bar to the thighs",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "machine_high_row",
+   "name": "Machine High Row (Plate-Loaded)",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "pulldown",
+   "equipment": "plate_machine",
+   "primary": [
+    "lats",
+    "upper_back"
+   ],
+   "secondary": [
+    "biceps",
+    "delt_rear"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "plate_machine.pulldown",
+   "cue": "Chest on the pad; pull elbows down and back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "plate_loaded_machine"
+   ]
+  },
+  {
+   "id": "barbell_row",
+   "name": "Barbell Bent-Over Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "barbell",
+   "primary": [
+    "lats",
+    "upper_back"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps",
+    "lower_back",
+    "forearms"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.row",
+   "cue": "Hinge to about 45°; pull to lower ribs",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "pendlay_row",
+   "name": "Pendlay Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "barbell",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps",
+    "lower_back"
+   ],
+   "repMin": 5,
+   "repMax": 8,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.row",
+   "cue": "Torso near parallel; bar returns to the floor each rep",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "underhand_barbell_row",
+   "name": "Underhand Barbell Row (Yates Row)",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "barbell",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "upper_back",
+    "biceps",
+    "lower_back"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine",
+    "elbow"
+   ],
+   "iconKey": "barbell.row",
+   "cue": "More upright torso; pull to belly button",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "t_bar_row",
+   "name": "T-Bar Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "landmine",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps",
+    "lower_back"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "landmine.row",
+   "cue": "Flat back; pull handle to chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "landmine"
+   ]
+  },
+  {
+   "id": "chest_supported_t_bar_row",
+   "name": "Chest-Supported T-Bar Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "plate_machine",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "plate_machine.row",
+   "cue": "Chest stays on the pad; no lower-back strain",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "tbar_row_machine"
+   ]
+  },
+  {
+   "id": "one_arm_dumbbell_row",
+   "name": "Single-Arm Dumbbell Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "dumbbell",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "upper_back",
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "dumbbell.row",
+   "cue": "Pull elbow toward the hip; flat back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "chest_supported_dumbbell_row",
+   "name": "Chest-Supported Dumbbell Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "dumbbell",
+   "primary": [
+    "upper_back"
+   ],
+   "secondary": [
+    "lats",
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.row",
+   "cue": "Chest on an incline bench; squeeze shoulder blades",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "seal_row",
+   "name": "Seal Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "barbell",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "barbell.row",
+   "cue": "Lie face down on a high bench; no body swing",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "seated_cable_row",
+   "name": "Seated Cable Row (V-Handle)",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "cable",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.row",
+   "cue": "Chest up; squeeze shoulder blades at the end",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "seated_row_cable"
+   ]
+  },
+  {
+   "id": "wide_grip_cable_row",
+   "name": "Wide-Grip Cable Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "cable",
+   "primary": [
+    "upper_back"
+   ],
+   "secondary": [
+    "delt_rear",
+    "lats",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.row",
+   "cue": "Elbows flared about 45°; pull to upper abs",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "seated_row_cable"
+   ]
+  },
+  {
+   "id": "single_arm_cable_row",
+   "name": "Single-Arm Cable Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "cable",
+   "primary": [
+    "lats"
+   ],
+   "secondary": [
+    "upper_back",
+    "biceps"
+   ],
+   "repMin": 10,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "cable.row",
+   "cue": "Let the shoulder reach forward, then row",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "seated_row_cable"
+   ]
+  },
+  {
+   "id": "machine_row",
+   "name": "Seated Machine Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "machine",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "machine.row",
+   "cue": "Chest on the pad; pause with elbows back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "row_machine"
+   ]
+  },
+  {
+   "id": "plate_loaded_row",
+   "name": "Plate-Loaded Row (Hammer Strength)",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "plate_machine",
+   "primary": [
+    "upper_back",
+    "lats"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "plate_machine.row",
+   "cue": "Log the total plates on both arms",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "plate_loaded_machine"
+   ]
+  },
+  {
+   "id": "meadows_row",
+   "name": "Meadows Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "landmine",
+   "primary": [
+    "lats",
+    "upper_back"
+   ],
+   "secondary": [
+    "delt_rear",
+    "biceps",
+    "forearms"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "landmine.row",
+   "cue": "Staggered stance; grip the bar end overhand",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "landmine"
+   ]
+  },
+  {
+   "id": "inverted_row",
+   "name": "Inverted Row",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "row",
+   "equipment": "bodyweight",
+   "primary": [
+    "upper_back"
+   ],
+   "secondary": [
+    "lats",
+    "delt_rear",
+    "biceps"
+   ],
+   "repMin": 8,
+   "repMax": 15,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.row",
+   "cue": "Body straight; pull chest to the bar",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack"
+   ]
+  },
+  {
+   "id": "deadlift",
+   "name": "Conventional Deadlift",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "primary": [
+    "glutes",
+    "hamstrings",
+    "lower_back"
+   ],
+   "secondary": [
+    "quads",
+    "traps_upper",
+    "upper_back",
+    "lats",
+    "forearms"
+   ],
+   "repMin": 4,
+   "repMax": 8,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.hinge",
+   "cue": "Bar over mid-foot; push the floor away; neutral back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "sumo_deadlift",
+   "name": "Sumo Deadlift",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "primary": [
+    "glutes",
+    "quads",
+    "adductors"
+   ],
+   "secondary": [
+    "hamstrings",
+    "lower_back",
+    "traps_upper",
+    "forearms"
+   ],
+   "repMin": 4,
+   "repMax": 8,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine",
+    "hip"
+   ],
+   "iconKey": "barbell.hinge",
+   "cue": "Wide stance; knees out; chest up",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "trap_bar_deadlift",
+   "name": "Trap-Bar Deadlift",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "trap_bar",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "lower_back",
+    "traps_upper",
+    "forearms"
+   ],
+   "repMin": 5,
+   "repMax": 8,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "trap_bar.hinge",
+   "cue": "Stand in the centre; drive up through the legs",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "trap_bar"
+   ]
+  },
+  {
+   "id": "rack_pull",
+   "name": "Rack Pull",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "primary": [
+    "lower_back",
+    "traps_upper",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "upper_back",
+    "forearms"
+   ],
+   "repMin": 4,
+   "repMax": 8,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.hinge",
+   "cue": "Bar starts at knee height; lock hips and shoulders together",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "barbell_shrug",
+   "name": "Barbell Shrug",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "shrug",
+   "equipment": "barbell",
+   "primary": [
+    "traps_upper"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "neck"
+   ],
+   "iconKey": "barbell.shrug",
+   "cue": "Straight up, pause at the top; no rolling",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "dumbbell_shrug",
+   "name": "Dumbbell Shrug",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "shrug",
+   "equipment": "dumbbell",
+   "primary": [
+    "traps_upper"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "neck"
+   ],
+   "iconKey": "dumbbell.shrug",
+   "cue": "Arms hang straight; shoulders to ears",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "machine_shrug",
+   "name": "Machine or Smith Shrug",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "shrug",
+   "equipment": "smith",
+   "primary": [
+    "traps_upper"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "neck"
+   ],
+   "iconKey": "smith.shrug",
+   "cue": "Pause one second at the top",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "smith"
+   ]
+  },
+  {
+   "id": "farmers_walk",
+   "name": "Farmer's Walk",
+   "day": "pull",
+   "category": "compound",
+   "pattern": "carry",
+   "equipment": "dumbbell",
+   "primary": [
+    "forearms",
+    "traps_upper"
+   ],
+   "secondary": [
+    "abs",
+    "obliques"
+   ],
+   "repMin": 20,
+   "repMax": 40,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "distance_m",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.carry",
+   "cue": "Tall posture; short quick steps",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "face_pull",
+   "name": "Face Pull",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "face_pull",
+   "equipment": "cable",
+   "primary": [
+    "delt_rear",
+    "rotator_cuff"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.face_pull",
+   "cue": "Pull rope to forehead; thumbs point back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "reverse_pec_deck",
+   "name": "Reverse Pec Deck",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "rear_fly",
+   "equipment": "machine",
+   "primary": [
+    "delt_rear"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "machine.rear_fly",
+   "cue": "Arms nearly straight; sweep back, not down",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pec_deck"
+   ]
+  },
+  {
+   "id": "rear_delt_dumbbell_fly",
+   "name": "Bent-Over Dumbbell Rear Delt Fly",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "rear_fly",
+   "equipment": "dumbbell",
+   "primary": [
+    "delt_rear"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 1,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.rear_fly",
+   "cue": "Hinge forward; lead with the elbows",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "cable_rear_delt_fly",
+   "name": "Cable Rear Delt Fly",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "rear_fly",
+   "equipment": "cable",
+   "primary": [
+    "delt_rear"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.rear_fly",
+   "cue": "Cross the cables; pull out wide at shoulder height",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_crossover"
+   ]
+  },
+  {
+   "id": "incline_y_raise",
+   "name": "Incline Y-Raise",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "raise_y",
+   "equipment": "dumbbell",
+   "primary": [
+    "upper_back"
+   ],
+   "secondary": [
+    "delt_rear",
+    "delt_side"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 1,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.raise_y",
+   "cue": "Chest on an incline bench; raise arms into a Y",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "band_pull_apart",
+   "name": "Band Pull-Apart",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "rear_fly",
+   "equipment": "band",
+   "primary": [
+    "delt_rear"
+   ],
+   "secondary": [
+    "upper_back"
+   ],
+   "repMin": 15,
+   "repMax": 25,
+   "incrementKg": null,
+   "loadType": "band",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "band.rear_fly",
+   "cue": "Arms straight; pull band to chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "band"
+   ]
+  },
+  {
+   "id": "cable_external_rotation",
+   "name": "Cable External Rotation",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "external_rotation",
+   "equipment": "cable",
+   "primary": [
+    "rotator_cuff"
+   ],
+   "secondary": [
+    "delt_rear"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "cable.external_rotation",
+   "cue": "Elbow tucked at side; rotate forearm out slowly",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "side_lying_external_rotation",
+   "name": "Side-Lying Dumbbell External Rotation",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "external_rotation",
+   "equipment": "dumbbell",
+   "primary": [
+    "rotator_cuff"
+   ],
+   "secondary": [
+    "delt_rear"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 1,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.external_rotation",
+   "cue": "Towel under the elbow; light weight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "barbell_curl",
+   "name": "Barbell Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "barbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow",
+    "wrist"
+   ],
+   "iconKey": "barbell.elbow_flexion",
+   "cue": "Elbows by your sides; no swinging",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "ez_bar_curl",
+   "name": "EZ-Bar Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "ez_bar",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "ez_bar.elbow_flexion",
+   "cue": "Angled grip is easier on the wrists",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "ez_bar"
+   ]
+  },
+  {
+   "id": "dumbbell_curl",
+   "name": "Dumbbell Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.elbow_flexion",
+   "cue": "Turn palms up as you curl",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "hammer_curl",
+   "name": "Hammer Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps",
+    "forearms"
+   ],
+   "secondary": [],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.elbow_flexion",
+   "cue": "Palms face each other the whole time",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "incline_dumbbell_curl",
+   "name": "Incline Dumbbell Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 10,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "dumbbell.elbow_flexion",
+   "cue": "Arms hang behind the body for a big stretch",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "preacher_curl",
+   "name": "Preacher Curl (EZ-Bar)",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "ez_bar",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "elbow"
+   ],
+   "iconKey": "ez_bar.elbow_flexion",
+   "cue": "Don't bounce out of the bottom",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "preacher_bench",
+    "ez_bar"
+   ]
+  },
+  {
+   "id": "machine_biceps_curl",
+   "name": "Machine Biceps Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "machine",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "machine.elbow_flexion",
+   "cue": "Elbows lined up with the pivot",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "arm_machine"
+   ]
+  },
+  {
+   "id": "concentration_curl",
+   "name": "Concentration Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "dumbbell.elbow_flexion",
+   "cue": "Elbow braced on inner thigh",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "cable_curl",
+   "name": "Cable Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "cable",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.elbow_flexion",
+   "cue": "Constant tension; elbows still",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "bayesian_curl",
+   "name": "Bayesian Cable Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "cable",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "cable.elbow_flexion",
+   "cue": "Face away from the cable; arm starts behind the body",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "spider_curl",
+   "name": "Spider Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.elbow_flexion",
+   "cue": "Chest on an incline bench; arms hang straight down",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "incline_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "reverse_curl",
+   "name": "Reverse-Grip Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "ez_bar",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [
+    "biceps"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist",
+    "elbow"
+   ],
+   "iconKey": "ez_bar.elbow_flexion",
+   "cue": "Palms down; wrists straight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "ez_bar"
+   ]
+  },
+  {
+   "id": "cable_rope_hammer_curl",
+   "name": "Cable Rope Hammer Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "cable",
+   "primary": [
+    "biceps",
+    "forearms"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.elbow_flexion",
+   "cue": "Neutral grip on the rope; elbows still",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "zottman_curl",
+   "name": "Zottman Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "elbow_flexion",
+   "equipment": "dumbbell",
+   "primary": [
+    "biceps",
+    "forearms"
+   ],
+   "secondary": [],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "dumbbell.elbow_flexion",
+   "cue": "Curl palms up, lower palms down",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "wrist_curl",
+   "name": "Wrist Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "wrist",
+   "equipment": "barbell",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [],
+   "repMin": 15,
+   "repMax": 20,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist"
+   ],
+   "iconKey": "barbell.wrist",
+   "cue": "Forearms on a bench, palms up",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "reverse_wrist_curl",
+   "name": "Reverse Wrist Curl",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "wrist",
+   "equipment": "dumbbell",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [],
+   "repMin": 15,
+   "repMax": 20,
+   "incrementKg": 1,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist"
+   ],
+   "iconKey": "dumbbell.wrist",
+   "cue": "Palms down; small range, slow",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "wrist_roller",
+   "name": "Wrist Roller",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "wrist",
+   "equipment": "plate",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [
+    "delt_front"
+   ],
+   "repMin": 2,
+   "repMax": 4,
+   "incrementKg": 1.25,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "wrist"
+   ],
+   "iconKey": "plate.wrist",
+   "cue": "Arms out straight; roll the weight up and down",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "wrist_roller"
+   ]
+  },
+  {
+   "id": "dead_hang",
+   "name": "Dead Hang",
+   "day": "pull",
+   "category": "isolation",
+   "pattern": "hang",
+   "equipment": "bodyweight",
+   "primary": [
+    "forearms"
+   ],
+   "secondary": [
+    "lats"
+   ],
+   "repMin": 20,
+   "repMax": 60,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": 1.0,
+   "measure": "time_s",
+   "unilateral": false,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "bodyweight.hang",
+   "cue": "Relaxed shoulders; hold as long as grip allows",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pullup_bar"
+   ]
+  },
+  {
+   "id": "back_squat",
+   "name": "Barbell Back Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "barbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "hamstrings",
+    "lower_back"
+   ],
+   "repMin": 5,
+   "repMax": 8,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee",
+    "lower_spine",
+    "hip"
+   ],
+   "iconKey": "barbell.squat",
+   "cue": "Hips and knees bend together; knees track over toes",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "front_squat",
+   "name": "Front Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "barbell",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "upper_back",
+    "abs",
+    "adductors"
+   ],
+   "repMin": 5,
+   "repMax": 8,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee",
+    "wrist"
+   ],
+   "iconKey": "barbell.squat",
+   "cue": "Elbows high; upright torso",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "smith_squat",
+   "name": "Smith Machine Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "smith",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "smith.squat",
+   "cue": "Feet slightly forward of the bar",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "smith"
+   ]
+  },
+  {
+   "id": "hack_squat",
+   "name": "Hack Squat (Machine)",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "plate_machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "adductors"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "plate_machine.squat",
+   "cue": "Back flat on the pad; deep, controlled reps",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "hack_squat"
+   ]
+  },
+  {
+   "id": "pendulum_squat",
+   "name": "Pendulum Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "plate_machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "plate_machine.squat",
+   "cue": "Let knees travel forward; full depth",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pendulum_squat"
+   ]
+  },
+  {
+   "id": "belt_squat",
+   "name": "Belt Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "plate_machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "plate_machine.squat",
+   "cue": "Load hangs from the hips; spares the spine",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "belt_squat"
+   ]
+  },
+  {
+   "id": "goblet_squat",
+   "name": "Goblet Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "adductors",
+    "abs"
+   ],
+   "repMin": 8,
+   "repMax": 15,
+   "incrementKg": 2,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "dumbbell.squat",
+   "cue": "Hold one dumbbell at the chest; sit between the heels",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "leg_press",
+   "name": "Leg Press (45°)",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "leg_press",
+   "equipment": "plate_machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "adductors"
+   ],
+   "repMin": 8,
+   "repMax": 15,
+   "incrementKg": 10,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee",
+    "lower_spine"
+   ],
+   "iconKey": "plate_machine.leg_press",
+   "cue": "Lower until the hips start to tuck, then stop",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_press_45"
+   ]
+  },
+  {
+   "id": "seated_leg_press",
+   "name": "Seated Leg Press (Machine)",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "leg_press",
+   "equipment": "machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [
+    "glutes",
+    "adductors"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "machine.leg_press",
+   "cue": "Feet hip-width; don't lock knees hard",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_press_seated"
+   ]
+  },
+  {
+   "id": "single_leg_press",
+   "name": "Single-Leg Leg Press",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "leg_press",
+   "equipment": "plate_machine",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "plate_machine.leg_press",
+   "cue": "Use half the two-leg weight to start",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_press_45"
+   ]
+  },
+  {
+   "id": "leg_extension",
+   "name": "Leg Extension",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "knee_extension",
+   "equipment": "machine",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "machine.knee_extension",
+   "cue": "Pause at the top; control the lowering",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_extension_machine"
+   ]
+  },
+  {
+   "id": "sissy_squat",
+   "name": "Sissy Squat",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "knee_extension",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [],
+   "repMin": 8,
+   "repMax": 15,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "bodyweight.knee_extension",
+   "cue": "Hold a support; knees travel forward, hips stay straight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "bulgarian_split_squat",
+   "name": "Bulgarian Split Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "lunge",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "hamstrings"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee",
+    "hip"
+   ],
+   "iconKey": "dumbbell.lunge",
+   "cue": "Rear foot on a bench; lean forward slightly for more glutes",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "split_squat",
+   "name": "Split Squat (Static)",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "lunge",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "dumbbell.lunge",
+   "cue": "Both feet on the floor; drop the back knee straight down",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "walking_lunge",
+   "name": "Walking Lunge",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "lunge",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "adductors",
+    "hamstrings"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "dumbbell.lunge",
+   "cue": "Long steps; back knee close to the floor",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "reverse_lunge",
+   "name": "Reverse Lunge",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "lunge",
+   "equipment": "dumbbell",
+   "primary": [
+    "glutes",
+    "quads"
+   ],
+   "secondary": [
+    "hamstrings",
+    "adductors"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "dumbbell.lunge",
+   "cue": "Step back; easier on the knees than forward lunges",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "lateral_lunge",
+   "name": "Lateral Lunge",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "lunge",
+   "equipment": "dumbbell",
+   "primary": [
+    "adductors",
+    "quads"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee",
+    "hip"
+   ],
+   "iconKey": "dumbbell.lunge",
+   "cue": "Sit back over one leg; other leg straight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "step_up",
+   "name": "Step-Up",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "lunge",
+   "equipment": "dumbbell",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "dumbbell.lunge",
+   "cue": "Drive through the top foot; don't push off the bottom one",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "step_box",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "pistol_squat",
+   "name": "Pistol Squat",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "squat",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads",
+    "glutes"
+   ],
+   "secondary": [
+    "abs"
+   ],
+   "repMin": 3,
+   "repMax": 10,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "bodyweight.squat",
+   "cue": "Advanced; hold a support to start",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "wall_sit",
+   "name": "Wall Sit",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "squat",
+   "equipment": "bodyweight",
+   "primary": [
+    "quads"
+   ],
+   "secondary": [],
+   "repMin": 30,
+   "repMax": 90,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "time_s",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "bodyweight.squat",
+   "cue": "Thighs parallel to the floor; back flat on the wall",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "romanian_deadlift",
+   "name": "Romanian Deadlift (Barbell)",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [
+    "lower_back",
+    "forearms"
+   ],
+   "repMin": 6,
+   "repMax": 10,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.hinge",
+   "cue": "Push hips back; bar slides down the thighs; soft knees",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "dumbbell_rdl",
+   "name": "Dumbbell Romanian Deadlift",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "dumbbell",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [
+    "lower_back",
+    "forearms"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "per_hand",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "dumbbell.hinge",
+   "cue": "Dumbbells close to the legs",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "single_leg_rdl",
+   "name": "Single-Leg Romanian Deadlift",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "dumbbell",
+   "primary": [
+    "hamstrings",
+    "glutes"
+   ],
+   "secondary": [
+    "abductors",
+    "lower_back"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "dumbbell.hinge",
+   "cue": "Hips stay level; back leg rises as you lean",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "stiff_leg_deadlift",
+   "name": "Stiff-Leg Deadlift",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "glutes",
+    "lower_back"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.hinge",
+   "cue": "Knees nearly straight; stop at a hamstring stretch",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "barbell"
+   ]
+  },
+  {
+   "id": "good_morning",
+   "name": "Good Morning",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "barbell",
+   "primary": [
+    "hamstrings",
+    "lower_back"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.hinge",
+   "cue": "Light load; bar on upper back; hinge at hips",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "squat_rack",
+    "barbell"
+   ]
+  },
+  {
+   "id": "lying_leg_curl",
+   "name": "Lying Leg Curl",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "knee_flexion",
+   "equipment": "machine",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "calves"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "machine.knee_flexion",
+   "cue": "Hips pressed into the pad; no swinging",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_curl_lying"
+   ]
+  },
+  {
+   "id": "seated_leg_curl",
+   "name": "Seated Leg Curl",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "knee_flexion",
+   "equipment": "machine",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "calves"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "machine.knee_flexion",
+   "cue": "Lean forward slightly for a bigger stretch",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_curl_seated"
+   ]
+  },
+  {
+   "id": "standing_leg_curl",
+   "name": "Standing Single-Leg Curl",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "knee_flexion",
+   "equipment": "machine",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "machine.knee_flexion",
+   "cue": "Hips still; curl heel to glute",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_curl_standing"
+   ]
+  },
+  {
+   "id": "nordic_curl",
+   "name": "Nordic Hamstring Curl",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "knee_flexion",
+   "equipment": "bodyweight",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [],
+   "repMin": 3,
+   "repMax": 8,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "bodyweight.knee_flexion",
+   "cue": "Feet anchored; lower as slowly as you can",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "glute_ham_raise",
+   "name": "Glute-Ham Raise",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "knee_flexion",
+   "equipment": "bodyweight",
+   "primary": [
+    "hamstrings"
+   ],
+   "secondary": [
+    "glutes",
+    "calves"
+   ],
+   "repMin": 5,
+   "repMax": 10,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "knee"
+   ],
+   "iconKey": "bodyweight.knee_flexion",
+   "cue": "Knees behind the pad; body stays straight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "ghr_station"
+   ]
+  },
+  {
+   "id": "cable_pull_through",
+   "name": "Cable Pull-Through",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "cable",
+   "primary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary": [
+    "lower_back"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.hinge",
+   "cue": "Face away from the cable; snap the hips forward",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "kettlebell_swing",
+   "name": "Kettlebell Swing",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hinge",
+   "equipment": "kettlebell",
+   "primary": [
+    "glutes",
+    "hamstrings"
+   ],
+   "secondary": [
+    "lower_back",
+    "abs",
+    "forearms"
+   ],
+   "repMin": 15,
+   "repMax": 20,
+   "incrementKg": 4,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "kettlebell.hinge",
+   "cue": "Hips snap forward; arms only guide the bell",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "kettlebell"
+   ]
+  },
+  {
+   "id": "back_extension",
+   "name": "45° Back Extension",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "back_extension",
+   "equipment": "bodyweight",
+   "primary": [
+    "lower_back",
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "bodyweight.back_extension",
+   "cue": "Hold a plate to the chest to add load",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "roman_chair"
+   ]
+  },
+  {
+   "id": "reverse_hyper",
+   "name": "Reverse Hyperextension",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "back_extension",
+   "equipment": "machine",
+   "primary": [
+    "glutes",
+    "lower_back"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "machine.back_extension",
+   "cue": "Lift legs to hip height; no momentum",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "reverse_hyper"
+   ]
+  },
+  {
+   "id": "hip_thrust",
+   "name": "Barbell Hip Thrust",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hip_thrust",
+   "equipment": "barbell",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings",
+    "quads"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "barbell.hip_thrust",
+   "cue": "Chin tucked; ribs down; pause at the top",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "hip_thrust_bench",
+    "barbell"
+   ]
+  },
+  {
+   "id": "hip_thrust_machine",
+   "name": "Hip Thrust Machine",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hip_thrust",
+   "equipment": "machine",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "repMin": 8,
+   "repMax": 12,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "machine.hip_thrust",
+   "cue": "Shins vertical at the top",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "hip_thrust_machine"
+   ]
+  },
+  {
+   "id": "glute_bridge",
+   "name": "Barbell Glute Bridge",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hip_thrust",
+   "equipment": "barbell",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "barbell.hip_thrust",
+   "cue": "Shoulders on the floor; drive hips up",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat",
+    "barbell"
+   ]
+  },
+  {
+   "id": "single_leg_hip_thrust",
+   "name": "Single-Leg Hip Thrust",
+   "day": "legs",
+   "category": "compound",
+   "pattern": "hip_thrust",
+   "equipment": "bodyweight",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "repMin": 8,
+   "repMax": 15,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "bodyweight.hip_thrust",
+   "cue": "Shoulders on a bench; hips stay level",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench"
+   ]
+  },
+  {
+   "id": "cable_glute_kickback",
+   "name": "Cable Glute Kickback",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "hip_extension",
+   "equipment": "cable",
+   "primary": [
+    "glutes"
+   ],
+   "secondary": [
+    "hamstrings"
+   ],
+   "repMin": 12,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "cable.hip_extension",
+   "cue": "Ankle strap; kick back without arching the lower back",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "hip_abduction_machine",
+   "name": "Hip Abduction Machine",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "hip_abduction",
+   "equipment": "machine",
+   "primary": [
+    "abductors"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "machine.hip_abduction",
+   "cue": "Lean forward slightly for more glute",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "hip_abductor"
+   ]
+  },
+  {
+   "id": "cable_hip_abduction",
+   "name": "Cable Hip Abduction",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "hip_abduction",
+   "equipment": "cable",
+   "primary": [
+    "abductors"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "cable.hip_abduction",
+   "cue": "Ankle strap; lift leg out to the side",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "banded_lateral_walk",
+   "name": "Banded Lateral Walk",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "hip_abduction",
+   "equipment": "band",
+   "primary": [
+    "abductors"
+   ],
+   "secondary": [
+    "glutes"
+   ],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "band",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "band.hip_abduction",
+   "cue": "Band above knees; stay low",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "band"
+   ]
+  },
+  {
+   "id": "hip_adduction_machine",
+   "name": "Hip Adduction Machine",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "hip_adduction",
+   "equipment": "machine",
+   "primary": [
+    "adductors"
+   ],
+   "secondary": [],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "hip"
+   ],
+   "iconKey": "machine.hip_adduction",
+   "cue": "Squeeze legs together; control the opening",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "hip_abductor"
+   ]
+  },
+  {
+   "id": "copenhagen_plank",
+   "name": "Copenhagen Plank",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "hip_adduction",
+   "equipment": "bodyweight",
+   "primary": [
+    "adductors"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "repMin": 15,
+   "repMax": 45,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "time_s",
+   "unilateral": true,
+   "jointStress": [
+    "hip",
+    "knee"
+   ],
+   "iconKey": "bodyweight.hip_adduction",
+   "cue": "Top leg on a bench; hold the body straight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "flat_bench"
+   ]
+  },
+  {
+   "id": "standing_calf_raise",
+   "name": "Standing Calf Raise (Machine)",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "calf_raise",
+   "equipment": "machine",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "ankle"
+   ],
+   "iconKey": "machine.calf_raise",
+   "cue": "Full stretch at the bottom; pause at the top",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "calf_raise_standing"
+   ]
+  },
+  {
+   "id": "seated_calf_raise",
+   "name": "Seated Calf Raise",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "calf_raise",
+   "equipment": "plate_machine",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "ankle"
+   ],
+   "iconKey": "plate_machine.calf_raise",
+   "cue": "Knees bent targets the soleus",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "calf_raise_seated"
+   ]
+  },
+  {
+   "id": "leg_press_calf_raise",
+   "name": "Leg Press Calf Raise",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "calf_raise",
+   "equipment": "plate_machine",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "repMin": 12,
+   "repMax": 20,
+   "incrementKg": 10,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "ankle"
+   ],
+   "iconKey": "plate_machine.calf_raise",
+   "cue": "Balls of feet on the sled edge; knees straight",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "leg_press_45"
+   ]
+  },
+  {
+   "id": "smith_calf_raise",
+   "name": "Smith Machine Calf Raise",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "calf_raise",
+   "equipment": "smith",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "ankle"
+   ],
+   "iconKey": "smith.calf_raise",
+   "cue": "Stand on a plate for extra range",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "smith"
+   ]
+  },
+  {
+   "id": "single_leg_calf_raise",
+   "name": "Single-Leg Dumbbell Calf Raise",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "calf_raise",
+   "equipment": "dumbbell",
+   "primary": [
+    "calves"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": 2,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "ankle"
+   ],
+   "iconKey": "dumbbell.calf_raise",
+   "cue": "Hold a support; full range",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "step_box",
+    "dumbbells"
+   ]
+  },
+  {
+   "id": "tibialis_raise",
+   "name": "Tibialis Raise",
+   "day": "legs",
+   "category": "isolation",
+   "pattern": "tib_raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "tibialis"
+   ],
+   "secondary": [],
+   "repMin": 15,
+   "repMax": 25,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.tib_raise",
+   "cue": "Back on a wall, heels on the floor; lift the toes",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "plank",
+   "name": "Plank",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "anti_extension",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques",
+    "delt_front"
+   ],
+   "repMin": 30,
+   "repMax": 90,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "time_s",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.anti_extension",
+   "cue": "Squeeze glutes; ribs down",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "side_plank",
+   "name": "Side Plank",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "anti_lateral",
+   "equipment": "bodyweight",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs",
+    "abductors"
+   ],
+   "repMin": 20,
+   "repMax": 60,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "time_s",
+   "unilateral": true,
+   "jointStress": [
+    "shoulder"
+   ],
+   "iconKey": "bodyweight.anti_lateral",
+   "cue": "Hips high; body in a straight line",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "crunch",
+   "name": "Crunch",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "core_flexion",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "repMin": 12,
+   "repMax": 25,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "neck"
+   ],
+   "iconKey": "bodyweight.core_flexion",
+   "cue": "Curl ribs toward hips; don't pull on the neck",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "cable_crunch",
+   "name": "Cable Crunch",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "core_flexion",
+   "equipment": "cable",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "cable.core_flexion",
+   "cue": "Kneel; round the spine; hips stay still",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "ab_crunch_machine",
+   "name": "Ab Crunch Machine",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "core_flexion",
+   "equipment": "machine",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": 5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "machine.core_flexion",
+   "cue": "Exhale and curl down; slow return",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "ab_crunch_machine"
+   ]
+  },
+  {
+   "id": "decline_sit_up",
+   "name": "Decline Sit-Up",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "core_flexion",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs",
+    "hip_flexors"
+   ],
+   "secondary": [
+    "obliques"
+   ],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": 2.5,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "bodyweight.core_flexion",
+   "cue": "Hold a plate to the chest to add load",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "decline_bench"
+   ]
+  },
+  {
+   "id": "reverse_crunch",
+   "name": "Reverse Crunch",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "leg_raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "hip_flexors"
+   ],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.leg_raise",
+   "cue": "Roll the pelvis up off the floor",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "bicycle_crunch",
+   "name": "Bicycle Crunch",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "rotation",
+   "equipment": "bodyweight",
+   "primary": [
+    "obliques",
+    "abs"
+   ],
+   "secondary": [
+    "hip_flexors"
+   ],
+   "repMin": 20,
+   "repMax": 40,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "neck"
+   ],
+   "iconKey": "bodyweight.rotation",
+   "cue": "Slow; elbow toward the opposite knee",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "hanging_leg_raise",
+   "name": "Hanging Leg Raise",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "leg_raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs",
+    "hip_flexors"
+   ],
+   "secondary": [
+    "forearms",
+    "obliques"
+   ],
+   "repMin": 8,
+   "repMax": 15,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.leg_raise",
+   "cue": "Curl the pelvis up; no swinging",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pullup_bar"
+   ]
+  },
+  {
+   "id": "hanging_knee_raise",
+   "name": "Hanging Knee Raise",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "leg_raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs",
+    "hip_flexors"
+   ],
+   "secondary": [
+    "forearms"
+   ],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.leg_raise",
+   "cue": "Easier version of the hanging leg raise",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "pullup_bar"
+   ]
+  },
+  {
+   "id": "captains_chair_raise",
+   "name": "Captain's Chair Knee Raise",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "leg_raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs",
+    "hip_flexors"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.leg_raise",
+   "cue": "Back against the pad; knees to chest",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "captains_chair"
+   ]
+  },
+  {
+   "id": "lying_leg_raise",
+   "name": "Lying Leg Raise",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "leg_raise",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs",
+    "hip_flexors"
+   ],
+   "secondary": [],
+   "repMin": 10,
+   "repMax": 20,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "bodyweight.leg_raise",
+   "cue": "Lower back stays pressed to the floor",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "ab_wheel_rollout",
+   "name": "Ab Wheel Rollout",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "anti_extension",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "lats",
+    "obliques",
+    "hip_flexors"
+   ],
+   "repMin": 6,
+   "repMax": 15,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine",
+    "shoulder"
+   ],
+   "iconKey": "bodyweight.anti_extension",
+   "cue": "Start from the knees; don't let hips sag",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "ab_wheel"
+   ]
+  },
+  {
+   "id": "dead_bug",
+   "name": "Dead Bug",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "anti_extension",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "hip_flexors"
+   ],
+   "repMin": 16,
+   "repMax": 24,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [],
+   "iconKey": "bodyweight.anti_extension",
+   "cue": "Lower back flat; opposite arm and leg move together",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "hollow_hold",
+   "name": "Hollow Body Hold",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "anti_extension",
+   "equipment": "bodyweight",
+   "primary": [
+    "abs"
+   ],
+   "secondary": [
+    "hip_flexors"
+   ],
+   "repMin": 20,
+   "repMax": 60,
+   "incrementKg": null,
+   "loadType": "bodyweight",
+   "bwFactor": null,
+   "measure": "time_s",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "bodyweight.anti_extension",
+   "cue": "Lower back flat; arms and legs off the floor",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat"
+   ]
+  },
+  {
+   "id": "russian_twist",
+   "name": "Russian Twist",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "rotation",
+   "equipment": "plate",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs",
+    "hip_flexors"
+   ],
+   "repMin": 20,
+   "repMax": 40,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": false,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "plate.rotation",
+   "cue": "Rotate from the ribs, not just the arms",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "floor_mat",
+    "plates"
+   ]
+  },
+  {
+   "id": "pallof_press",
+   "name": "Pallof Press",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "anti_rotation",
+   "equipment": "cable",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [],
+   "iconKey": "cable.anti_rotation",
+   "cue": "Press out and hold; don't let the cable twist you",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  },
+  {
+   "id": "cable_woodchopper",
+   "name": "Cable Woodchopper",
+   "day": "core",
+   "category": "isolation",
+   "pattern": "rotation",
+   "equipment": "cable",
+   "primary": [
+    "obliques"
+   ],
+   "secondary": [
+    "abs",
+    "delt_front"
+   ],
+   "repMin": 10,
+   "repMax": 15,
+   "incrementKg": 2.5,
+   "loadType": "total",
+   "bwFactor": null,
+   "measure": "reps",
+   "unilateral": true,
+   "jointStress": [
+    "lower_spine"
+   ],
+   "iconKey": "cable.rotation",
+   "cue": "Rotate through the hips and torso together",
+   "source": "seed",
+   "hidden": false,
+   "apparatus": [
+    "cable_station"
+   ]
+  }
+ ]
+}

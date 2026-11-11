@@ -1,0 +1,164 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/big-shoulders-display';
+@import '@fontsource-variable/hanken-grotesk';
+
+/*
+  Design tokens. The look comes from competition plates: each day type is a plate colour
+  (push = red, pull = blue, legs = yellow, core = grey). Light theme = chalk, dark theme = rubber floor.
+  Change colours here only; components read the variables.
+*/
+:root {
+  --bg: #e9edef;
+  --surface: #ffffff;
+  --raised: #f3f5f6;
+  --ink: #12161a;
+  --muted: #566069;
+  --line: #d0d7dc;
+  --push: #d23b2e;
+  --on-push: #ffffff;
+  --pull: #2a66d6;
+  --on-pull: #ffffff;
+  --legs: #e2ae12;
+  --on-legs: #1a1500;
+  --core: #5f6b75;
+  --on-core: #ffffff;
+  --ok: #1f8a4c;
+  --danger: #c42b2b;
+  --btn: #12161a;
+  --on-btn: #f3f5f6;
+
+  --eq-line: #2a3138;
+  --eq-pad: #c7d1d9;
+  --eq-ground: #aab4bc;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0e1114;
+  --surface: #171b20;
+  --raised: #1f252b;
+  --ink: #eef1f3;
+  --muted: #9aa5ae;
+  --line: #2b333a;
+  --push: #ef5a4d;
+  --on-push: #1d0b09;
+  --pull: #5c93f2;
+  --on-pull: #09152e;
+  --legs: #f0be2b;
+  --on-legs: #1a1500;
+  --core: #8c98a2;
+  --on-core: #10151a;
+  --ok: #4dc27f;
+  --danger: #f26d6d;
+  --btn: #eef1f3;
+  --on-btn: #0e1114;
+
+  --eq-line: #c5cdd3;
+  --eq-pad: #343e47;
+  --eq-ground: #3a444d;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-push: var(--push);
+  --color-pull: var(--pull);
+  --color-legs: var(--legs);
+  --color-core: var(--core);
+  --color-ok: var(--ok);
+  --color-danger: var(--danger);
+  --color-btn: var(--btn);
+  --color-on-btn: var(--on-btn);
+  --color-day: var(--day);
+  --color-on-day: var(--on-day);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--pull);
+    outline-offset: 2px;
+  }
+
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+/* Numbers in the display face line up in columns */
+@utility num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* Day colour scope: wrap anything in an element with data-day to tint it. */
+[data-day='push'] { --day: var(--push); --on-day: var(--on-push); }
+[data-day='pull'] { --day: var(--pull); --on-day: var(--on-pull); }
+[data-day='legs'] { --day: var(--legs); --on-day: var(--on-legs); }
+[data-day='core'], [data-day='other'] { --day: var(--core); --on-day: var(--on-core); }
+
+/* ---------- equipment drawings ---------- */
+.eq { display: block; overflow: visible; }
+.eq .f { fill: none; stroke: var(--eq-line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.eq .t { fill: none; stroke: var(--eq-line); stroke-width: 1.4; stroke-linecap: round; opacity: 0.75; }
+.eq .gnd { fill: none; stroke: var(--eq-ground); stroke-width: 2; stroke-linecap: round; }
+.eq .pad { fill: var(--eq-pad); stroke: var(--eq-line); stroke-width: 2; stroke-linejoin: round; }
+.eq .wt { fill: var(--day, var(--core)); stroke: var(--eq-line); stroke-width: 2; stroke-linejoin: round; }
+.eq .bnd { fill: none; stroke: var(--day, var(--core)); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- sheets ---------- */
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.sheet-panel { animation: sheet-up 180ms ease-out; }
+.sheet-backdrop { animation: fade-in 150ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-panel, .sheet-backdrop { animation: none; }
+  button:active:not(:disabled) { transform: none; }
+}
+
+@utility scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+@utility safe-top { padding-top: env(safe-area-inset-top); }
+@utility safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
