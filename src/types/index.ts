@@ -81,6 +81,43 @@ export interface Settings {
   rirEnabled: boolean;
   keepAwake: boolean;
   lastBackupAt?: IsoDateTime;
+  /** The Monday the weekly rules last ran for (M5b stores it; the weekly rules themselves arrive in M6). */
+  lastWeeklyRunAt?: IsoDate;
+  /** Workouts started up to and including this day are marked as deload (you accepted a G2 suggestion). */
+  deloadUntil?: IsoDate;
+  /** Rest timer length in seconds (60 to 300, default 120). The logger tells you when it is over. */
+  restSeconds?: number;
+  /** Your own weekly set targets per muscle, laid over the defaults. */
+  targetOverrides?: Partial<Record<MuscleId, { min: number; max: number }>>;
+  /** Count weekly sets by where you felt each exercise, for exercises with 3 or more edited felt maps (logic 8). */
+  countVolumeByFelt?: boolean;
+  /** When you hid the install card. It does not come back. */
+  installDismissedAt?: IsoDateTime;
+  /** Home asks for new progress photos when the last set is this many weeks old (2, 3 or 4; default 4). */
+  photoIntervalWeeks?: number;
+}
+
+/** A finding from the rule engine, kept so it can be shown, dismissed and snoozed. Derived: never exported in a backup. */
+export interface Suggestion {
+  /** `${ruleId}:${targetId}`: one row per rule and target, replaced when the rule runs again. */
+  id: string;
+  ruleId: string;
+  targetId: string;
+  /** Set for exercise rules, so the Exercises list and the logger can find them. */
+  exerciseId?: string;
+  priority: number;
+  message: string;
+  why: { label: string; value: string; date?: IsoDate }[];
+  explain?: string;
+  fingerprint: string;
+  createdAt: IsoDateTime;
+  /** Hidden until this day (a dismissal). Cleared when the fingerprint changes. */
+  dismissedUntil?: IsoDate;
+  /** P and S3 rules: next session's plan. */
+  target?: { weightKg: number | null; repsMin: number; repsMax: number; sets: number; reason: string; aim: number[] };
+  link?: { type: 'exercise' | 'muscle' | 'session'; id: string };
+  /** A button on the card, for example starting a deload week. */
+  action?: 'deload';
 }
 
 export interface Session {
@@ -101,6 +138,8 @@ export interface Entry {
   date: IsoDate; // copy of the session date, for fast queries
   /** Set when this exercise replaced another one for today only ("Machine taken? Swap"). */
   swappedFromId?: string;
+  /** When you tapped "Done · next exercise". Cleared if you log another set. Not indexed, so no migration. */
+  doneAt?: IsoDateTime;
 }
 
 export interface SetRow {
@@ -117,6 +156,87 @@ export interface SetRow {
   rir?: number;
   note?: string;
   completedAt: IsoDateTime;
+}
+
+export type FeltLevel = 1 | 2;
+/** Felt marks for one exercise today. No side: left and right change together. */
+export type FeltMap = Partial<Record<MuscleId, FeltLevel>>;
+
+/** "default" = you tapped Looks right; "edited" = you changed something. Only edited marks count as evidence (logic.md 8). */
+export interface FeltMark {
+  entryId: string;
+  muscleId: MuscleId;
+  level: FeltLevel;
+  source: 'default' | 'edited';
+}
+
+export type PainSide = 'l' | 'r' | 'both';
+export type PainType = 'strain' | 'joint' | 'tingling';
+
+export interface PainMark {
+  id: string;
+  sessionId: string;
+  /** Null when the mark was made outside an exercise, or its exercise was removed from the workout. */
+  entryId: string | null;
+  kind: 'muscle' | 'joint';
+  locationId: MuscleId | JointId;
+  /** Null for neck and lower_spine. */
+  side: PainSide | null;
+  severity: 1 | 2 | 3;
+  type?: PainType;
+  setOrder?: number;
+  note?: string;
+  createdAt: IsoDateTime;
+}
+
+export type PrFlag = 'weight' | 'reps' | 'e1rm' | 'volume';
+
+/**
+ * Numbers worked out once per exercise per finished workout, so charts and PR badges stay fast.
+ * Rebuildable from the raw log (never exported). Spec: docs/build-spec.md 6.1 and 6.3.
+ */
+export interface EntryStat {
+  entryId: string;
+  exerciseId: string;
+  date: IsoDate;
+  /** Counted sets (working and failure; drop sets only if DROP_COUNTS_AS_SET). A left/right pair counts once. */
+  workingSets: number;
+  /** Every set you logged, warm-ups included; a left/right pair is one. Lets History and Home total a workout without reading its sets (stats version 2). */
+  totalSets?: number;
+  /** Heaviest effective load among working and failure sets. Never from a drop set. */
+  topLoadKg: number | null;
+  /** Best estimated 1RM among working and failure sets. Null for time, distance and band exercises. */
+  bestE1rm: number | null;
+  volumeKg: number;
+  /** Best reps (or seconds, or metres) among working and failure sets. */
+  bestReps: number | null;
+  repsBySet: number[];
+  /** Best reps at each load, keyed by the load in kg. Needed for the "most reps at this load" record. Our addition to the spec. */
+  bestRepsByLoad: Record<string, number>;
+  prFlags: PrFlag[];
+}
+
+/** One row per day. Weight is saved after a workout (M1.5b); the measurements arrive in M4. */
+export interface BodyLog {
+  id: string;
+  date: IsoDate;
+  weightKg?: number;
+  waistCm?: number;
+  chestCm?: number;
+  armCm?: number;
+  thighCm?: number;
+  bodyFatPct?: number;
+}
+
+/** A progress photo (spec 7.5). Kept only on this phone, in its own table, and never part of the JSON backup. */
+export interface ProgressPhoto {
+  id: string;
+  date: IsoDate;
+  pose: 'front' | 'side' | 'back';
+  /** A JPEG, long edge at most 1280 px. */
+  blob: Blob;
+  bodyweightKg?: number;
+  note?: string;
 }
 
 export interface KV {

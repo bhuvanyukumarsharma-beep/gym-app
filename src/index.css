@@ -22,7 +22,10 @@
   --on-legs: #1a1500;
   --core: #5f6b75;
   --on-core: #ffffff;
-  --ok: #1f8a4c;
+  --ok: #15703a;
+  --on-ok: #ffffff;
+  /* amber for text and dots (stalled lifts, hints): the felt colours below are for the body map and fail as text on light */
+  --amber: #9a5b00;
   --danger: #c42b2b;
   --btn: #12161a;
   --on-btn: #f3f5f6;
@@ -30,6 +33,20 @@
   --eq-line: #2a3138;
   --eq-pad: #c7d1d9;
   --eq-ground: #aab4bc;
+
+  /* body map */
+  --bm-base: #dde3e8;
+  --bm-line: #8795a0;
+  --felt-light: #f8d98f;
+  --felt-strong: #eb9a0c;
+  --pain: #d42a2a;
+  --on-pain: #ffffff;
+  --expected: #2a66d6;
+  --expected-fill: #c9dafa;
+  --heat-0: #cdd4d9;
+  --heat-1: #c5d8f6;
+  --heat-2: #7aa5ec;
+  --heat-3: #2a63cf;
   color-scheme: light;
 }
 
@@ -49,6 +66,8 @@
   --core: #8c98a2;
   --on-core: #10151a;
   --ok: #4dc27f;
+  --on-ok: #07140c;
+  --amber: #f2a516;
   --danger: #f26d6d;
   --btn: #eef1f3;
   --on-btn: #0e1114;
@@ -56,6 +75,19 @@
   --eq-line: #c5cdd3;
   --eq-pad: #343e47;
   --eq-ground: #3a444d;
+
+  --bm-base: #2a323a;
+  --bm-line: #5d6b76;
+  --felt-light: #8a6a1c;
+  --felt-strong: #f2a516;
+  --pain: #f26d6d;
+  --on-pain: #1d0b09;
+  --expected: #6ea0f5;
+  --expected-fill: #26406b;
+  --heat-0: #2f373e;
+  --heat-1: #2c4570;
+  --heat-2: #3f73c9;
+  --heat-3: #8db6fa;
   color-scheme: dark;
 }
 
@@ -73,6 +105,8 @@
   --color-legs: var(--legs);
   --color-core: var(--core);
   --color-ok: var(--ok);
+  --color-on-ok: var(--on-ok);
+  --color-amber: var(--amber);
   --color-danger: var(--danger);
   --color-btn: var(--btn);
   --color-on-btn: var(--on-btn);
@@ -143,6 +177,38 @@
 .eq .pad { fill: var(--eq-pad); stroke: var(--eq-line); stroke-width: 2; stroke-linejoin: round; }
 .eq .wt { fill: var(--day, var(--core)); stroke: var(--eq-line); stroke-width: 2; stroke-linejoin: round; }
 .eq .bnd { fill: none; stroke: var(--day, var(--core)); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- movement pictograms: the same grammar as the equipment drawings, plus a figure ---------- */
+.mv .o { fill: none; stroke: var(--eq-line); stroke-linecap: round; stroke-linejoin: round; }
+.mv .b { fill: none; stroke: var(--eq-pad); stroke-linecap: round; stroke-linejoin: round; }
+.mv .b.hot { stroke: var(--day, var(--core)); }
+.mv .head { fill: var(--eq-pad); stroke: var(--eq-line); stroke-width: 2.2; }
+.mv .ghost { opacity: 0.3; }
+.mv .arrow path { fill: none; stroke: var(--eq-line); stroke-width: 1.7; stroke-linecap: round; }
+.mv .arrow path.head-a { fill: var(--eq-line); stroke-linejoin: round; }
+
+/* ---------- body map (colours come from the tokens above; never hard-code them) ---------- */
+.bm { display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bm .head { fill: var(--bm-base); stroke: var(--bm-line); stroke-width: 0.7; }
+.bm .shape { fill: var(--bm-base); stroke: var(--bm-line); stroke-width: 0.7; stroke-linejoin: round; pointer-events: none; }
+.bm .shape.heat-0 { fill: var(--heat-0); }
+.bm .shape.heat-1 { fill: var(--heat-1); }
+.bm .shape.heat-2 { fill: var(--heat-2); }
+.bm .shape.heat-3 { fill: var(--heat-3); }
+.bm .shape.recurring { stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.bm .shape.felt-1 { fill: var(--felt-light); }
+.bm .shape.felt-2 { fill: var(--felt-strong); stroke: var(--ink); stroke-width: 1.8; }
+.bm .shape.sel-primary, .bm .shape.sel-secondary { fill: var(--expected-fill); }
+.bm .shape.exp-primary, .bm .shape.sel-primary { stroke: var(--expected); stroke-width: 2; }
+.bm .shape.exp-secondary, .bm .shape.sel-secondary { stroke: var(--expected); stroke-width: 1.6; stroke-dasharray: 4 3; }
+.bm .shape.on { stroke: var(--ink); stroke-width: 2.2; }
+.bm .hit { fill: transparent; stroke: transparent; stroke-width: 7; pointer-events: all; cursor: pointer; outline: none; }
+.bm .hit:focus-visible { stroke: var(--pull); stroke-width: 3; }
+.bm .joint { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.bm .joint-hit { fill: transparent; pointer-events: all; cursor: pointer; outline: none; }
+.bm .joint-hit:focus-visible { stroke: var(--pull); stroke-width: 3; }
+.bm .pain-dot { fill: var(--pain); stroke: var(--surface); stroke-width: 1.5; }
+.bm .pain-num { fill: var(--on-pain); font: 700 11px var(--font-display); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 
 /* ---------- sheets ---------- */
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -127,16 +127,16 @@ To undo a change you do not like before committing, ask Claude Code, or run `git
 
 ## 7. Put it online so the phone can install it
 
-A phone only installs the app and keeps its data safely when the address starts with **https**. Any free static host works. The simplest:
+Full steps are in **`docs/DEPLOY.md`**. In short:
 
-1. Run `npm run build`. This creates the `dist` folder.
-2. Upload the `dist` folder to a static host. Netlify Drop (drag the folder onto the page) needs no account setup for a first try. Cloudflare Pages and GitHub Pages also work; with GitHub Pages the app lives in a sub-folder, so build with `BASE_PATH=/your-repo-name/ npm run build`.
-3. Open the https address on your phone. In Chrome choose **Add to Home screen** or **Install app**; on iPhone use Safari's **Share → Add to Home Screen**.
-4. Open Settings in the app and tap **Protect my data** so the phone does not clear it automatically.
+1. `npm run build` creates the `dist` folder (then `npm run check:build`).
+2. Upload `dist` to a free https host: Netlify Drop (drag the folder), Cloudflare Pages (direct upload) or GitHub Pages. GitHub Pages serves from a sub-folder, so build with `BASE_PATH=/your-repo-name/` (PowerShell: `$env:BASE_PATH='/your-repo-name/'; npm run build`; Git Bash: put `MSYS_NO_PATHCONV=1` in front).
+3. Open the https address on the phone: Chrome **Install app**, or iPhone Safari **Share → Add to Home Screen**.
+4. Settings → **Protect my data**.
 
-**Your data belongs to one address.** The app on `localhost`, on the Wi-Fi address and on the https address each have separate, empty databases. Before you switch to a new address, open the old one, go to **Settings → Save a backup**, then open the new one and use **Restore from a backup**. Make a backup file every few weeks and keep it in Drive or email; it is the only copy if the phone is lost.
+**Your data belongs to one address.** `localhost`, the Wi-Fi address and the https address each have an empty database of their own. Save a backup on the old address, restore it on the new one. Keep a backup file in Drive or email.
 
-To update the live app after Claude Code changes it: run `npm run build` again and upload `dist` again. Your data is not touched.
+To update: build again and upload `dist` again. Your data is not touched; the app shows "New version ready" on Home.
 
 ## 8. If something goes wrong
 

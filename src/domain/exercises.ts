@@ -18,6 +18,8 @@ export interface ExerciseForm {
   incrementKg: number | null;
   jointStress: JointId[];
   cue: string;
+  /** How it moves: one of the movement patterns, or "other" (a generic figure). */
+  pattern?: string;
 }
 
 export type FormErrors = Partial<Record<'name' | 'day' | 'equipment' | 'apparatus' | 'primary' | 'secondary' | 'reps', string>>;
@@ -87,7 +89,7 @@ export function buildCustomExercise(f: ExerciseForm, id: string, now: IsoDateTim
     name: f.name.trim().replace(/\s+/g, ' '),
     day: f.day as ExerciseDay,
     category: f.category,
-    pattern: 'other',
+    pattern: f.pattern && f.pattern !== '' ? f.pattern : 'other',
     equipment,
     apparatus: f.apparatus.length > 0 ? f.apparatus : fallback ? [fallback] : [],
     primary: f.primary,
@@ -100,7 +102,7 @@ export function buildCustomExercise(f: ExerciseForm, id: string, now: IsoDateTim
     measure: f.measure,
     unilateral: f.unilateral,
     jointStress: f.jointStress,
-    iconKey: 'other',
+    iconKey: `${equipment}.${f.pattern && f.pattern !== '' ? f.pattern : 'other'}`,
     cue: f.cue.trim(),
     source: 'custom',
     hidden: false,
@@ -113,6 +115,6 @@ export function formFromExercise(e: Exercise): ExerciseForm {
   return {
     name: e.name, day: e.day, equipment: e.equipment, category: e.category, measure: e.measure, unilateral: e.unilateral,
     apparatus: [...e.apparatus], primary: [...e.primary], secondary: [...e.secondary], repMin: e.repMin, repMax: e.repMax,
-    incrementKg: e.incrementKg, jointStress: [...e.jointStress], cue: e.cue,
+    incrementKg: e.incrementKg, jointStress: [...e.jointStress], cue: e.cue, pattern: e.pattern,
   };
 }

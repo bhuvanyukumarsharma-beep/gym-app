@@ -1,41 +1,47 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BodyMapSheet } from '@/components/bodymap/BodyMapSheet';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DayDisc } from '@/components/DayDisc';
 import { ExerciseThumb } from '@/components/ExerciseThumb';
+import { BodyWeightSheet } from '@/components/BodyWeightSheet';
+import { NextTarget } from '@/components/NextTarget';
+import { SuggestionCard } from '@/components/SuggestionCard';
 import { PageHeader } from '@/components/PageHeader';
-import { useExercises, useSession, useSessionEntries } from '@/data/hooks';
+import { useBodyLogs, useEntryStats, useExercises, usePainMarks, useSession, useSessionEntries, useSuggestions } from '@/data/hooks';
+import { exerciseSuggestions, isSnoozed } from '@/domain/rules/engine';
 import { repo } from '@/data/repo';
-import { DAY_LABEL } from '@/domain/constants';
-import { formatDateLong, formatDuration, formatKg, formatSet, formatVolume, timeOf } from '@/domain/format';
-import { findNewBests, sessionStats } from '@/domain/session';
+import { DAY_LABEL, DEFAULT_BODY_WEIGHT_KG } from '@/domain/constants';
+import { jointLabel } from '@/domain/pain';
+import { muscleLabel } from '@/data/seed';
+import type { JointId } from '@/types';
+import { bodyweightOn, latestBodyweight } from '@/domain/body';
+import { formatDateLong, formatDuration, formatSet, formatVolume, prBadge, timeOf } from '@/domain/format';
+import { sessionStats } from '@/domain/session';
+import { isoDateLocal } from '@/domain/time';
 
 /** After you finish, and when you open an old workout from History. */
 export function SummaryScreen() {
   const { sessionId } = useParams();
   const nav = useNavigate();
-  const fromFinish = (useLocation().state as { from?: string } | null)?.from === 'finish';
+  const location = useLocation();
+  const navState = location.state as { from?: string; weighed?: boolean } | null;
+  const fromFinish = navState?.from === 'finish';
+  const { logs, ready: logsReady } = useBodyLogs();
   const { session, ready } = useSession(sessionId);
   const { entries } = useSessionEntries(sessionId);
   const { byId } = useExercises();
-  const [prior, setPrior] = useState<Map<string, number>>(new Map());
   const [deleting, setDeleting] = useState(false);
+  const [bm, setBm] = useState<{ entryId?: string; mode: 'felt' | 'pain' } | null>(null);
+  const painMarks = usePainMarks(sessionId);
+  const suggestions = useSuggestions();
 
-  useEffect(() => {
-    if (!session) return;
-    let cancelled = false;
-    void repo.priorBestE1rm(session).then((m) => !cancelled && setPrior(m));
-    return () => {
-      cancelled = true;
-    };
-  }, [session]);
-
-  const stats = useMemo(() => sessionStats(entries, byId), [entries, byId]);
-  const bests = useMemo(() => {
-    const today = new Map<string, typeof entries[number]['sets']>();
-    for (const e of entries) today.set(e.exerciseId, [...(today.get(e.exerciseId) ?? []), ...e.sets]);
-    return new Map(findNewBests(today, prior).map((b) => [b.exerciseId, b]));
-  }, [entries, prior]);
+  const entryStats = useEntryStats(entries.map((e) => e.id));
+  const sessionDate = session?.startedAt.slice(0, 10);
+  const stats = useMemo(
+    () => sessionStats(entries, byId, sessionDate ? bodyweightOn(sessionDate, logs) : null),
+    [entries, byId, logs, sessionDate],
+  );
 
   if (ready && !session) {
     return (
@@ -46,6 +52,13 @@ export function SummaryScreen() {
     );
   }
   if (!session) return null;
+
+  // The body weight question comes once, right after Finish. Answering (or skipping) is remembered in the page state.
+  const latest = latestBodyweight(logs, isoDateLocal(new Date()));
+  const answered = (weight?: number) => {
+    if (weight !== undefined) void repo.saveBodyWeight(weight);
+    nav(location.pathname, { replace: true, state: { from: 'finish', weighed: true } });
+  };
 
   const start = Date.parse(session.startedAt);
   const duration = session.endedAt ? formatDuration(Date.parse(session.endedAt) - start) : 'Open';
@@ -73,33 +86,68 @@ export function SummaryScreen() {
           {withSets.map((e) => {
             const ex = byId.get(e.exerciseId);
             if (!ex) return null;
-            const best = bests.get(ex.id);
+            const badge = entryStats.get(e.id) ? prBadge(entryStats.get(e.id)!) : null;
             return (
               <li key={e.id} data-day={ex.day} className="rounded-2xl bg-surface p-3">
                 <div className="flex items-start gap-3">
                   <ExerciseThumb exercise={ex} width={56} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold leading-snug">{ex.name}</p>
+                    <Link to={`/progress/exercise/${ex.id}`} className="inline-flex min-h-11 items-center font-semibold leading-snug underline-offset-2 hover:underline">{ex.name}</Link>
                     {e.swappedFromId && <p className="text-[12px] text-muted">Swapped in for {byId.get(e.swappedFromId)?.name ?? 'another exercise'}</p>}
-                    {best && (
-                      <p className="mt-1 inline-block rounded-full bg-ok px-2.5 py-0.5 text-[12px] font-bold text-white">
-                        New best · est. 1RM {formatKg(Math.round(best.e1rm * 10) / 10)} kg
-                      </p>
-                    )}
+                    {badge && <p className="mt-1"><Link to={`/progress/exercise/${ex.id}`} className="inline-flex min-h-11 items-center rounded-full bg-ok px-3 text-[12px] font-bold text-on-ok">{badge}</Link></p>}
                   </div>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   {e.sets.map((s) => (
                     <span key={s.id} className={`num rounded-lg px-2.5 py-1 text-[18px] font-bold ${s.type === 'warmup' ? 'border border-line text-muted' : 'bg-raised'}`}>
-                      {formatSet(s, ex)}
+                      {s.side ? `${s.side === 'l' ? 'L' : 'R'} ` : ''}{formatSet(s, ex)}
                     </span>
                   ))}
+                  <button onClick={() => setBm({ entryId: e.id, mode: 'felt' })} className="ml-auto h-12 rounded-xl border border-line px-4 text-[14px] font-semibold">Felt</button>
                 </div>
+                {session.status === 'finished' && e.sets.length > 0 && <NextTarget exercise={ex} />}
               </li>
             );
           })}
         </ul>
       </section>
+
+      <section className="mt-6 px-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="font-display text-[22px] font-bold">Pain</h2>
+          <button onClick={() => setBm({ mode: 'pain' })} className="h-12 rounded-xl border border-line px-4 text-[14px] font-semibold">Mark pain</button>
+        </div>
+        {painMarks.length === 0 ? (
+          <p className="text-[15px] text-muted">No pain marked in this workout.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {painMarks.map((m) => (
+              <li key={m.id} className="rounded-xl bg-surface px-3 py-2 text-[15px]">
+                <span className="font-semibold">{m.kind === 'joint' ? jointLabel(m.locationId as JointId, m.side) : `${muscleLabel(m.locationId)}${m.side && m.side !== 'both' ? `, ${m.side === 'l' ? 'left' : 'right'}` : ''}`}</span>
+                {' · '}{['Mild', 'Moderate', 'Sharp'][m.severity - 1]}{m.note ? ` · ${m.note}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {(() => {
+        const today = isoDateLocal(new Date());
+        const ids = new Set(entries.map((e) => e.exerciseId));
+        const notes = [
+          ...suggestions.filter((x) => x.ruleId === 'S2' && !isSnoozed(x, today)),
+          ...[...ids].flatMap((id) => exerciseSuggestions(suggestions, id, today)),
+        ];
+        const records = suggestions.filter((x) => x.ruleId === 'I1' && x.exerciseId && ids.has(x.exerciseId) && !isSnoozed(x, today));
+        if (notes.length === 0 && records.length === 0) return null;
+        return (
+          <section className="mt-6 space-y-2 px-4" data-testid="summary-suggestions">
+            <h2 className="font-display text-[22px] font-bold">Worth knowing</h2>
+            {records.map((x) => <p key={x.id} className="rounded-2xl bg-ok/15 px-3 py-2.5 text-[15px] font-semibold">{x.message}</p>)}
+            {notes.map((x) => <SuggestionCard key={x.id} suggestion={x} compact />)}
+          </section>
+        );
+      })()}
 
       <div className="mt-6 flex gap-3 px-4">
         <Link to={`/session/${session.id}`} className="grid h-12 flex-1 place-items-center rounded-xl border border-line font-semibold">Edit workout</Link>
@@ -111,6 +159,22 @@ export function SummaryScreen() {
           <button onClick={() => nav(fromFinish ? '/' : '/history')} className="h-14 w-full rounded-2xl bg-btn text-[17px] font-bold text-on-btn">Done</button>
         </div>
       </div>
+
+      <BodyMapSheet
+        open={bm !== null}
+        onClose={() => setBm(null)}
+        sessionId={session.id}
+        exercise={bm?.entryId ? byId.get(entries.find((x) => x.id === bm.entryId)?.exerciseId ?? '') : undefined}
+        entryId={bm?.entryId}
+        initialMode={bm?.mode}
+      />
+      <BodyWeightSheet
+        open={fromFinish && !navState?.weighed && logsReady}
+        initial={latest ?? DEFAULT_BODY_WEIGHT_KG}
+        fromHistory={latest != null}
+        onSave={answered}
+        onSkip={() => answered()}
+      />
 
       <ConfirmDialog
         open={deleting}

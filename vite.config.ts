@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -7,15 +8,17 @@ import { fileURLToPath } from 'node:url';
 
 // BASE_PATH lets you host under a sub-folder (e.g. GitHub Pages: /gym-app/). Default: root.
 const base = process.env.BASE_PATH ?? '/';
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(version) },
   build: { chunkSizeWarningLimit: 900 }, // one cached bundle is fine for an offline app
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // a new version waits for you (an update card on Home) instead of reloading mid-workout
       includeAssets: ['favicon.svg', 'icons/*.png'],
       manifest: {
         name: 'Gym App',

@@ -101,7 +101,7 @@ describe('buildCustomExercise', () => {
     expect(e).toMatchObject({
       id: 'custom_x_abcd', name: 'Cable Crossover Press', source: 'custom', hidden: false, day: 'push',
       equipment: 'cable', apparatus: ['cable_station'], primary: ['chest_upper'], loadType: 'total',
-      pattern: 'other', iconKey: 'other', unilateral: false, measure: 'reps', repMin: 10, repMax: 15, incrementKg: 2.5,
+      pattern: 'other', iconKey: 'cable.other', unilateral: false, measure: 'reps', repMin: 10, repMax: 15, incrementKg: 2.5,
     });
     expect(e.updatedAt).toBe('2026-11-11T10:00:00+05:30');
   });

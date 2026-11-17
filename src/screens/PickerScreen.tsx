@@ -249,7 +249,7 @@ export function PickerScreen({ mode }: { mode: 'start' | 'add' }) {
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-pressed={on} className={`h-9 shrink-0 rounded-full px-3.5 text-[14px] font-semibold ${on ? 'bg-btn text-on-btn' : 'border border-line bg-surface'}`}>
+    <button onClick={onClick} aria-pressed={on} className={`h-11 shrink-0 rounded-full px-3.5 text-[14px] font-semibold ${on ? 'bg-btn text-on-btn' : 'border border-line bg-surface'}`}>
       {children}
     </button>
   );

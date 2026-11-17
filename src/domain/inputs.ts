@@ -16,8 +16,10 @@ export function weightStep(ex: Pick<Exercise, 'incrementKg' | 'loadType'>): numb
   return ex.incrementKg ?? (ex.loadType === 'per_hand' ? 2 : 2.5);
 }
 
-export function repsLabel(ex: Pick<Exercise, 'measure'>): string {
-  return ex.measure === 'time_s' ? 'Seconds' : ex.measure === 'distance_m' ? 'Metres' : 'Reps';
+/** "Reps", or "Reps per side" for exercises you do one side at a time. */
+export function repsLabel(ex: Pick<Exercise, 'measure'> & Partial<Pick<Exercise, 'unilateral'>>): string {
+  const base = ex.measure === 'time_s' ? 'Seconds' : ex.measure === 'distance_m' ? 'Metres' : 'Reps';
+  return ex.unilateral ? `${base} per side` : base;
 }
 
 export function repsStep(ex: Pick<Exercise, 'measure'>): number {

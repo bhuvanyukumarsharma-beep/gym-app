@@ -44,3 +44,26 @@ export function validateBackup(raw: unknown): BackupCheck {
     },
   };
 }
+
+/** The Home reminder appears after this many days without a backup. */
+export const BACKUP_REMINDER_DAYS = 7;
+
+/** What a backup holds, in words: "412 workouts, 9,870 sets, 35 weigh-ins". Shown before a restore asks you to confirm. */
+export function backupCounts(file: Pick<BackupFile, 'tables'>): { workouts: number; sets: number; weighIns: number; text: string } {
+  const workouts = file.tables.sessions.length;
+  const sets = file.tables.sets.length;
+  const weighIns = file.tables.bodyLogs.filter((l) => typeof (l as { weightKg?: unknown }).weightKg === 'number').length;
+  const n = (c: number, one: string, many: string) => `${c.toLocaleString('en-US')} ${c === 1 ? one : many}`;
+  return { workouts, sets, weighIns, text: `${n(workouts, 'workout', 'workouts')}, ${n(sets, 'set', 'sets')}, ${n(weighIns, 'weigh-in', 'weigh-ins')}` };
+}
+
+/**
+ * Is a backup overdue? Never with no workouts (nothing to lose). With no backup ever, always. Otherwise after
+ * BACKUP_REMINDER_DAYS whole days. `days` is null when there has never been one.
+ */
+export function backupDue(lastBackupAt: string | undefined, nowMs: number, hasWorkouts: boolean): { due: boolean; days: number | null } {
+  if (!hasWorkouts) return { due: false, days: null };
+  if (!lastBackupAt || Number.isNaN(Date.parse(lastBackupAt))) return { due: true, days: null };
+  const days = Math.max(0, Math.floor((nowMs - Date.parse(lastBackupAt)) / 86_400_000));
+  return { due: days >= BACKUP_REMINDER_DAYS, days };
+}

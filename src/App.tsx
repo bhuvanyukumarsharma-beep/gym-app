@@ -1,11 +1,18 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { BottomNav } from '@/components/BottomNav';
+import { SafetyBanner } from '@/components/SafetyBanner';
 import { repo } from '@/data/repo';
 import { useTheme } from '@/state/theme';
 import { ExerciseFormScreen } from '@/screens/ExerciseFormScreen';
+import { GymScreen } from '@/screens/GymScreen';
+import { ProfileScreen } from '@/screens/ProfileScreen';
+import { RecapScreen } from '@/screens/RecapScreen';
+import { ReportScreen } from '@/screens/ReportScreen';
+import { TargetsScreen } from '@/screens/TargetsScreen';
 import { HistoryScreen } from '@/screens/HistoryScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
+import { MuscleScreen } from '@/screens/MuscleScreen';
 import { LoggerScreen } from '@/screens/LoggerScreen';
 import { PickerScreen } from '@/screens/PickerScreen';
 import { ProgressScreen } from '@/screens/ProgressScreen';
@@ -13,10 +20,16 @@ import { SessionScreen } from '@/screens/SessionScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { SummaryScreen } from '@/screens/SummaryScreen';
 
+// The chart screens load on demand, so the charting library does not slow down opening the app.
+const ExerciseDetailScreen = lazy(() => import('@/screens/ExerciseDetailScreen').then((m) => ({ default: m.ExerciseDetailScreen })));
+
 function Shell() {
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-bg">
-      <Outlet />
+      <SafetyBanner />
+      <Suspense fallback={<div className="grid min-h-dvh place-items-center text-muted">Loading…</div>}>
+        <Outlet />
+      </Suspense>
     </div>
   );
 }
@@ -43,6 +56,8 @@ export default function App() {
       .init()
       .then(() => {
         setReady(true);
+        // Date-based rules look again, in the background: the app does not wait for them.
+        void repo.openedApp();
         // Ask the browser not to clear our data when the phone is low on space. Silent; may be refused.
         void navigator.storage?.persist?.();
       })
@@ -67,9 +82,19 @@ export default function App() {
           <Route element={<Tabs />}>
             <Route index element={<HomeScreen />} />
             <Route path="history" element={<HistoryScreen />} />
-            <Route path="progress" element={<ProgressScreen />} />
+            <Route path="progress" element={<Navigate to="/progress/exercises" replace />} />
+            <Route path="progress/:tab" element={<ProgressScreen />} />
             <Route path="settings" element={<SettingsScreen />} />
+            <Route path="settings/gym" element={<GymScreen />} />
+            <Route path="settings/profile" element={<ProfileScreen />} />
+            <Route path="settings/targets" element={<TargetsScreen />} />
           </Route>
+          <Route path="progress/exercise/:id" element={<ExerciseDetailScreen />} />
+          <Route path="muscle/:id" element={<MuscleScreen />} />
+          <Route path="recap" element={<RecapScreen />} />
+          <Route path="recap/:month" element={<RecapScreen />} />
+          <Route path="report" element={<ReportScreen />} />
+          <Route path="report/:weekStart" element={<ReportScreen />} />
           <Route path="exercise/new" element={<ExerciseFormScreen />} />
           <Route path="exercise/:id/edit" element={<ExerciseFormScreen />} />
           <Route path="start/:day" element={<PickerScreen mode="start" />} />

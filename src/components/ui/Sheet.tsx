@@ -18,18 +18,23 @@ export function Sheet({ open, onClose, title, subtitle, children, day }: SheetPr
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
 
+  // Keep the latest onClose without re-running the effect below. Callers pass a new function every render, and
+  // re-running it would pull focus back to the panel while you type in a field inside the sheet.
+  const close = useRef(onClose);
+  close.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', onKey);
     panel.current?.focus();
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(

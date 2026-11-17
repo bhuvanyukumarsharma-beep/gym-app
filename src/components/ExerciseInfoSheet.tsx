@@ -1,10 +1,15 @@
 import { Sheet } from './ui/Sheet';
 import { EquipmentGraphic } from './equipment/EquipmentGraphic';
+import { MovementPictogram } from './movement/pictograms';
 import { FormNotes } from './FormNotes';
+import { RepRangeEditor } from './RepRangeEditor';
 import { HowToLink } from './HowToLink';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BodyMap } from './bodymap/BodyMap';
+import type { BodyView } from './bodymap/shapes';
 import { getApparatus } from '@/data/apparatus';
-import { useExercises, useRecentPerformances } from '@/data/hooks';
+import { useExercises, useMachineNote, useRecentPerformances } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { muscleLabel } from '@/data/seed';
 import { EQUIPMENT_LABEL } from '@/domain/constants';
@@ -22,6 +27,8 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose }: Props) {
   const nav = useNavigate();
   const { byId } = useExercises();
   const recent = useRecentPerformances(given?.id, 3);
+  const machineNote = useMachineNote(given?.id);
+  const [mapView, setMapView] = useState<BodyView>('front');
   if (!given) return null;
   const exercise = byId.get(given.id) ?? given; // the live row, so Hide shows its new state straight away
   const [main, ...rest] = exercise.apparatus;
@@ -30,9 +37,17 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose }: Props) {
     <Sheet open={open} onClose={onClose} title={exercise.name} subtitle={`${EQUIPMENT_LABEL[exercise.equipment]} · ${exercise.category}`} day={exercise.day}>
       <div className="space-y-6">
         <section>
-          <div className="rounded-2xl bg-raised p-4">
-            <EquipmentGraphic id={main} day={exercise.day} className="mx-auto w-[min(260px,100%)]" />
+          <div className="grid grid-cols-2 gap-2" data-testid="info-tiles">
+            <figure className="rounded-2xl bg-raised p-2">
+              <EquipmentGraphic id={main} day={exercise.day} className="mx-auto w-full" />
+              <figcaption className="pb-0.5 text-center text-[12px] font-semibold text-muted">The equipment</figcaption>
+            </figure>
+            <figure className="rounded-2xl bg-raised p-2" data-testid="how-it-moves">
+              <MovementPictogram pattern={exercise.pattern} primary={exercise.primary} day={exercise.day} className="mx-auto w-full" />
+              <figcaption className="pb-0.5 text-center text-[12px] font-semibold text-muted">How it moves</figcaption>
+            </figure>
           </div>
+          <p className="mt-1.5 text-center text-[12px] text-muted">Solid figure: the end of the rep. Faint: the start. Coloured: the working muscles.</p>
           <h3 className="mt-3 font-display text-[22px] font-bold leading-tight">{mainApp.name}</h3>
           {mainApp.aka && <p className="text-sm text-muted">Also called: {mainApp.aka}</p>}
           <p className="mt-2 text-[15px]"><span className="font-semibold">How to spot it. </span>{mainApp.spot}</p>
@@ -71,7 +86,26 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose }: Props) {
           <p className="mt-3 text-[15px]">{exercise.cue}</p>
         </section>
 
-        {/* M3 puts the expected body map here and M5 the target. Nothing is drawn until those exist. */}
+        <section>
+          <div className="mb-1.5 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-muted">Where it works</h3>
+            <div role="tablist" aria-label="View" className="flex gap-1 rounded-xl bg-raised p-1">
+              {(['front', 'back'] as const).map((v) => (
+                <button key={v} role="tab" aria-selected={mapView === v} onClick={() => setMapView(v)} className={`h-10 rounded-lg px-4 text-[14px] font-semibold ${mapView === v ? 'bg-btn text-on-btn' : 'text-muted'}`}>{v === 'front' ? 'Front' : 'Back'}</button>
+              ))}
+            </div>
+          </div>
+          <BodyMap view={mapView} mode="display" expected={{ primary: exercise.primary, secondary: exercise.secondary }} onMuscleTap={(id) => { onClose(); nav(`/muscle/${id}`); }} />
+          <p className="text-center text-[13px] text-muted">Solid outline: main muscles. Dashed: helpers. Tap a muscle to open it.</p>
+          {/* M5 puts the target card here. */}
+        </section>
+
+        {machineNote && (
+          <section>
+            <h3 className="mb-1.5 text-sm font-semibold text-muted">Your machine note</h3>
+            <p className="rounded-xl bg-raised px-3 py-2 text-[15px]">{machineNote}</p>
+          </section>
+        )}
 
         <section>
           <h3 className="mb-1.5 text-sm font-semibold text-muted">Your last sessions</h3>
@@ -92,6 +126,8 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose }: Props) {
           <HowToLink name={exercise.name} />
           <FormNotes key={exercise.id} exerciseId={exercise.id} />
         </section>
+
+        <RepRangeEditor exercise={exercise} />
 
         <section className="flex flex-wrap gap-2 border-t border-line pt-4">
           {exercise.source === 'custom' && (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialOpenGroups, isStaleSession, sortForPicker, suggestNextDay, toggleUsual, usualExercises } from '@/domain/session';
-import { formatDateWeekday, formatSetsCompact, lastLine, pluralize, resumeCardLine, staleDayWord } from '@/domain/format';import { PICKER_COLLAPSE_OVER, STALE_SESSION_HOURS, USUAL_LOOKBACK_SESSIONS, USUAL_MIN_SESSIONS } from '@/domain/constants';
+import { formatDateWeekday, formatMinutes, formatSetsCompact, lastLine, pluralize, prBadge, resumeCardLine, staleDayWord, trendText } from '@/domain/format';import { PICKER_COLLAPSE_OVER, STALE_SESSION_HOURS, USUAL_LOOKBACK_SESSIONS, USUAL_MIN_SESSIONS } from '@/domain/constants';
 import { SEED } from '@/data/seed';
 import type { Exercise, SessionDay } from '@/types';
 
@@ -169,6 +169,29 @@ describe('formatting for the picker and info sheet', () => {
     const sets = [{ weightKg: 60, reps: 10 }, { weightKg: 60, reps: 10 }, { weightKg: 60, reps: 9 }];
     expect(formatSetsCompact(sets, ex({}))).toBe('60 × 10, 10, 9');
     expect(formatSetsCompact([{ weightKg: 60, reps: 10 }, { weightKg: 62.5, reps: 8 }], ex({}))).toBe('60 × 10, 62.5 × 8');
+  });
+  it('prBadge names the record: "New best", with the e1RM when that is the record', () => {
+    const base = { bestE1rm: 83.33 };
+    expect(prBadge({ ...base, prFlags: [] })).toBeNull();
+    expect(prBadge({ ...base, prFlags: ['reps', 'e1rm', 'volume'] })).toBe('New best · est. 1RM 83.3 kg');
+    expect(prBadge({ ...base, prFlags: ['weight', 'volume'] })).toBe('New best · heaviest set');
+    expect(prBadge({ ...base, prFlags: ['reps'] })).toBe('New best · most reps');
+    expect(prBadge({ ...base, prFlags: ['volume'] })).toBe('New best · most volume');
+    expect(prBadge({ bestE1rm: null, prFlags: ['e1rm'] })).toBe('New best · most volume'); // cannot happen, but never print "null kg"
+  });
+  it('trendText', () => {
+    expect(trendText(null)).toBe('Trend after 3 workouts');
+    expect(trendText({ pctPerWeek: 1.94, label: 'improving' })).toBe('Improving · +1.9% a week');
+    expect(trendText({ pctPerWeek: -1.94, label: 'dropping' })).toBe('Dropping · −1.9% a week');
+    expect(trendText({ pctPerWeek: 0.02, label: 'flat' })).toBe('Flat · 0.0% a week'); // no sign when it rounds to zero
+    expect(trendText({ pctPerWeek: -0.04, label: 'flat' })).toBe('Flat · 0.0% a week');
+    expect(trendText({ pctPerWeek: 0.2, label: 'flat' })).toBe('Flat · +0.2% a week');
+    expect(trendText({ pctPerWeek: 0, label: 'flat' })).toBe('Flat · 0.0% a week');
+  });
+  it('formatMinutes reads as a length of time, not a clock', () => {
+    expect(formatMinutes(52 * 60_000 + 10_000)).toBe('52 min');
+    expect(formatMinutes(65 * 60_000)).toBe('1 h 05 min');
+    expect(formatMinutes(0)).toBe('1 min');
   });
   it('pluralize writes 1 exercise and 2 exercises', () => {
     expect(pluralize(1, 'exercise')).toBe('1 exercise');

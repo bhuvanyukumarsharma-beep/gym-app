@@ -1,24 +1,24 @@
-import { bestE1rm } from './e1rm';
-import { PICKER_COLLAPSE_OVER, STALE_SESSION_HOURS, USUAL_LOOKBACK_SESSIONS, USUAL_MIN_APPEARANCES, USUAL_MIN_SESSIONS } from './constants';
+import { countsAsSet, setVolumeKg, type CalcExercise, type CalcSet } from './calc';
+import { PICKER_COLLAPSE_OVER, STALE_SESSION_HOURS, USUAL_LOOKBACK_SESSIONS, USUAL_MIN_APPEARANCES, USUAL_MIN_SESSIONS, WARMUP_PCT } from './constants';
 import type { Day, Exercise, IsoDate, IsoDateTime, SessionDay, SetRow } from '@/types';
 
-/** Weight x reps for rep-based sets. Pure bodyweight sets count as 0 kg until a body weight is known (later milestone). */
-export function setVolumeKg(s: Pick<SetRow, 'weightKg' | 'reps' | 'type'>, ex?: Pick<Exercise, 'measure'>): number {
-  if (s.type === 'warmup') return 0;
-  if (ex && ex.measure !== 'reps') return 0;
-  return (s.weightKg ?? 0) * (s.reps ?? 0);
-}
-
 export interface SessionStats {
+  /** Counted sets (working and failure; a left/right pair is one). Warm-ups and drop sets are left out. */
   workingSets: number;
+  /** Every set you logged, warm-ups included; a left/right pair is one. */
   totalSets: number;
   exercises: number;
   volumeKg: number;
 }
 
+/**
+ * Totals for a workout. Volume uses the load-type rules in calc.ts (so `bodyweightKg`, your weight that day, matters for
+ * bodyweight and assisted lifts).
+ */
 export function sessionStats(
-  entries: { exerciseId: string; sets: Pick<SetRow, 'weightKg' | 'reps' | 'type'>[] }[],
-  exerciseById: ReadonlyMap<string, Pick<Exercise, 'measure'>>,
+  entries: { exerciseId: string; sets: CalcSet[] }[],
+  exerciseById: ReadonlyMap<string, CalcExercise>,
+  bodyweightKg: number | null = null,
 ): SessionStats {
   let workingSets = 0;
   let totalSets = 0;
@@ -27,28 +27,62 @@ export function sessionStats(
   for (const e of entries) {
     if (e.sets.length === 0) continue;
     exercises++;
-    const ex = exerciseById.get(e.exerciseId);
+    const ex = exerciseById.get(e.exerciseId) ?? { measure: 'reps' as const };
     for (const s of e.sets) {
-      totalSets++;
-      if (s.type !== 'warmup') workingSets++;
-      volumeKg += setVolumeKg(s, ex);
+      volumeKg += setVolumeKg(s, ex, bodyweightKg);
+      workingSets += countsAsSet(s);
+      if (s.side !== 'r') totalSets++;
     }
   }
   return { workingSets, totalSets, exercises, volumeKg };
 }
 
-/** Exercises where today's best e1RM beats everything logged before today (and there was something to beat). */
-export function findNewBests(
-  today: ReadonlyMap<string, Pick<SetRow, 'weightKg' | 'reps' | 'rir' | 'type'>[]>,
-  priorBestE1rm: ReadonlyMap<string, number>,
-): { exerciseId: string; e1rm: number; previous: number }[] {
-  const out: { exerciseId: string; e1rm: number; previous: number }[] = [];
-  for (const [exerciseId, sets] of today) {
-    const now = bestE1rm(sets);
-    const before = priorBestE1rm.get(exerciseId);
-    if (now != null && before != null && now > before + 0.05) out.push({ exerciseId, e1rm: now, previous: before });
+/** A finished workout's totals from the stored statistics of its exercises (the same numbers sessionStats gives from the raw sets). */
+export function rowStats(stats: readonly { workingSets: number; volumeKg: number; totalSets?: number }[]): SessionStats {
+  return {
+    workingSets: stats.reduce((n, s) => n + s.workingSets, 0),
+    totalSets: stats.reduce((n, s) => n + (s.totalSets ?? s.workingSets), 0),
+    exercises: stats.length,
+    volumeKg: stats.reduce((n, s) => n + s.volumeKg, 0),
+  };
+}
+
+/** "Set 3" for the next set: a left/right pair counts once. */
+export function nextSetNumber(sets: readonly Pick<SetRow, 'side'>[]): number {
+  return sets.filter((s) => s.side !== 'r').length + 1;
+}
+
+const SET_TYPE_CYCLE: SetRow['type'][] = ['working', 'warmup', 'drop', 'failure'];
+
+/** The set type chip: Working -> Warm-up -> Drop -> Failure -> Working. */
+export function nextSetType(t: SetRow['type']): SetRow['type'] {
+  return SET_TYPE_CYCLE[(SET_TYPE_CYCLE.indexOf(t) + 1) % SET_TYPE_CYCLE.length];
+}
+
+export type EntryStatus = 'not_started' | 'in_progress' | 'done';
+
+/** Shown on each card in the workout. A done mark without any sets does not count. */
+export function entryStatus(e: { sets: readonly unknown[]; doneAt?: IsoDateTime }): EntryStatus {
+  if (e.sets.length === 0) return 'not_started';
+  return e.doneAt ? 'done' : 'in_progress';
+}
+
+/**
+ * The automatic warm-up rule: an automatic set lighter than WARMUP_PCT of the exercise's heaviest set is a warm-up.
+ * Sets whose type you chose by hand are never touched, and sets with no weight are skipped.
+ * Returns only the sets that have to change, including warm-ups that should go back to working (the heaviest set was removed).
+ */
+export function autoWarmups(sets: readonly Pick<SetRow, 'id' | 'type' | 'typeSource' | 'weightKg'>[]): { id: string; type: 'warmup' | 'working' }[] {
+  const heaviest = sets.reduce((m, s) => Math.max(m, s.weightKg ?? 0), 0);
+  if (heaviest <= 0) return [];
+  const changes: { id: string; type: 'warmup' | 'working' }[] = [];
+  for (const s of sets) {
+    if (s.typeSource !== 'auto' || s.weightKg == null) continue;
+    if (s.type !== 'working' && s.type !== 'warmup') continue;
+    const want = s.weightKg < heaviest * WARMUP_PCT - 1e-9 ? 'warmup' : 'working';
+    if (want !== s.type) changes.push({ id: s.id, type: want });
   }
-  return out;
+  return changes;
 }
 
 const ROTATION: Day[] = ['push', 'pull', 'legs'];

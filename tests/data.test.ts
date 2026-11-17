@@ -138,20 +138,14 @@ describe('history lookups', () => {
     expect(prev?.sets.map((s) => s.weightKg)).toEqual([62.5]);
   });
 
-  it('computes prior best e1RM only from earlier workouts', async () => {
-    await workout(1, 'barbell_bench_press', [[100, 5]]);
-    const later = await workout(8, 'barbell_bench_press', [[110, 5]]);
-    const s = (await db.sessions.get(later))!;
-    const best = await repo.priorBestE1rm(s);
-    expect(best.get('barbell_bench_press')).toBeCloseTo(100 * (1 + 5 / 30), 4);
-  });
-
   it('summarises each lift', async () => {
     await workout(1, 'barbell_bench_press', [[60, 8], [70, 5]]);
     const rows = await repo.liftSummaries();
     expect(rows).toHaveLength(1);
-    expect(rows[0].top?.weightKg).toBe(70);
+    expect(rows[0].topLoadKg).toBe(70);
+    expect(rows[0].bestE1rm).toBeCloseTo(70 * (1 + 5 / 30), 4);
     expect(rows[0].sessions).toBe(1);
+    expect(rows[0].trend).toBeNull(); // a trend needs 3 workouts
   });
 });
 

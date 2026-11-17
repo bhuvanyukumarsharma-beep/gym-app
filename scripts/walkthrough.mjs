@@ -5,12 +5,21 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const base = process.argv[2] ?? 'http://localhost:4173';
+const base = (process.argv[2] ?? 'http://localhost:4173').replace(/\/$/, '');
+const root = base + '/';
 const out = process.argv[3] ?? join(tmpdir(), 'gym-shots');
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] } : { channel: 'chrome' });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: 'light', acceptDownloads: true });
+// Count Wake Lock requests, so the run can prove the app asks to keep the screen on (headless Chrome may refuse the real one).
+await ctx.addInitScript(() => {
+  window.__wl = { requests: 0, released: 0 };
+  Object.defineProperty(navigator, 'wakeLock', {
+    configurable: true,
+    value: { request: async () => { window.__wl.requests++; return { release: async () => { window.__wl.released++; }, addEventListener() {} }; } },
+  });
+});
 const page = await ctx.newPage();
 const problems = [];
 page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
@@ -19,9 +28,17 @@ page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 let step = 0;
 const shot = async (name) => page.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-${name}.png` });
 const ok = (cond, msg) => { if (!cond) throw new Error(`CHECK FAILED: ${msg}`); console.log('ok  ', msg); };
+// Waits up to 4 s for something that is saved to the database and then shown (lists update a moment after a tap).
+const until = async (fn, msg) => {
+  for (let i = 0; i < 40; i++) {
+    if (await fn()) return ok(true, msg);
+    await page.waitForTimeout(100);
+  }
+  throw new Error(`CHECK FAILED: ${msg}`);
+};
 const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
 
-await page.goto(base);
+await page.goto(root);
 await page.getByText('What are you training?').waitFor();
 ok((await theme()) === 'light', 'light phone setting -> light theme');
 await shot('home-light');
@@ -78,8 +95,14 @@ await page.getByRole('button', { name: /Log set 1/ }).waitFor();
 const newTitle = await page.locator('h1').first().textContent();
 ok(newTitle !== firstTitle, `swap changed the exercise (${firstTitle} -> ${newTitle})`);
 await page.getByRole('button', { name: /Log set 1/ }).click();
-await page.getByRole('button', { name: 'Done with this exercise' }).click();
+// "Done · next exercise" (M1.5b) now asks where you felt it (M3): Looks right saves the defaults, then the next logger opens.
+await page.getByRole('button', { name: 'Done · next exercise' }).click();
+await page.getByRole('dialog', { name: 'Where did you feel it?' }).waitFor();
+await page.getByRole('button', { name: 'Looks right' }).click();
+await page.getByRole('button', { name: /Log set 1/ }).waitFor();
+await page.getByRole('button', { name: 'Back' }).click();
 await page.getByText('Swapped in for Machine Chest Press').waitFor();
+await until(async () => (await page.getByText('Done', { exact: true }).count()) === 1, 'Done · next exercise marks the exercise Done on the list');
 ok(true, 'session list marks the swapped exercise');
 await shot('session-after-swap');
 
@@ -93,6 +116,13 @@ await page.keyboard.press('Escape');
 
 await page.getByRole('button', { name: 'Finish workout' }).click();
 await page.getByRole('heading', { name: 'Workout saved' }).waitFor();
+await page.getByRole('dialog').getByRole('heading', { name: 'Body weight today?' }).waitFor();
+ok(true, 'the body weight prompt appears after Finish');
+for (let i = 0; i < 4; i++) await page.getByLabel('Increase Body weight').click();
+await page.waitForTimeout(350);
+await shot('body-weight-prompt');
+await page.getByRole('dialog').getByRole('button', { name: 'Save 70.4 kg' }).click();
+await page.getByRole('dialog').waitFor({ state: 'detached' });
 await shot('summary');
 
 await page.getByRole('button', { name: 'Done' }).click();
@@ -107,7 +137,7 @@ ok((await page.getByRole('button', { name: 'Same as last time' }).count()) === 1
 await shot('home-day-choice');
 await page.getByRole('button', { name: 'Same as last time' }).first().click();
 await page.getByRole('heading', { name: 'Push day' }).waitFor();
-ok((await page.getByText('Machine taken? Swap').count()) === 2, 'Same as last time copies the 2 exercises with sets, no picker');
+await until(async () => (await page.getByText('Machine taken? Swap').count()) === 2, 'Same as last time copies the 2 exercises with sets, no picker');
 await shot('same-as-last-time');
 await page.getByRole('button', { name: 'Finish workout' }).click();
 await page.getByRole('button', { name: 'Discard workout' }).click();
@@ -137,7 +167,15 @@ ok((await page.getByText('Choose at least one main muscle.').count()) === 1, 'sa
 await shot('exercise-form-errors');
 await page.getByRole('button', { name: 'Cable', exact: true }).click();
 await page.getByText('Cable station').first().waitFor();
-await page.getByRole('radio', { name: 'Main' }).first().click();
+await page.locator('.bm .hit[data-region="chest_lower"][data-side="l"]').click({ force: true }); // M3: the form picks muscles on the body map
+// M9: the movement picker
+await page.getByTestId('pattern-picker').click();
+await page.getByRole('dialog', { name: 'How does it move?' }).waitFor();
+ok((await page.locator('[data-pattern-option]').count()) === 44, 'the movement picker offers all 44 movements as pictures');
+await page.waitForTimeout(300);
+await shot('pattern-picker');
+await page.locator('[data-pattern-option="press_horizontal"]').click();
+await until(async () => /horizontal press/.test((await page.getByTestId('pattern-picker').getAttribute('aria-label')) ?? ''), 'choosing a movement shows it on the form');
 await shot('exercise-form-filled');
 await page.getByRole('button', { name: 'Save exercise' }).click();
 await page.getByText('Tick what you are doing today').waitFor();
@@ -148,6 +186,10 @@ await page.locator('button[aria-pressed]', { hasText: 'Walkthrough Cable Press' 
 ok(true, 'custom exercise saved and found in the Push picker');
 await page.getByRole('button', { name: /About Walkthrough Cable Press/ }).click();
 await page.getByRole('dialog').getByText('Your last sessions').waitFor();
+ok((await page.getByRole('dialog').getByTestId('info-tiles').getByRole('figure').count()) === 2, 'the info sheet shows two tiles: the equipment and how it moves');
+ok((await page.getByRole('dialog').getByTestId('how-it-moves').locator('svg[data-pattern="press_horizontal"]').count()) === 1, 'the tile uses the movement chosen for your own exercise');
+await page.waitForTimeout(250);
+await shot('info-sheet-moves');
 await page.getByRole('dialog').getByRole('button', { name: 'Hide from lists' }).click();
 await page.getByRole('dialog').getByRole('button', { name: 'Show in lists again' }).waitFor();
 await page.waitForTimeout(350);
@@ -182,6 +224,7 @@ const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('b
 const file = JSON.parse(readFileSync(await dl.path(), 'utf8'));
 ok(file.app === 'gym-app' && file.tables.sessions.length === 1 && file.tables.sets.length === 3, 'backup file has the workout and its 3 sets');
 ok(file.customExercises.length === 1 && file.customExercises[0].hidden === true, 'backup file has your own exercise (hidden)');
+ok(file.tables.entryStats === undefined, 'derived statistics are not in the backup (they are rebuilt on restore)');
 
 await page.reload();
 await page.getByRole('link', { name: 'History' }).click();
@@ -210,7 +253,7 @@ await plant({
   entries: [{ id: 'stale-e1', sessionId: 'stale-1', exerciseId: 'lat_pulldown', order: 0, date: today }],
   sets: [{ id: 'stale-s1', entryId: 'stale-e1', order: 0, type: 'working', typeSource: 'manual', weightKg: 50, reps: 10, completedAt: ago(7) }],
 });
-await page.goto(base);
+await page.goto(root);
 await page.getByRole('alertdialog').getByText(/Finish .* Pull at/).waitFor();
 ok(true, 'an open workout whose last set is over 6 hours old asks to be finished');
 await page.waitForTimeout(350);
@@ -224,10 +267,820 @@ await page.getByRole('alertdialog').getByRole('button', { name: 'Yes, finish' })
 await page.waitForFunction(() => !document.body.innerText.includes('Workout in progress'));
 ok(true, 'Yes finishes it');
 await plant({ sessions: [{ id: 'stale-2', day: 'legs', startedAt: ago(9), endedAt: null, status: 'active', isDeload: false }], entries: [], sets: [] });
-await page.goto(base);
+await page.goto(root);
 await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click();
 await page.waitForFunction(() => !document.body.innerText.includes('Workout in progress'));
 ok(true, 'a stale workout with no sets can be discarded');
+
+// ---- M1.5b: logging and finishing ----
+const hold = async (locator, ms = 750) => {
+  await locator.evaluate((el) => el.scrollIntoView({ block: 'center' })); // keep it clear of the fixed bottom bar
+  const b = await locator.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  await page.mouse.up();
+};
+const cardNames = () => page.locator('li a p.leading-snug').allTextContents();
+const idbCount = (store) => page.evaluate((s) => new Promise((resolve, reject) => {
+  const open = indexedDB.open('gym-app');
+  open.onerror = () => reject(open.error);
+  open.onsuccess = () => {
+    const c = open.result.transaction(s).objectStore(s).count();
+    c.onsuccess = () => { open.result.close(); resolve(c.result); };
+  };
+}), store);
+
+// Settings: the two workout toggles. The run's theme (SCHEME) is applied here so the new screens are checked in it.
+await page.getByRole('link', { name: 'Settings' }).click();
+await page.getByRole('radio', { name: scheme === 'light' ? 'Light' : 'Dark' }).click();
+await page.waitForFunction((t) => document.documentElement.dataset.theme === t, scheme);
+await page.getByRole('switch', { name: /Reps in reserve/ }).click();
+await until(async () => (await page.getByRole('switch', { name: /Reps in reserve/ }).getAttribute('aria-checked')) === 'true', 'Settings turns reps in reserve on');
+ok((await page.getByRole('switch', { name: /Keep screen awake/ }).getAttribute('aria-checked')) === 'true', 'keep screen awake is on by default');
+await shot('settings-workout');
+ok((await idbCount('bodyLogs')) === 1, 'the body weight you saved after the first workout is stored');
+
+// A Pull workout with three exercises
+await page.getByRole('link', { name: 'Home' }).click();
+await page.getByRole('button', { name: 'Start Pull day' }).click();
+await page.getByText('Tick what you are doing today').waitFor();
+await pick('Lat Pulldown (Wide Grip)');
+await pick('Single-Arm Dumbbell Row');
+await pick('Seated Cable Row (V-Handle)');
+await page.getByRole('button', { name: /Start workout · 3 exercises/ }).click();
+await page.getByRole('heading', { name: 'Pull day' }).waitFor();
+await until(async () => (await page.getByText('Not started', { exact: true }).count()) === 3, 'every new card says Not started');
+ok((await page.evaluate(() => window.__wl.requests)) >= 1, 'the open workout asks to keep the screen awake');
+
+// Reorder: the card menu, then drag
+await page.getByRole('button', { name: 'More for Seated Cable Row (V-Handle)' }).click();
+await page.getByRole('dialog').getByRole('button', { name: 'Move up' }).click();
+await until(async () => (await cardNames())[1] === 'Seated Cable Row (V-Handle)', 'Move up swaps the card with the one above');
+const handle = await page.getByRole('button', { name: 'Drag to reorder Single-Arm Dumbbell Row' }).boundingBox();
+const firstCard = await page.locator('li a p.leading-snug').first().boundingBox();
+await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+await page.mouse.down();
+await page.mouse.move(handle.x + handle.width / 2, handle.y - 60, { steps: 4 });
+await page.mouse.move(handle.x + handle.width / 2, firstCard.y - 6, { steps: 8 });
+await shot('session-dragging');
+await page.mouse.up();
+await until(async () => (await cardNames())[0] === 'Single-Arm Dumbbell Row', 'dragging a card by its handle moves it to the top');
+await shot('session-reordered');
+
+// Lat Pulldown: machine note, keypad, RIR, set type chip
+await page.getByText('Lat Pulldown (Wide Grip)').first().click();
+await page.getByRole('button', { name: /Log set 1/ }).waitFor();
+await page.getByRole('button', { name: /Add machine note/ }).click();
+await page.getByRole('dialog').getByLabel('What to set up next time').fill('Lat pulldown 3 · seat 2');
+await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+await page.getByText('Lat pulldown 3 · seat 2').first().waitFor();
+ok(true, 'a machine note shows under the equipment card');
+
+await hold(page.getByLabel('Weight', { exact: true }));
+await page.getByRole('dialog').getByText(/^0 to 500/).waitFor();
+await page.waitForTimeout(350);
+await shot('logger-keypad');
+await page.getByRole('dialog').getByRole('button', { name: '2', exact: true }).click();
+await page.getByRole('dialog').getByRole('button', { name: '0', exact: true }).click();
+await page.getByRole('dialog').getByRole('button', { name: /^Set 20 kg/ }).click();
+await until(async () => (await page.getByLabel('Weight', { exact: true }).inputValue()) === '20', 'holding the weight opens the keypad and sets the number');
+await page.getByRole('button', { name: /Log set 1/ }).click();
+await page.getByRole('button', { name: /Log set 2/ }).waitFor();
+ok((await page.getByRole('group', { name: 'Reps in reserve' }).count()) === 1, 'RIR chips appear under the newest set');
+await page.getByRole('button', { name: 'RIR 2', exact: true }).click();
+await until(async () => (await page.getByRole('button', { name: 'RIR 2', exact: true }).getAttribute('aria-pressed')) === 'true', 'tapping an RIR chip saves it');
+await shot('logger-rir');
+await hold(page.getByLabel('Weight', { exact: true }));
+await page.getByRole('dialog').getByRole('button', { name: '4', exact: true }).click();
+await page.getByRole('dialog').getByRole('button', { name: '0', exact: true }).click();
+await page.getByRole('dialog').getByRole('button', { name: /^Set 40 kg/ }).click();
+await page.getByRole('button', { name: /Log set 2/ }).click();
+await page.getByRole('button', { name: /Log set 3/ }).waitFor();
+ok((await page.getByRole('group', { name: 'Reps in reserve' }).count()) === 1, 'RIR chips move to the newest set when the next one is logged');
+for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^Set type: / }).click();
+await page.getByRole('button', { name: /Set type: Failure/ }).waitFor();
+await page.getByRole('button', { name: /Log set 3/ }).click();
+await page.getByRole('button', { name: /Log set 4/ }).waitFor();
+ok((await page.getByRole('button', { name: /Set type: Working/ }).count()) === 1, 'the type chip goes back to Working after each set');
+ok((await page.getByText('failure', { exact: true }).count()) === 1, 'a set logged as Failure is marked failure');
+await shot('logger-three-sets');
+
+// Killing the app mid-workout: every logged set is still there
+await page.reload();
+await page.getByRole('button', { name: /Log set 4/ }).waitFor();
+ok((await page.getByRole('button', { name: /Edit set/ }).count()) === 3, 'after a reload all 3 logged sets are still there');
+ok((await page.evaluate(() => window.__wl.requests)) >= 1, 'the logger asks to keep the screen awake after a reload');
+
+// Done · next exercise
+const lat = await page.locator('h1').first().textContent();
+await page.getByRole('button', { name: 'Done · next exercise' }).click();
+await page.getByRole('dialog', { name: 'Where did you feel it?' }).waitFor();
+await page.getByRole('button', { name: 'Skip' }).click(); // skipping saves nothing and still moves on
+await until(async () => (await page.locator('h1').first().textContent()) !== lat, 'Done · next exercise opens the next exercise');
+await page.getByRole('button', { name: 'Back', exact: true }).click();
+await page.getByRole('heading', { name: 'Pull day' }).waitFor();
+await until(async () => (await page.getByText('Done', { exact: true }).count()) === 1, 'the finished exercise is marked Done on the list');
+
+// One side at a time: left and right differ, and a note on a set
+await page.getByText('Single-Arm Dumbbell Row').first().click();
+await page.getByRole('button', { name: /Log set 1/ }).waitFor();
+ok((await page.getByLabel('Reps per side', { exact: true }).count()) === 1, 'one-side exercises say reps per side');
+await page.getByLabel('Left and right differ').check();
+await page.getByLabel('Left · Reps', { exact: true }).waitFor();
+await page.getByLabel('Increase Right · Reps').click();
+await page.getByLabel('Increase Right · Reps').click();
+await shot('logger-sides');
+await page.getByRole('button', { name: /Log set 1/ }).click();
+await page.getByRole('button', { name: /Log set 2/ }).waitFor();
+ok((await page.getByRole('button', { name: 'Edit set 1 left' }).count()) === 1 && (await page.getByRole('button', { name: 'Edit set 1 right' }).count()) === 1, 'a left/right pair is logged as one set with two rows');
+await hold(page.getByRole('button', { name: 'Edit set 1 left' }));
+await page.getByRole('dialog').getByLabel('Note').waitFor();
+await page.waitForTimeout(250);
+ok((await page.evaluate(() => document.activeElement?.tagName)) === 'TEXTAREA', 'holding a logged set opens it with the note box ready');
+await page.getByRole('dialog').getByLabel('Note').fill('felt a pinch');
+await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+await page.getByText('Has a note').first().waitFor();
+ok(true, 'the set note is saved and marked');
+await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+// Finish: skip the body weight, then the automatic warm-up
+await page.getByRole('button', { name: 'Finish workout' }).click();
+await page.getByRole('dialog').getByRole('heading', { name: 'Body weight today?' }).waitFor();
+await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click();
+await page.getByRole('dialog').waitFor({ state: 'detached' });
+ok((await idbCount('bodyLogs')) === 1, 'Skip saves no body weight');
+await page.getByRole('link', { name: 'Edit workout' }).click();
+await page.getByText('Editing a finished workout').waitFor();
+await page.getByText('Lat Pulldown (Wide Grip)').first().click();
+await page.getByRole('button', { name: /Log set 4/ }).waitFor();
+ok((await page.getByText('warm-up', { exact: true }).count()) === 1, 'on Finish the 20 kg set (half of 40 kg) became a warm-up');
+await shot('logger-after-finish');
+await page.getByRole('button', { name: 'Edit set 3' }).click();
+await page.getByRole('dialog').getByRole('button', { name: /^Set type: Failure/ }).click();
+await page.waitForTimeout(350);
+await shot('edit-set-sheet');
+await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+await until(async () => (await page.getByText('failure', { exact: true }).count()) === 0, 'editing a finished workout can change a set type');
+
+// Same as last time, three taps on Log set, and a PR in History
+await page.goto(root);
+await page.getByText('What are you training?').waitFor();
+await page.locator('div.text-center', { hasText: 'Back, biceps' }).getByRole('button', { name: 'Same as last time' }).click();
+await page.getByRole('heading', { name: 'Pull day' }).waitFor();
+await page.getByText('Lat Pulldown (Wide Grip)').first().click();
+await page.getByRole('button', { name: /Log set 1/ }).waitFor();
+await hold(page.getByLabel('Weight', { exact: true }));
+for (const k of ['6', '0']) await page.getByRole('dialog').getByRole('button', { name: k, exact: true }).click();
+await page.getByRole('dialog').getByRole('button', { name: /^Set 60 kg/ }).click();
+const reps = await page.getByLabel('Reps', { exact: true }).inputValue();
+for (let n = 1; n <= 3; n++) {
+  await page.getByRole('button', { name: new RegExp(`Log set ${n}`) }).click();
+  await page.getByRole('button', { name: new RegExp(`Log set ${n + 1}`) }).waitFor();
+}
+const rows = await page.getByRole('button', { name: /Edit set/ }).allTextContents();
+ok(rows.length === 3 && rows.every((r) => r.includes(`60 x ${reps}`)), `three taps on Log set recorded 60 x ${reps} three times`);
+await page.getByRole('button', { name: 'Back', exact: true }).click();
+await page.getByRole('button', { name: 'Finish workout' }).click();
+await page.getByRole('dialog').getByRole('button', { name: /^Save / }).click();
+await page.getByRole('dialog').waitFor({ state: 'detached' });
+ok((await idbCount('bodyLogs')) === 1, 'saving a weight twice on the same day replaces it');
+// M2: the summary badge comes from the stored PR flags
+await until(async () => (await page.getByText(/New best · est\. 1RM/).count()) >= 1, 'the summary shows New best with the e1RM, read from the stored stats');
+await shot('summary-new-best');
+await page.getByRole('button', { name: 'Done' }).click();
+await page.getByRole('link', { name: 'History' }).click();
+await page.getByText(/Pull · /).first().waitFor();
+await until(async () => (await page.getByText('PR', { exact: true }).count()) >= 1, 'History marks a workout that beat an earlier best with PR');
+ok((await page.getByText(/\d+ min/).count()) >= 1, 'History rows show how long the workout took');
+await shot('history-pr');
+
+// ---- M2: statistics on the Progress list, and Rebuild statistics ----
+await page.getByRole('link', { name: 'Progress' }).click();
+await page.getByText('Your lifts so far').waitFor();
+const latRow = page.locator('li', { hasText: 'Lat Pulldown (Wide Grip)' });
+await latRow.waitFor();
+ok(/a week/.test((await latRow.textContent()) ?? ''), 'the Progress list shows a trend for an exercise with 3 or more workouts');
+ok(/80/.test((await latRow.textContent()) ?? ''), 'the Progress list shows the best estimated 1RM (60 kg x 10 = 80)');
+await shot('progress-stats');
+await page.getByRole('link', { name: 'Settings' }).click();
+await page.getByRole('button', { name: 'Rebuild statistics' }).click();
+await page.getByText(/Statistics rebuilt for \d+ exercise entr/).waitFor();
+ok(true, 'Rebuild statistics works and says how many entries it rebuilt');
+await shot('settings-rebuild');
+await page.getByRole('link', { name: 'History' }).click();
+await page.getByText(/Pull · /).first().waitFor();
+ok((await page.getByText('PR', { exact: true }).count()) >= 1, 'the PR badge is still there after a rebuild');
+
+// ---- M3: body map, felt and pain ----
+const readStore = (name) => page.evaluate((n) => new Promise((res, rej) => {
+  const r = indexedDB.open('gym-app');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const g = r.result.transaction(n).objectStore(n).getAll(); g.onsuccess = () => res(g.result); };
+}), name);
+const painRows = () => readStore('pain');
+const feltRows = () => readStore('felt');
+const hit = (region, side) => page.locator(`.bm .hit[data-region="${region}"][data-side="${side}"]`);
+
+await page.getByRole('link', { name: 'Home' }).click();
+await page.getByRole('button', { name: 'Start Push day' }).click();
+await page.getByText('Tick what you are doing today').waitFor();
+await pick('Barbell Bench Press');
+await page.getByRole('button', { name: /Start workout · 1 exercise/ }).click();
+await page.getByRole('heading', { name: 'Push day' }).waitFor();
+await page.getByText('Barbell Bench Press').first().click();
+await page.getByRole('button', { name: /Log set 1/ }).waitFor();
+
+// Display mode in the info sheet: bench press, mid and lower chest solid, upper chest dashed
+await page.getByRole('button', { name: 'Notes' }).click();
+const info = page.getByRole('dialog');
+await info.getByText('Where it works').waitFor();
+ok((await info.getByRole('button', { name: 'Mid & lower chest, left, primary muscle' }).count()) === 1, 'display mode: mid and lower chest is a main (solid) muscle');
+ok((await info.getByRole('button', { name: 'Upper chest, left, secondary muscle' }).count()) === 1, 'display mode: upper chest is a helper (dashed) muscle');
+ok((await info.locator('.bm .shape.exp-primary').count()) === 2 && (await info.locator('.bm .shape.exp-secondary').count()) === 4, 'front view of bench press: 2 solid shapes (mid and lower chest) and 4 dashed (upper chest and front delts; triceps are on the back)');
+await page.waitForTimeout(250);
+await shot('info-display-map');
+await page.keyboard.press('Escape');
+
+// Felt: the sheet opens from Done · next exercise, pre-filled from what the exercise should work
+await page.getByRole('button', { name: /Log set 1/ }).click();
+await page.getByRole('button', { name: /Log set 2/ }).waitFor();
+const t0 = Date.now();
+await page.getByRole('button', { name: 'Done · next exercise' }).click();
+await page.getByRole('dialog', { name: 'Where did you feel it?' }).locator('.bm').waitFor();
+const sheet = page.getByRole('dialog').first(); // its name changes in Pain mode, so hold on to it by position
+const openMs = Date.now() - t0;
+ok(openMs < 1500, `the body map sheet opens quickly (${openMs} ms including the database write)`);
+ok((await sheet.getByRole('button', { name: 'Mid & lower chest, left, felt strong' }).count()) === 1, 'felt starts pre-filled: main muscle strong');
+ok((await sheet.getByRole('button', { name: 'Upper chest, left, felt light' }).count()) === 1, 'felt starts pre-filled: helper muscle light');
+await page.waitForTimeout(250);
+await shot('felt-sheet');
+await hit('chest_upper', 'l').click({ force: true });
+ok((await sheet.getByRole('button', { name: 'Upper chest, left, felt strong' }).count()) === 1 && (await sheet.getByRole('button', { name: 'Upper chest, right, felt strong' }).count()) === 1, 'one tap on the left upper chest makes both sides strong');
+ok((await sheet.getByRole('button', { name: 'Save', exact: true }).count()) === 1, 'after a change the main button says Save');
+await sheet.getByRole('tab', { name: 'List' }).click();
+ok((await sheet.getByRole('radiogroup').count()) === 23, 'the List view has all 23 regions');
+await sheet.getByRole('tab', { name: 'Front' }).click();
+await sheet.getByRole('tab', { name: 'Pain' }).click();
+
+// Pain: right knee, moderate
+await sheet.getByRole('button', { name: 'Mark pain in right knee' }).click({ force: true });
+const pain = page.getByRole('dialog', { name: /Pain · right knee/ });
+await pain.waitFor();
+await pain.getByRole('radio', { name: 'Moderate' }).click();
+await pain.getByRole('button', { name: 'Save pain mark' }).click();
+await until(async () => (await painRows()).length === 1, 'a pain mark was saved');
+const row = (await painRows())[0];
+ok(row.locationId === 'knee' && row.side === 'r' && row.severity === 2 && row.kind === 'joint', 'right knee pain saves locationId knee, side r and its severity');
+await page.waitForTimeout(250);
+await shot('pain-marked');
+// A sharp mark shows the safety message at once
+await sheet.getByRole('button', { name: 'Mark pain in neck' }).click({ force: true });
+const neck = page.getByRole('dialog', { name: /Pain · neck/ });
+await neck.getByRole('radio', { name: 'Sharp' }).click();
+ok((await neck.getByRole('radio', { name: 'Left' }).count()) === 0, 'neck has no side choice');
+await neck.getByRole('button', { name: 'Save pain mark' }).click();
+await page.getByRole('dialog').getByRole('alert').waitFor();
+ok(/stop/i.test((await page.getByRole('dialog').getByRole('alert').textContent()) ?? ''), 'a sharp pain mark shows the safety message straight away');
+await page.getByTestId('safety-banner').waitFor();
+ok(/Sharp pain, neck/.test((await page.getByTestId('safety-banner').textContent()) ?? ''), 'S1: the safety banner appears on the screen as soon as the sharp mark is saved');
+await page.getByRole('button', { name: 'OK' }).click();
+await shot('safety-banner');
+await page.getByRole('button', { name: 'Got it' }).click();
+await page.getByTestId('safety-banner').waitFor({ state: 'detached' });
+ok(true, 'the safety banner can be dismissed');
+await sheet.getByRole('tab', { name: 'Felt' }).click();
+await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+await until(async () => (await feltRows()).some((r) => r.muscleId === 'chest_upper' && r.level === 2 && r.source === 'edited'), 'Save stored the edited felt marks');
+
+// Swap avoids the painful knee
+await page.getByRole('heading', { name: 'Push day' }).waitFor();
+await page.getByText('Machine taken? Swap').first().click();
+await page.getByRole('dialog').getByText(/Avoiding exercises that load your .*right knee/).waitFor();
+ok(true, 'the swap sheet says which joint it avoids');
+await page.waitForTimeout(250);
+await shot('swap-avoids-knee');
+await page.keyboard.press('Escape');
+
+// Muscle page, from the display map
+await page.getByRole('button', { name: /About Barbell Bench Press/ }).click();
+await page.getByRole('dialog').getByText('Where it works').waitFor();
+await hit('chest_lower', 'l').click({ force: true });
+await page.getByRole('heading', { name: 'Mid & lower chest' }).waitFor();
+ok((await page.getByText('Main exercises').count()) === 1, 'the muscle page lists the exercises that train it');
+await page.waitForTimeout(250);
+await shot('muscle-page');
+await page.goBack();
+await page.getByRole('heading', { name: 'Push day' }).waitFor();
+
+// Custom exercise form: pick muscles on the body
+await page.goto(base + '/exercise/new');
+await page.getByRole('heading', { name: 'Muscles' }).waitFor();
+await hit('biceps', 'l').click({ force: true });
+ok((await page.getByRole('button', { name: 'Biceps, left, primary muscle' }).count()) === 1, 'select mode: one tap makes a muscle Main');
+await hit('biceps', 'l').click({ force: true });
+ok((await page.getByRole('button', { name: 'Biceps, left, secondary muscle' }).count()) === 1, 'select mode: a second tap makes it Also');
+await shot('form-select-map');
+await page.getByRole('tab', { name: 'List' }).click();
+ok((await page.getByRole('radiogroup').count()) === 23, 'the form still has the list of all 23 muscles');
+
+// ---- M4a: Progress tabs, exercise detail, feed ----
+await page.goto(base + '/progress');
+await page.getByRole('tab', { name: 'Exercises' }).waitFor();
+ok(page.url().endsWith('/progress/exercises'), '/progress opens the Exercises tab, and the tab is in the URL');
+ok((await page.getByRole('tab', { name: 'Exercises' }).getAttribute('aria-selected')) === 'true', 'the Exercises tab is selected');
+const listed = page.locator('li', { hasText: 'Lat Pulldown (Wide Grip)' });
+await listed.waitFor();
+ok((await listed.locator('svg[aria-label^="Last"]').count()) === 1, 'a row with 3 or more workouts has a sparkline');
+await shot('progress-exercises');
+await page.getByRole('radio', { name: 'Legs' }).click();
+ok((await page.locator('li', { hasText: 'Lat Pulldown (Wide Grip)' }).count()) === 0, 'the Legs filter hides pull exercises');
+await page.getByRole('radio', { name: 'All', exact: true }).click();
+
+// Exercise detail
+await listed.click();
+await page.getByRole('heading', { name: 'Lat Pulldown (Wide Grip)', level: 1 }).waitFor();
+ok(/\/progress\/exercise\//.test(page.url()), 'a row opens the exercise detail');
+await page.locator('.recharts-wrapper').waitFor();
+ok((await page.getByText('Heaviest set').count()) === 1 && (await page.getByText('Rep records').count()) === 1 && (await page.getByText('Recent sessions').count()) === 1, 'detail shows records, rep records and recent sessions');
+ok((await page.getByText('How it feels').count()) === 1 && (await page.getByText('Pain history').count()) === 1, 'detail shows how it feels and pain history');
+await page.waitForTimeout(400);
+await shot('exercise-detail');
+const dots = page.getByRole('button', { name: /show sets/ });
+ok((await dots.count()) >= 3, 'the chart has a tappable point for every workout');
+await dots.last().click({ force: true });
+await page.getByText(/ · /).filter({ hasText: /60|kg|×/ }).first().waitFor();
+ok(true, 'tapping a point shows that workout\'s date and sets');
+await page.waitForTimeout(200);
+await shot('exercise-detail-selected');
+await page.getByRole('radio', { name: 'Volume' }).click();
+await page.getByRole('heading', { name: 'Volume per session' }).waitFor();
+ok(true, 'the Volume toggle switches the chart');
+await page.getByRole('radio', { name: '4 weeks' }).click();
+await page.locator('.recharts-wrapper').waitFor();
+ok((await page.getByRole('radio', { name: '4 weeks' }).getAttribute('aria-checked')) === 'true', 'range chips work');
+await page.getByRole('button', { name: 'Back', exact: true }).click();
+await page.getByRole('tab', { name: 'Feed' }).waitFor();
+
+// An exercise with a single workout shows the empty state, not a blank area
+await page.getByRole('tab', { name: 'Exercises' }).click();
+const single = page.locator('li', { hasText: '1 workout' }).first();
+await single.waitFor();
+await single.click();
+await page.getByText('Log this exercise twice to see your progress line.').waitFor();
+ok(true, 'an exercise logged once shows "Log this exercise twice to see your progress line."');
+await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+// Feed
+await page.getByRole('tab', { name: 'Feed' }).click();
+await page.getByText(/^Week of /).first().waitFor();
+ok(page.url().endsWith('/progress/feed'), 'the Feed tab is in the URL');
+ok((await page.getByText('Added Lat Pulldown (Wide Grip)').count()) === 1, 'the feed lists a new exercise');
+ok((await page.getByText(/^Week of /).count()) >= 1, 'the feed is grouped by week');
+await page.waitForTimeout(250);
+await shot('progress-feed');
+await page.getByRole('radio', { name: 'Records' }).click();
+ok((await page.getByText(/PR on|New best/).count()) >= 0 && (await page.getByText('Added Lat Pulldown (Wide Grip)').count()) === 0, 'the Records filter hides other events');
+await page.getByRole('radio', { name: 'All', exact: true }).click();
+await page.getByText('Added Lat Pulldown (Wide Grip)').click();
+await page.getByRole('heading', { name: 'Lat Pulldown (Wide Grip)', level: 1 }).waitFor();
+ok(true, 'a feed event opens its exercise');
+
+// ---- M4b: Muscles, Balance and Body weight tabs, Home weigh-in ----
+await page.goto(base + '/progress/muscles');
+await page.getByRole('tab', { name: 'Muscles' }).waitFor();
+ok((await page.getByRole('tab', { name: 'Muscles' }).getAttribute('aria-selected')) === 'true', 'the Muscles tab is selected and is in the URL');
+await page.getByRole('radio', { name: 'Volume' }).waitFor();
+ok((await page.locator('.bm .shape.heat-0, .bm .shape.heat-1, .bm .shape.heat-2, .bm .shape.heat-3').count()) > 10, 'the Muscles tab draws the body in heat map colours');
+ok((await page.getByText('Tap a muscle to see its numbers.').count()) === 1, 'the Muscles tab says what to do');
+await page.getByRole('tab', { name: 'Back' }).click();
+await hit('lats', 'l').click({ force: true });
+await page.getByText('Tap it again to open it.').waitFor();
+ok((await page.getByText(/Lats/).count()) >= 1, 'first tap on a muscle names it with its sets and target');
+await shot('muscles-volume');
+await hit('lats', 'l').click({ force: true });
+await page.getByTestId('muscle-week').waitFor();
+ok(page.url().endsWith('/muscle/lats'), 'a second tap opens the muscle page');
+ok((await page.getByTestId('muscle-week').count()) === 1, 'the muscle page shows this week\'s sets and the change on last week');
+await shot('muscle-week');
+await page.goBack();
+await page.getByRole('radio', { name: 'Felt' }).click();
+ok((await page.getByText('Last 4 weeks.', { exact: true }).count()) === 1 && (await page.getByText('Felt in over 60%', { exact: true }).count()) === 1, 'Felt mode shows its own colour key and the 4-week note');
+await page.getByRole('radio', { name: 'Pain' }).click();
+ok((await page.getByText('3 or more (dashed outline: recurring)', { exact: true }).count()) === 1, 'Pain mode shows its own colour key');
+await page.getByRole('radio', { name: 'Volume' }).click();
+await page.getByRole('radio', { name: 'Last week' }).click();
+ok((await page.getByRole('radio', { name: 'Last week' }).getAttribute('aria-checked')) === 'true', 'the week selector switches week');
+ok((await page.locator('a[href*="/muscle/"]').count()) >= 23, 'all 23 regions are listed under the map');
+await shot('muscles-list');
+
+await page.getByRole('tab', { name: 'Balance' }).click();
+await page.getByRole('heading', { name: 'Workouts per week' }).waitFor();
+ok(page.url().endsWith('/progress/balance'), 'the Balance tab is in the URL');
+await page.locator('.recharts-wrapper').first().waitFor();
+ok((await page.getByRole('heading', { name: 'Sets per muscle this week' }).count()) === 1 && (await page.getByRole('heading', { name: 'Push vs pull' }).count()) === 1, 'Balance has its three charts');
+await page.waitForTimeout(300);
+await shot('balance');
+
+await page.getByRole('tab', { name: 'Body weight' }).click();
+await page.getByRole('button', { name: '+ Weigh-in' }).waitFor();
+ok(page.url().endsWith('/progress/weight'), 'the Body weight tab is in the URL');
+await page.getByRole('button', { name: '+ Weigh-in' }).click();
+await page.getByRole('heading', { name: 'Weigh-in' }).waitFor();
+await page.getByRole('button', { name: /^Save [\d.]+ kg$/ }).click();
+await page.getByRole('button', { name: 'Cancel' }).waitFor({ state: 'detached' });
+await until(async () => /\d kg/.test((await page.locator('p.num').first().textContent()) ?? ''), 'a weigh-in shows the 7-day average');
+await page.getByRole('button', { name: '+ Add' }).click();
+await page.getByRole('heading', { name: 'Measurements', level: 2 }).last().waitFor();
+await page.getByRole('button', { name: 'Save', exact: true }).click();
+ok((await page.getByRole('alert').count()) === 1, 'saving with no measurement says what is missing');
+await page.getByLabel('Waist').fill('82.5');
+await page.getByLabel('Arm').fill('5');
+await page.getByRole('button', { name: 'Save', exact: true }).click();
+ok((await page.getByRole('alert').count()) === 1, 'an out-of-range measurement is refused with a message');
+await page.getByLabel('Arm').fill('35');
+await page.getByRole('button', { name: 'Save', exact: true }).click();
+await until(async () => (await page.getByText(/82\.5 cm/).count()) === 1, 'a saved measurement shows its last value');
+await page.waitForTimeout(300);
+await shot('body-weight');
+
+await page.getByRole('link', { name: 'Home' }).click();
+await page.getByText('Body weight · 7-day average').waitFor();
+await until(async () => /kg/.test((await page.getByTestId('home-weight').textContent()) ?? ''), 'Home shows the 7-day average');
+await shot('home-weigh-in');
+await page.getByRole('button', { name: '+ Weigh-in' }).click();
+await page.getByRole('heading', { name: 'Weigh-in' }).waitFor();
+await page.getByRole('button', { name: 'Cancel' }).click();
+ok(true, 'Home + Weigh-in opens the quick weigh-in and Cancel closes it');
+
+// ---- M5a: My gym, targets, loads ----
+await page.goto(base + '/settings');
+await page.getByRole('link', { name: /Bar, plates and dumbbells/ }).click();
+await page.getByRole('heading', { name: 'My gym', level: 1 }).waitFor();
+ok(page.url().endsWith('/settings/gym'), 'Settings has a My gym screen');
+await until(async () => (await page.getByRole('button', { name: 'Remove 2.5 kg' }).count()) === 1, 'the dumbbell list starts with the usual rack');
+await page.getByLabel('Add to Dumbbells').fill('7');
+await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+await until(async () => (await page.getByRole('button', { name: 'Remove 7 kg' }).count()) === 1, 'a new dumbbell weight is added to the list');
+await page.getByLabel('Add to Dumbbells').fill('7');
+await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+ok((await page.getByRole('alert').count()) === 1, 'adding a weight twice says it is already there');
+await page.getByRole('button', { name: 'Remove 7 kg' }).click();
+await until(async () => (await page.getByRole('button', { name: 'Remove 7 kg' }).count()) === 0, 'a dumbbell weight can be removed');
+await page.waitForTimeout(250);
+await shot('my-gym');
+await page.getByRole('button', { name: 'Back to the usual gym' }).click();
+await page.getByRole('alertdialog', { name: 'Reset My gym?' }).waitFor();
+await page.getByRole('button', { name: 'Reset', exact: true }).click();
+ok(true, 'My gym can be reset after a confirmation');
+
+// The target card and the + / - buttons in the logger. First clear any workout an earlier step left open.
+await page.goto(base + '/');
+await page.getByText('What are you training?').waitFor();
+// The open-workout card appears a moment after Home does, so wait for it instead of counting at once (this was the intermittent timeout).
+const open = await page.getByText('Workout in progress').waitFor({ timeout: 2500 }).then(() => true, () => false);
+if (open) {
+  await page.getByText('Workout in progress').click();
+  await page.getByRole('button', { name: 'Finish workout' }).click();
+  const discard = page.getByRole('button', { name: 'Discard workout' });
+  await discard.waitFor({ timeout: 3000 }).then(() => discard.click()).catch(() => {});
+  await page.goto(base + '/');
+}
+await page.getByRole('button', { name: 'Start Pull day' }).click();
+await page.getByText('Tick what you are doing today').waitFor();
+await pick('Lat Pulldown (Wide Grip)');
+await page.getByRole('button', { name: /Start workout · 1 exercise/ }).click();
+await page.getByText('Lat Pulldown (Wide Grip)').first().click();
+await page.getByRole('button', { name: /Log set 1/ }).waitFor();
+await page.getByTestId('target-card').waitFor();
+ok(/Target/.test((await page.getByTestId('target-card').textContent()) ?? ''), 'the logger shows a target card for an exercise with history');
+ok((await page.getByTestId('how-it-moves').locator('svg[data-pattern="pulldown"]').count()) === 1 && /How it moves/.test((await page.getByTestId('how-it-moves').textContent()) ?? ''), 'the logger shows a "How it moves" tile next to the machine');
+await page.waitForTimeout(250);
+await shot('logger-target');
+const headline = await page.getByTestId('target-headline').count();
+if (headline > 0) {
+  await page.getByRole('button', { name: 'Why?' }).click();
+  await page.getByRole('dialog', { name: 'Why this target?' }).waitFor();
+  ok((await page.getByRole('dialog').getByText('Last time').count()) >= 1 && (await page.getByRole('dialog').getByText('Rep range').count()) === 1, 'Why? lists what the rule looked at');
+  await page.waitForTimeout(300);
+  await shot('why-sheet');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+}
+const weightBox = page.getByLabel('Weight', { exact: true });
+const w0 = Number(await weightBox.inputValue());
+await page.getByLabel('Increase Weight').click();
+await until(async () => Math.abs(Number(await weightBox.inputValue()) - w0 - 5) < 1e-9, `+ moves a stack by one pin (${w0} to ${w0 + 5})`);
+await page.getByLabel('Decrease Weight').click();
+await until(async () => Number(await weightBox.inputValue()) === w0, '- comes back to the same weight');
+
+// A step saved for this machine (machine note sheet)
+await page.getByRole('button', { name: /Machine note|Add machine note|Machine:/ }).first().click();
+await page.getByLabel(/Weight step on this machine/).fill('2.5');
+await page.getByRole('button', { name: 'Save', exact: true }).click();
+await page.getByLabel(/Weight step on this machine/).waitFor({ state: 'detached' });
+await page.waitForTimeout(300);
+const w2 = Number(await weightBox.inputValue());
+await page.getByLabel('Increase Weight').click();
+await until(async () => Math.abs(Number(await weightBox.inputValue()) - w2 - 2.5) < 1e-9, 'a step saved on the machine note changes the + and - buttons to 2.5 kg');
+await page.getByRole('button', { name: 'Back' }).click();
+// M5b: the deload toggle on the session screen
+const deload = page.getByRole('checkbox', { name: 'This is a deload week' });
+await deload.waitFor();
+await deload.click();
+await until(async () => await deload.isChecked(), 'the session screen has a "This is a deload week" toggle that stays on');
+await page.getByRole('button', { name: 'Finish workout' }).click();
+await page.getByRole('button', { name: 'Discard workout' }).click();
+await page.getByText('What are you training?').waitFor();
+
+// Next time on the summary of a finished workout
+await page.goto(base + '/history');
+await page.getByRole('link', { name: /Pull/ }).first().click();
+await page.getByTestId('next-target').first().waitFor();
+ok((await page.getByTestId('next-target').count()) >= 1, 'a finished workout\'s summary shows a "Next time" line for each exercise');
+await page.waitForTimeout(250);
+await shot('summary-next-time');
+
+// ---- M6: Me and my goal, Home cards, weekly report, goal rate ----
+await page.goto(base + '/settings');
+await page.getByRole('link', { name: /Me and my goal/ }).click();
+await page.getByRole('heading', { name: 'Me and my goal', level: 1 }).waitFor();
+ok(page.url().endsWith('/settings/profile'), 'Settings has a Me and my goal screen');
+await page.getByRole('radio', { name: /Gain muscle/ }).click();
+await until(async () => (await page.getByRole('radio', { name: /Gain muscle/ }).getAttribute('aria-checked')) === 'true', 'choosing a goal saves it');
+await page.getByLabel('Height (cm)').fill('181');
+await page.getByLabel('Year of birth').fill('1998');
+await page.getByRole('radio', { name: 'Male', exact: true }).click();
+await until(async () => (await page.getByRole('radio', { name: 'Male', exact: true }).getAttribute('aria-checked')) === 'true', 'details save too');
+await page.waitForTimeout(250);
+await shot('profile');
+await page.reload();
+await until(async () => (await page.getByLabel('Height (cm)').inputValue()) === '181' && (await page.getByLabel('Year of birth').inputValue()) === '1998', 'height and year of birth are still there after a reload');
+
+await page.goto(base + '/');
+await page.getByTestId('this-week').waitFor();
+ok((await page.getByTestId('last-session').count()) === 1, 'Home shows a Last session card');
+ok((await page.locator('[data-testid="this-week"] .bm').count()) === 2, 'Home shows the This week heat map, front and back');
+await page.waitForTimeout(250);
+await shot('home-this-week');
+await page.getByTestId('this-week').click();
+await page.getByRole('heading', { name: 'This week', level: 1 }).waitFor();
+ok(/\/report\/\d{4}-\d{2}-\d{2}$/.test(page.url()), 'tapping This week opens the weekly report');
+await page.getByTestId('report-sessions').waitFor();
+ok((await page.getByRole('heading', { name: 'Sets per muscle' }).count()) === 1 && (await page.getByRole('heading', { name: 'New records' }).count()) === 1 && (await page.getByRole('heading', { name: 'Body weight' }).count()) === 1, 'the report has its sections');
+ok((await page.locator('a[href*="/muscle/"]').count()) >= 23, 'the report lists all 23 regions against their targets');
+ok((await page.getByText('Other weeks').count()) === 1, 'the report lists other weeks');
+await page.waitForTimeout(300);
+await shot('report');
+const earlier = page.getByRole('link', { name: 'Previous week' });
+if ((await earlier.count()) > 0) {
+  await earlier.click();
+  await page.getByRole('heading', { name: /Week of/ }).first().waitFor();
+  ok(true, 'the report steps back a week');
+}
+await page.goto(base + '/report/2026-11-11');
+await page.getByRole('heading', { name: 'This week', level: 1 }).waitFor();
+ok(/\/report\/\d{4}-\d{2}-\d{2}$/.test(page.url()), 'a date that is not a Monday goes to this week');
+
+await page.goto(base + '/progress/weight');
+await page.getByTestId('weight-rate').waitFor();
+ok(/goal|3 weigh-ins/.test((await page.getByTestId('weight-rate').textContent()) ?? ''), 'the Body weight tab talks about the goal and the weekly rate');
+await shot('weight-goal');
+
+// ---- M7: settings, backup, CSV, targets, rep range, install card ----
+await page.goto(base + '/settings');
+await page.getByRole('heading', { name: 'Workout', level: 2 }).waitFor();
+const restBox = page.getByLabel('Rest timer', { exact: true });
+await until(async () => (await restBox.inputValue()) === '120', 'the rest timer starts at 120 seconds');
+await page.getByLabel('Increase Rest timer').click();
+await until(async () => (await restBox.inputValue()) === '135', 'the rest timer goes up by 15 seconds and saves');
+for (let i = 0; i < 12; i++) await page.getByLabel('Increase Rest timer').click();
+await until(async () => (await restBox.inputValue()) === '300', 'the rest timer stops at 300 seconds');
+for (let i = 0; i < 20; i++) await page.getByLabel('Decrease Rest timer').click();
+await until(async () => (await restBox.inputValue()) === '60', 'and at 60 seconds the other way');
+await page.getByLabel('Increase Rest timer').click();
+await until(async () => (await restBox.inputValue()) === '75', 'the rest timer can be set between');
+await shot('settings-workout');
+
+// Count volume by what I feel
+const feltToggle = page.getByRole('switch', { name: /Use my own felt map/ });
+await feltToggle.click();
+await until(async () => (await feltToggle.getAttribute('aria-checked')) === 'true', 'Count volume by what I feel can be switched on');
+await feltToggle.click();
+await until(async () => (await feltToggle.getAttribute('aria-checked')) === 'false', 'and off again');
+
+// Muscle targets
+await page.getByRole('link', { name: /Weekly sets per muscle/ }).click();
+await page.getByRole('heading', { name: 'Muscle targets', level: 1 }).waitFor();
+ok(page.url().endsWith('/settings/targets'), 'Settings has a Muscle targets screen');
+ok((await page.locator('[data-testid^="target-"]').count()) === 23, 'it lists all 23 regions');
+await page.getByLabel('Lats minimum sets').fill('6');
+await page.getByLabel('Lats maximum sets').fill('12');
+await page.getByLabel('Lats maximum sets').blur();
+await until(async () => /Yours/.test((await page.getByTestId('target-lats').textContent()) ?? ''), 'a changed target is marked Yours and saved');
+await page.getByLabel('Lats minimum sets').fill('15');
+await page.getByLabel('Lats minimum sets').blur();
+await until(async () => (await page.getByTestId('target-lats').getByRole('alert').count()) === 1, 'a minimum above the maximum is refused with a message');
+await page.waitForTimeout(250);
+await shot('muscle-targets');
+await page.getByRole('button', { name: "Reset Lats to the library's target" }).click();
+await until(async () => !/Yours/.test((await page.getByTestId('target-lats').textContent()) ?? ''), 'a target can be reset to the default');
+await page.goto(base + '/settings');
+
+// Save a backup (a download on a computer), then the restore asks with counts and can be cancelled
+await page.getByRole('heading', { name: 'Your data', level: 2 }).waitFor();
+const [dl2] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save a backup' }).click()]);
+ok(/gym-backup-\d{4}-\d{2}-\d{2}\.json/.test(dl2.suggestedFilename()), 'Save a backup downloads a dated file on a computer');
+await page.getByText(/Backup saved: \d+ workouts, \d+ sets/).waitFor();
+ok(true, 'and says what was saved');
+await page.locator('input[type=file][accept*="json"]').setInputFiles(await dl2.path());
+await page.getByTestId('restore-counts').waitFor();
+ok(/^\d[\d,]* workouts?, \d[\d,]* sets?, \d[\d,]* weigh-ins?$/.test((await page.getByTestId('restore-counts').textContent()) ?? ''), 'restoring shows what is in the file before asking');
+await page.waitForTimeout(250);
+await shot('restore-counts');
+await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click().catch(async () => { await page.keyboard.press('Escape'); });
+await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+ok(true, 'the restore can be cancelled and nothing changes');
+
+// sets.csv
+const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export sets as CSV' }).click()]);
+ok(/gym-sets-\d{4}-\d{2}-\d{2}\.csv/.test(csv.suggestedFilename()), 'Export sets as CSV downloads a dated .csv file');
+const csvText = readFileSync(await csv.path(), 'utf8');
+ok(csvText.startsWith('\uFEFFdate,day,exercise,set,type,side,weight_kg,reps,seconds,metres,rir,note\r\n') && csvText.includes('Lat Pulldown (Wide Grip)'), 'the CSV has the header and a row per set');
+ok(csvText.split('\r\n').length > 5, 'with several sets in it');
+
+// Rep range override, from an exercise's info sheet
+await page.goto(base + '/progress/exercises');
+await page.locator('li', { hasText: 'Lat Pulldown (Wide Grip)' }).click();
+await page.getByRole('button', { name: /About Lat Pulldown/ }).click();
+const range = page.getByTestId('rep-range');
+await range.waitFor();
+await range.getByLabel('Lowest (reps)', { exact: true }).waitFor();
+const lo0 = Number(await range.getByLabel('Lowest (reps)', { exact: true }).inputValue());
+await range.getByRole('button', { name: /Increase Lowest/ }).click();
+await range.getByRole('button', { name: 'Save range' }).click();
+await until(async () => (await range.getByText('(yours)').count()) === 1, 'a changed rep range is saved and marked yours');
+await page.goto(base + '/settings');
+await page.getByTestId('ranged-list').waitFor();
+ok((await page.getByTestId('ranged-list').getByText(/Lat Pulldown/).count()) === 1 && lo0 > 0, 'Settings lists the changed rep range');
+await page.getByRole('button', { name: /Reset the rep range of Lat Pulldown/ }).click();
+await until(async () => (await page.getByTestId('ranged-list').count()) === 0, 'and it can be reset there');
+
+// The install card (simulating the browser's install event), and the backup reminder
+await page.goto(base + '/');
+await page.getByText('What are you training?').waitFor();
+await page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = async () => {}; window.dispatchEvent(e); });
+await page.getByTestId('install-card').waitFor();
+ok(true, 'the install card appears when the browser offers installation');
+await page.waitForTimeout(250);
+await shot('home-install');
+await page.getByRole('button', { name: 'Hide the install card' }).click();
+await page.getByTestId('install-card').waitFor({ state: 'detached' });
+await page.reload();
+await page.getByText('What are you training?').waitFor();
+await page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = async () => {}; window.dispatchEvent(e); });
+await page.waitForTimeout(400);
+ok((await page.getByTestId('install-card').count()) === 0, 'a dismissed install card stays away after a reload');
+
+await page.evaluate(() => new Promise((res) => {
+  const r = indexedDB.open('gym-app');
+  r.onsuccess = () => {
+    const tx = r.result.transaction('kv', 'readwrite');
+    const st = tx.objectStore('kv');
+    const g = st.get('settings');
+    g.onsuccess = () => { const v = g.result; v.value.lastBackupAt = new Date(Date.now() - 8 * 86_400_000).toISOString(); st.put(v); };
+    tx.oncomplete = () => res(undefined);
+  };
+}));
+await page.reload();
+await page.getByTestId('backup-reminder').waitFor();
+ok(/Last backup 8 days ago/.test((await page.getByTestId('backup-reminder').textContent()) ?? ''), 'a backup older than 7 days brings the reminder on Home');
+await shot('home-backup-reminder');
+const [dl3] = await Promise.all([page.waitForEvent('download'), page.getByTestId('backup-reminder').getByRole('button', { name: 'Save a backup' }).click()]);
+ok(/gym-backup-/.test(dl3.suggestedFilename()), 'its Save a backup button saves the file');
+await page.getByTestId('backup-reminder').waitFor({ state: 'detached' });
+await page.getByTestId('backup-saved').waitFor();
+ok(true, 'and the reminder goes away');
+
+// ---- M8: PR wall, recaps, progress photos ----
+const dayOffset = (n) => { const d = new Date(Date.now() - n * 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const testPhoto = (hue) => page.evaluate(async (h) => {
+  const c = document.createElement('canvas');
+  c.width = 2000; c.height = 1500;
+  const g = c.getContext('2d');
+  g.fillStyle = `hsl(${h} 60% 55%)`; g.fillRect(0, 0, 2000, 1500);
+  g.fillStyle = '#fff'; g.fillRect(800, 300, 400, 900);
+  const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+  return Array.from(new Uint8Array(await blob.arrayBuffer()));
+}, hue).then((bytes) => ({ name: 'shot.png', mimeType: 'image/png', buffer: Buffer.from(bytes) }));
+
+await page.goto(base + '/progress/records');
+await page.getByRole('tab', { name: 'Records' }).waitFor();
+await page.getByTestId('pr-card').first().waitFor();
+ok(page.url().endsWith('/progress/records'), 'Progress has a Records tab with its own address');
+ok((await page.getByTestId('pr-card').count()) >= 1 && (await page.getByText('Heaviest set').count()) >= 1 && (await page.getByText('Best est. 1RM').count()) >= 1, 'the PR wall has a card per exercise with its three records');
+await page.waitForTimeout(250);
+await shot('pr-wall');
+
+await page.getByRole('tab', { name: 'Recaps' }).click();
+await page.getByTestId('recap-list').waitFor();
+ok((await page.getByTestId('recap-list').getByRole('link').count()) >= 1, 'the Recaps tab lists the months you trained in');
+await page.getByTestId('recap-list').getByRole('link').first().click();
+await page.getByTestId('recap-poster').waitFor();
+ok(/\/recap\/\d{4}-\d{2}$/.test(page.url()), 'a month opens its recap');
+ok(!/more than|fewer than|same as/.test((await page.getByTestId('recap-poster').textContent()) ?? ''), 'a month with no month before it (or fewer than 4 workouts) shows numbers without comparison wording');
+ok((await page.locator('img').count()) === 0, 'the recap never shows a photo');
+await page.waitForTimeout(250);
+await shot('recap');
+
+// Photos
+await page.goto(base + '/progress/photos');
+await page.getByTestId('photos-empty').waitFor();
+ok(true, 'the Photos tab starts with an explanation and an Add photos button');
+await page.getByRole('button', { name: 'Add photos' }).first().click();
+await page.getByRole('dialog', { name: 'Add photos' }).waitFor();
+ok((await page.getByTestId('camera-front').getAttribute('capture')) === 'user', 'the photo inputs open the front camera by default');
+await page.getByRole('radio', { name: 'Back camera' }).click();
+ok((await page.getByTestId('camera-side').getAttribute('capture')) === 'environment', 'and the back camera when chosen');
+await page.getByTestId('gallery-front').setInputFiles(await testPhoto(200));
+await page.getByTestId('slot-front').getByRole('img').waitFor();
+await page.getByTestId('gallery-side').setInputFiles(await testPhoto(20));
+await page.getByTestId('slot-side').getByRole('img').waitFor();
+ok(true, 'two photos are chosen and shown as previews');
+const sizes = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="slot-"] img')].map((i) => [i.naturalWidth, i.naturalHeight]));
+ok(sizes.every(([w, h]) => Math.max(w, h) === 1280 && w === 1280 && h === 960), `a 2000 x 1500 photo is shrunk to 1280 x 960 (${JSON.stringify(sizes)})`);
+await page.getByLabel('Date').fill(dayOffset(14));
+await page.waitForTimeout(300);
+await shot('add-photos');
+await page.getByRole('button', { name: /^Save 2 photos$/ }).click();
+await page.getByText('Saved 2 photos.').waitFor();
+ok(true, 'saving puts the set on the timeline');
+await page.getByRole('button', { name: 'Add photos' }).first().click();
+await page.getByRole('dialog', { name: 'Add photos' }).waitFor();
+await page.getByTestId('gallery-front').setInputFiles(await testPhoto(120));
+await page.getByTestId('slot-front').getByRole('img').waitFor();
+await page.getByRole('button', { name: /^Save 1 photo$/ }).click();
+await page.getByText('Saved 1 photo.').waitFor();
+await until(async () => (await page.getByTestId('photo-set').count()) === 2, 'a second set joins the timeline, newest first');
+await page.getByTestId('compare').waitFor();
+ok(/14 days apart/.test((await page.getByTestId('compare-summary').textContent()) ?? ''), 'two photos from different dates compare side by side with the days between');
+ok((await page.getByTestId('compare').getByRole('img').count()) === 2, 'both photos are shown');
+await page.getByRole('radio', { name: 'Side' }).click();
+await page.getByTestId('compare-need-two').waitFor();
+ok(true, 'a pose with only one date asks for a second');
+await page.getByRole('radio', { name: 'Front' }).click();
+await page.waitForTimeout(400);
+await shot('photos');
+
+// Photo backup: delete one, restore from the zip
+await page.goto(base + '/settings');
+await page.getByRole('heading', { name: 'Photos', level: 2 }).waitFor();
+ok((await page.getByRole('radio', { name: '4 weeks' }).getAttribute('aria-checked')) === 'true', 'the photo reminder defaults to 4 weeks');
+await page.getByRole('radio', { name: '2 weeks' }).click();
+await until(async () => (await page.getByRole('radio', { name: '2 weeks' }).getAttribute('aria-checked')) === 'true', 'and can be set to 2 weeks');
+const [zipDl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save photos' }).click()]);
+ok(/gym-photos-\d{4}-\d{2}-\d{2}\.zip/.test(zipDl.suggestedFilename()), 'Save photos downloads a dated zip');
+const zipPath = await zipDl.path();
+await page.goto(base + '/progress/photos');
+await page.getByTestId('photo-set').first().getByRole('button').first().click();
+await page.getByRole('button', { name: 'Delete this photo' }).click();
+await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+await until(async () => (await page.getByTestId('photo-set').first().getByRole('button').count()) === 0 || (await page.getByTestId('photo-set').count()) === 1, 'a photo can be deleted after a confirmation');
+await page.goto(base + '/settings');
+await page.getByTestId('photo-zip-input').setInputFiles(zipPath);
+await page.getByTestId('restore-photo-count').waitFor();
+ok(/^3 photos$/.test((await page.getByTestId('restore-photo-count').textContent()) ?? ''), 'Restore photos shows how many are in the zip before asking');
+await page.getByRole('alertdialog').getByRole('button', { name: 'Restore' }).click();
+await page.getByText(/Restored 3 photos/).waitFor();
+ok(true, 'and puts them back');
+await page.goto(base + '/progress/photos');
+await until(async () => (await page.getByTestId('photo-timeline').getByRole('button').count()) === 3, 'all three photos are back on the timeline');
+
+// A JSON restore leaves photos alone (cancelled here), and Delete everything says it deletes photos
+await page.goto(base + '/settings');
+await page.getByRole('button', { name: /Delete everything/ }).click();
+await page.getByRole('alertdialog').waitFor();
+ok(/every progress photo \(3\)/.test((await page.getByRole('alertdialog').textContent()) ?? ''), 'Delete everything says that it deletes the photos, and how many');
+await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
+await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+
+// The photo reminder on Home: make the newest photos old
+await page.evaluate((old) => new Promise((res) => {
+  const r = indexedDB.open('gym-app');
+  r.onsuccess = () => {
+    const tx = r.result.transaction('progressPhotos', 'readwrite');
+    const st = tx.objectStore('progressPhotos');
+    st.openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { c.update({ ...c.value, date: old }); c.continue(); } };
+    tx.oncomplete = () => res(undefined);
+  };
+}), dayOffset(40));
+await page.goto(base + '/');
+await page.getByTestId('photo-reminder').waitFor();
+ok(/5 weeks ago/.test((await page.getByTestId('photo-reminder').textContent()) ?? ''), 'a set of photos older than the interval brings the reminder card on Home');
+await shot('home-photo-reminder');
+await page.getByTestId('photo-reminder').click();
+await page.getByRole('button', { name: 'Add photos' }).first().waitFor();
+ok(page.url().endsWith('/progress/photos'), 'the reminder opens the Photos tab');
 
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

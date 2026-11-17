@@ -11,6 +11,7 @@ export function ExercisesSection() {
   const { all } = useExercises();
   const mine = all.filter((e) => e.source === 'custom').sort((a, b) => a.name.localeCompare(b.name));
   const hidden = all.filter((e) => e.hidden).sort((a, b) => a.name.localeCompare(b.name));
+  const ranged = all.filter((e) => e.repRangeOverride).sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <section>
@@ -38,6 +39,23 @@ export function ExercisesSection() {
       <button onClick={() => nav('/exercise/new')} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-line font-semibold">
         <IconPlus size={18} /> Add exercise
       </button>
+
+      <h3 className="mb-1 mt-5 text-sm font-semibold text-muted">Rep ranges you changed</h3>
+      {ranged.length === 0 ? (
+        <p className="text-[14px] text-muted">None. Change one from an exercise's info sheet (the i button in the picker or the logger).</p>
+      ) : (
+        <ul className="overflow-hidden rounded-2xl bg-surface" data-testid="ranged-list">
+          {ranged.map((e) => (
+            <li key={e.id} data-day={e.day} className="flex items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{e.name}</span>
+                <span className="text-[13px] text-muted">{e.repRangeOverride?.min}–{e.repRangeOverride?.max} (library {e.repMin}–{e.repMax})</span>
+              </span>
+              <button onClick={() => void repo.setRepRange(e.id, null)} aria-label={`Reset the rep range of ${e.name}`} className="h-12 rounded-xl border border-line px-4 font-semibold">Reset</button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h3 className="mb-1 mt-5 text-sm font-semibold text-muted">Hidden from lists</h3>
       {hidden.length === 0 ? (

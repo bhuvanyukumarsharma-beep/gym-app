@@ -1,5 +1,5 @@
 import { DAY_LABEL } from './constants';
-import type { Exercise, IsoDate, IsoDateTime, SessionDay, SetRow } from '@/types';
+import type { EntryStat, Exercise, IsoDate, IsoDateTime, SessionDay, SetRow } from '@/types';
 
 /** 62.5 -> "62.5", 60 -> "60", 0.1+0.2 -> "0.3". Kg is always a plain number in storage. */
 export function formatKg(n: number): string {
@@ -20,6 +20,32 @@ export function formatDuration(ms: number): string {
   const s = total % 60;
   if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/** The "New best" badge on the summary, or null when the exercise set no record. The first record type in this order is named. */
+export function prBadge(stat: Pick<EntryStat, 'prFlags' | 'bestE1rm'>): string | null {
+  const flags = stat.prFlags;
+  if (flags.length === 0) return null;
+  if (flags.includes('e1rm') && stat.bestE1rm != null) return `New best · est. 1RM ${formatKg(Math.round(stat.bestE1rm * 10) / 10)} kg`;
+  if (flags.includes('weight')) return 'New best · heaviest set';
+  if (flags.includes('reps')) return 'New best · most reps';
+  return 'New best · most volume';
+}
+
+/** The trend line on the Progress list: "Improving · +1.9% a week", "Flat", or a note when there is not enough history. */
+export function trendText(t: { pctPerWeek: number; label: 'improving' | 'flat' | 'dropping' } | null): string {
+  if (!t) return 'Trend after 3 workouts';
+  const rounded = Math.round(Math.abs(t.pctPerWeek) * 10) / 10;
+  const pct = `${rounded === 0 ? '' : t.pctPerWeek > 0 ? '+' : '−'}${rounded.toFixed(1)}% a week`;
+  if (t.label === 'flat') return `Flat · ${pct}`;
+  return `${t.label === 'improving' ? 'Improving' : 'Dropping'} · ${pct}`;
+}
+
+/** How long a workout took, for lists: "52 min", "1 h 05 min". */
+export function formatMinutes(ms: number): string {
+  const total = Math.max(1, Math.round(ms / 60_000));
+  const h = Math.floor(total / 60);
+  return h > 0 ? `${h} h ${String(total % 60).padStart(2, '0')} min` : `${total} min`;
 }
 
 /** "1 exercise", "2 exercises". Pass the plural when it is not just an added s. */

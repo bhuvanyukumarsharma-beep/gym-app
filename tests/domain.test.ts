@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bestE1rm, epley, topSet } from '@/domain/e1rm';
 import { formatDuration, formatKg, formatSet, relativeDay, stepValue } from '@/domain/format';
 import { isoDateLocal, isoDateTimeLocal, newId } from '@/domain/time';
 import { draftFor, startWeightKg } from '@/domain/prefill';
-import { findNewBests, sessionStats, setVolumeKg } from '@/domain/session';
+import { sessionStats } from '@/domain/session';
 import { suggestSwaps } from '@/domain/swap';
 import { validateBackup } from '@/domain/backup';
 import { SEED } from '@/data/seed';
@@ -16,33 +15,6 @@ const ex = (id: string) => {
 };
 const set = (weightKg: number | null, reps: number | null, type: SetRow['type'] = 'working', extra: Partial<SetRow> = {}): SetRow => ({
   id: Math.random().toString(36), entryId: 'e', order: 0, type, typeSource: 'manual', weightKg, reps, completedAt: '2026-11-11T10:00:00+05:30', ...extra,
-});
-
-describe('e1RM (Epley)', () => {
-  it('matches the formula: 100 x 5 -> 116.67', () => {
-    expect(epley(100, 5)).toBeCloseTo(116.667, 2);
-  });
-  it('adds reps in reserve', () => {
-    expect(epley(100, 5, 2)).toBeCloseTo(123.333, 2);
-  });
-  it('is not trusted above 10 reps (reps + RIR)', () => {
-    expect(epley(50, 11)).toBeNull();
-    expect(epley(50, 8, 3)).toBeNull();
-    expect(epley(50, 10)).not.toBeNull();
-  });
-  it('is null without weight or reps', () => {
-    expect(epley(null, 5)).toBeNull();
-    expect(epley(0, 5)).toBeNull();
-    expect(epley(60, 0)).toBeNull();
-  });
-  it('ignores warm-ups when picking the best', () => {
-    expect(bestE1rm([set(120, 3, 'warmup'), set(80, 8)])).toBeCloseTo(80 * (1 + 8 / 30), 5);
-  });
-  it('topSet picks the heaviest working set, then most reps', () => {
-    const t = topSet([set(60, 8), set(70, 5), set(70, 6), set(100, 1, 'warmup')]);
-    expect(t?.weightKg).toBe(70);
-    expect(t?.reps).toBe(6);
-  });
 });
 
 describe('formatting and stepping', () => {
@@ -72,11 +44,6 @@ describe('formatting and stepping', () => {
   it('formats durations', () => {
     expect(formatDuration(65_000)).toBe('1:05');
     expect(formatDuration(3_900_000)).toBe('1h 05m');
-  });
-  it('volume skips warm-ups and time-based exercises', () => {
-    expect(setVolumeKg(set(50, 10, 'warmup'))).toBe(0);
-    expect(setVolumeKg(set(50, 10))).toBe(500);
-    expect(setVolumeKg(set(0, 0, 'working', { seconds: 45 }), { measure: 'time_s' })).toBe(0);
   });
 });
 
@@ -112,6 +79,19 @@ describe('set prefill', () => {
   });
   it('skips warm-ups from last time', () => {
     expect(draftFor(bench, [], [set(20, 10, 'warmup'), set(60, 8)])).toEqual({ weightKg: 60, reps: 8 });
+  });
+  it('with a target: its weight and the reps aimed at for this set number, ahead of last time', () => {
+    const target = { weightKg: 62.5, aim: [6, 7, 8] };
+    expect(draftFor(bench, [], [set(60, 10)], target)).toEqual({ weightKg: 62.5, reps: 6 });
+    expect(draftFor(bench, [set(62.5, 6, 'warmup')], [set(60, 10)], target)).toEqual({ weightKg: 62.5, reps: 6 }); // warm-ups do not count as set 1
+  });
+  it('with a target, a set already logged today still wins; a target with no weight pre-fills 0', () => {
+    expect(draftFor(bench, [set(62.5, 5)], [set(60, 10)], { weightKg: 62.5, aim: [6] })).toEqual({ weightKg: 62.5, reps: 5 });
+    expect(draftFor(bench, [], undefined, { weightKg: null, aim: [11, 10] })).toEqual({ weightKg: 0, reps: 11 });
+  });
+  it('the aim for a later set comes from the same list, and the last value repeats past its end', () => {
+    // nothing is logged yet today when the draft is built, so only set 1 matters; later sets repeat what was logged
+    expect(draftFor(bench, [], undefined, { weightKg: 60, aim: [10, 10, 9] }).reps).toBe(10);
   });
 });
 
@@ -171,11 +151,21 @@ describe('session maths', () => {
     );
     expect(stats).toEqual({ workingSets: 2, totalSets: 3, exercises: 1, volumeKg: 960 });
   });
-  it('flags a new best only when there is something to beat', () => {
-    const today = new Map([['a', [set(100, 5)]], ['b', [set(50, 5)]], ['c', [set(50, 5)]]]);
-    const prior = new Map([['a', 110], ['b', 200]]);
-    const found = findNewBests(today, prior);
-    expect(found.map((f) => f.exerciseId)).toEqual(['a']);
+  it('counts both dumbbells, and uses body weight for bodyweight lifts', () => {
+    const stats = sessionStats(
+      [
+        { exerciseId: 'incline_dumbbell_press', sets: [set(20, 10)] }, // per hand: both dumbbells
+        { exerciseId: 'push_up', sets: [set(null, 10)] }, // 0.64 x body weight
+      ],
+      byId,
+      80,
+    );
+    expect(stats.volumeKg).toBeCloseTo(400 + 0.64 * 80 * 10, 6);
+    expect(sessionStats([{ exerciseId: 'push_up', sets: [set(null, 10)] }], byId, null).volumeKg).toBe(0);
+  });
+  it('counts drop sets in volume but not as counted sets', () => {
+    const stats = sessionStats([{ exerciseId: 'barbell_bench_press', sets: [set(60, 8), set(40, 10, 'drop')] }], byId);
+    expect(stats).toMatchObject({ workingSets: 1, totalSets: 2, volumeKg: 480 + 400 });
   });
 });
 

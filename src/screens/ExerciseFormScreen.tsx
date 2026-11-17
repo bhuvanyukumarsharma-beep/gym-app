@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MachinePicker } from '@/components/MachinePicker';
-import { MuscleChecklist } from '@/components/MuscleChecklist';
+import { MuscleSelect } from '@/components/bodymap/MuscleSelect';
 import { PageHeader } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useExercises } from '@/data/hooks';
 import { repo } from '@/data/repo';
+import { PatternPicker } from '@/components/movement/PatternPicker';
 import { SEED } from '@/data/seed';
 import { DAY_LABEL, EQUIPMENT_LABEL } from '@/domain/constants';
 import { defaultsForEquipment, formFromExercise, validateCustomExercise, type ExerciseForm } from '@/domain/exercises';
@@ -123,12 +124,14 @@ export function ExerciseFormScreen() {
 
         {label('Type of lift', <div className="flex gap-2">{chip(form.category === 'compound', 'Compound', () => chooseCategory('compound'))}{chip(form.category === 'isolation', 'Isolation', () => chooseCategory('isolation'))}</div>)}
 
+        {label('How it moves', <PatternPicker value={form.pattern ?? 'other'} onChange={(pattern) => patch({ pattern })} primary={form.primary} day={form.day} />)}
+
         {(form.equipment || form.apparatus.length > 0) && label('Machine or station', <MachinePicker value={form.apparatus} onChange={(apparatus) => patch({ apparatus })} day={form.day} error={show('apparatus')} />)}
 
         <section>
           <h2 className="font-display text-[22px] font-bold">Muscles</h2>
           <p className="mb-2 text-[13px] text-muted">Main = the muscles that do the work. Also = muscles that help.</p>
-          <MuscleChecklist primary={form.primary} secondary={form.secondary} onChange={(primary, secondary) => patch({ primary, secondary })} error={show('primary') ?? show('secondary')} />
+          <MuscleSelect primary={form.primary} secondary={form.secondary} onChange={(primary, secondary) => patch({ primary, secondary })} error={show('primary') ?? show('secondary')} />
         </section>
 
         <section>

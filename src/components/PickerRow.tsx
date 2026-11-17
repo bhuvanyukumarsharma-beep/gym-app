@@ -44,7 +44,7 @@ export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText,
             )}
           </span>
         </span>
-        <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-day bg-day text-on-day' : inWorkout ? 'border-ok bg-ok text-white' : 'border-line'}`}>
+        <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 ${selected ? 'border-day bg-day text-on-day' : inWorkout ? 'border-ok bg-ok text-on-ok' : 'border-line'}`}>
           {(selected || inWorkout) && <IconCheck size={18} />}
         </span>
       </button>

@@ -1,9 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { liveQuery } from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
-import { repo, type EntryWithSets, type PastPerformance, type PickerStatRow } from './repo';
-import { sessionStats, type SessionStats } from '@/domain/session';
-import type { Exercise, Session, SessionDay } from '@/types';
+import { DEFAULT_SETTINGS, repo, type EntryWithSets, type PastPerformance, type PickerStatRow } from './repo';
+import { bodyweightOn } from '@/domain/body';
+import { rowStats, sessionStats, type SessionStats } from '@/domain/session';
+import { applyPainCut, computeTarget } from '@/domain/rules/target';
+import type { TargetResult } from '@/domain/rules/types';
+import { DEFAULT_GYM, type GymProfile } from '@/domain/loads';
+import type { Profile } from '@/domain/profile';
+import { personalMuscleWeights } from '@/domain/felt';
+import type { PersonalWeights } from '@/domain/heat';
+import { effectiveRegions } from '@/domain/targets';
+import { MUSCLES } from './seed';
+import { createWakeLock } from '@/state/wakeLock';
+import type { EntryStat, Exercise, FeltMark, MuscleRegion, ProgressPhoto, Session, SessionDay, Settings, Suggestion } from '@/types';
 
 /** The exercise library (visible exercises only) plus a lookup by id. */
 export function useExercises() {
@@ -41,28 +52,46 @@ export interface SessionRow {
   session: Session;
   stats: SessionStats;
   exerciseNames: string[];
+  /** Some exercise in it set a record (any of its stored prFlags). */
+  hasNewBest: boolean;
 }
 
-/** All workouts, newest first, with totals. Used by History. */
+/**
+ * All workouts, newest first, with totals. Used by Home and History. Finished workouts are totalled from their stored statistics
+ * (no need to read every set); only an open workout is worked out from its own sets.
+ */
 export function useSessionRows() {
   const rows = useLiveQuery(async (): Promise<SessionRow[]> => {
-    const [sessions, entries, sets, exercises] = await Promise.all([
-      db.sessions.toArray(), db.entries.toArray(), db.sets.toArray(), db.exercises.toArray(),
-    ]);
+    const [sessions, entries, exercises, entryStats] = await Promise.all([db.sessions.toArray(), db.entries.toArray(), db.exercises.toArray(), db.entryStats.toArray()]);
     const exById = new Map(exercises.map((e) => [e.id, e]));
-    const setsByEntry = new Map<string, typeof sets>();
-    for (const s of sets) setsByEntry.set(s.entryId, [...(setsByEntry.get(s.entryId) ?? []), s]);
-    return sessions
-      .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))
-      .map((session) => {
-        const mine = entries.filter((e) => e.sessionId === session.id).sort((a, b) => a.order - b.order);
-        const withSets = mine.map((e) => ({ exerciseId: e.exerciseId, sets: setsByEntry.get(e.id) ?? [] }));
-        return {
+    const statByEntry = new Map(entryStats.map((s) => [s.entryId, s]));
+    const entriesBySession = new Map<string, typeof entries>();
+    for (const e of entries) entriesBySession.set(e.sessionId, [...(entriesBySession.get(e.sessionId) ?? []), e]);
+    const out: SessionRow[] = [];
+    for (const session of sessions.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))) {
+      const mine = (entriesBySession.get(session.id) ?? []).sort((a, b) => a.order - b.order);
+      if (session.status === 'active') {
+        // The open workout has no stored statistics yet: total it from its own sets.
+        const sets = await db.sets.where('entryId').anyOf(mine.map((e) => e.id)).toArray();
+        const withSets = mine.map((e) => ({ exerciseId: e.exerciseId, sets: sets.filter((x) => x.entryId === e.id) }));
+        const bodyLogs = await db.bodyLogs.toArray();
+        out.push({
           session,
-          stats: sessionStats(withSets, exById),
+          stats: sessionStats(withSets, exById, bodyweightOn(session.startedAt.slice(0, 10), bodyLogs)),
           exerciseNames: withSets.filter((e) => e.sets.length > 0).map((e) => exById.get(e.exerciseId)?.name ?? e.exerciseId),
-        };
+          hasNewBest: false,
+        });
+        continue;
+      }
+      const counted = mine.map((e) => ({ e, stat: statByEntry.get(e.id) })).filter((x): x is { e: (typeof mine)[number]; stat: EntryStat } => !!x.stat);
+      out.push({
+        session,
+        stats: rowStats(counted.map((x) => x.stat)),
+        exerciseNames: counted.map((x) => exById.get(x.e.exerciseId)?.name ?? x.e.exerciseId),
+        hasNewBest: counted.some((x) => x.stat.prFlags.length > 0),
       });
+    }
+    return out;
   }, []);
   return { rows: rows ?? [], ready: rows !== undefined };
 }
@@ -111,6 +140,45 @@ export function useFormNote(exerciseId: string | undefined) {
   return note?.formNote ?? '';
 }
 
+/** The stored stats (with PR flags) for these entries, by entry id. Empty until loaded, and for workouts still open. */
+export function useEntryStats(entryIds: readonly string[]): ReadonlyMap<string, EntryStat> {
+  const key = entryIds.join(',');
+  const rows = useLiveQuery(() => db.entryStats.where('entryId').anyOf(entryIds as string[]).toArray(), [key]);
+  return useMemo(() => new Map((rows ?? []).map((s) => [s.entryId, s])), [rows]);
+}
+
+/** Your settings (theme, RIR, keep awake...), live. Defaults until loaded. */
+export function useSettings(): Settings {
+  return useLiveQuery(() => repo.getSettings(), []) ?? DEFAULT_SETTINGS;
+}
+
+/** The machine note for an exercise ("Leg press 2 · seat 4"), or ''. */
+export function useMachineNote(exerciseId: string | undefined): string {
+  const note = useLiveQuery(async () => (exerciseId ? (await db.exerciseNotes.get(exerciseId)) ?? null : null), [exerciseId]);
+  return note?.machineNote ?? '';
+}
+
+/** Every body log, newest data last. `ready` is false until the first read finishes. */
+export function useBodyLogs() {
+  const rows = useLiveQuery(() => db.bodyLogs.toArray(), []);
+  return { logs: rows ?? [], ready: rows !== undefined };
+}
+
+/** Keeps the screen on while `enabled` (an open workout with Keep screen awake on). Asks again when the tab comes back. */
+export function useWakeLock(enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const lock = createWakeLock(() => (typeof navigator === 'undefined' ? undefined : (navigator as never)), () => document.visibilityState === 'visible');
+    void lock.acquire();
+    const onVisible = () => void lock.acquire();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      void lock.release();
+    };
+  }, [enabled]);
+}
+
 /** Re-renders every second. Used for the elapsed timer and the rest timer. */
 export function useNow(intervalMs = 1000): number {
   const [now, setNow] = useState(() => Date.now());
@@ -119,4 +187,149 @@ export function useNow(intervalMs = 1000): number {
     return () => clearInterval(t);
   }, [intervalMs]);
   return now;
+}
+
+/** Pain marks of one workout, oldest first. Updates live. */
+export function usePainMarks(sessionId: string | undefined) {
+  const rows = useLiveQuery(async () => (sessionId ? repo.painForSession(sessionId) : []), [sessionId]);
+  return rows ?? [];
+}
+
+/** Pain marks for one muscle or joint, newest first (the muscle page). */
+export function usePainAt(locationId: string | undefined) {
+  const rows = useLiveQuery(async () => (locationId ? (await db.pain.where('locationId').equals(locationId).toArray()).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)) : []), [locationId]);
+  return rows ?? [];
+}
+
+/** The saved felt map of one exercise today (null = skipped). `ready` is false until the first read. */
+export function useFelt(entryId: string | undefined) {
+  const row = useLiveQuery(async () => (entryId ? (await repo.feltForEntry(entryId)) ?? null : null), [entryId]);
+  return { felt: row ?? null, ready: row !== undefined };
+}
+
+/** Joints to keep out of swaps right now. */
+export function useAvoidJoints(enabled = true) {
+  const rows = useLiveQuery(async () => (enabled ? repo.avoidJoints() : []), [enabled]);
+  return rows ?? [];
+}
+
+/** Everything the changes feed is built from, live. Undefined until the first read. */
+/** Stats, finished workouts, felt and pain marks and body logs for the Muscles, Balance and Body weight tabs. Undefined until loaded. */
+type Inputs = Awaited<ReturnType<typeof repo.progressInputs>>;
+let sharedInputs: Inputs | undefined;
+const inputListeners = new Set<() => void>();
+let inputSub: { unsubscribe(): void } | null = null;
+function subscribeInputs(cb: () => void) {
+  inputListeners.add(cb);
+  if (!inputSub) {
+    inputSub = liveQuery(() => repo.progressInputs()).subscribe({ next: (v) => { sharedInputs = v; inputListeners.forEach((l) => l()); }, error: () => {} });
+  }
+  return () => {
+    inputListeners.delete(cb);
+    if (inputListeners.size === 0) setTimeout(() => { if (inputListeners.size === 0) { inputSub?.unsubscribe(); inputSub = null; sharedInputs = undefined; } }, 0);
+  };
+}
+/** One shared live read for every card on a screen, so Home reads the history once rather than once per card. */
+export function useProgressInputs(): Inputs | undefined {
+  return useSyncExternalStore(subscribeInputs, () => sharedInputs);
+}
+
+export function useFeedHistory() {
+  return useLiveQuery(() => repo.feedHistory(), []);
+}
+
+/** Per-exercise numbers for the detail page: every stat, the deload dates, your last edited felt maps and pain marks. */
+export function useExerciseProgress(exerciseId: string | undefined) {
+  const data = useLiveQuery(async () => {
+    if (!exerciseId) return null;
+    const [stats, deloads, recent, felt, pain] = await Promise.all([
+      repo.statsForExercise(exerciseId), repo.deloadDates(), repo.recentPerformances(exerciseId, 10), repo.recentFelt(exerciseId, 5), repo.painForExercise(exerciseId),
+    ]);
+    return { stats, deloads, recent, felt, pain };
+  }, [exerciseId]);
+  return data;
+}
+
+/** The sets of one workout's exercise, for "tap a point to see the sets". */
+export function useEntrySets(entryId: string | null) {
+  return useLiveQuery(async () => (entryId ? repo.setsForEntry(entryId) : []), [entryId]) ?? [];
+}
+
+/** Your gym profile (bar, plates, rack, stack step), live. Defaults until loaded. */
+export function useGym(): GymProfile {
+  return useLiveQuery(() => repo.getGym(), []) ?? DEFAULT_GYM;
+}
+
+/** The stack step saved on an exercise's note, or null. */
+export function useStackStep(exerciseId: string | undefined): number | null {
+  const note = useLiveQuery(async () => (exerciseId ? (await db.exerciseNotes.get(exerciseId)) ?? null : null), [exerciseId]);
+  return note?.stackStepKg ?? null;
+}
+
+/**
+ * The target for an exercise. In a workout (`session` given) it plans that workout from earlier ones, on the workout's date;
+ * without one it plans the next workout from everything logged, as of `today`. `ready` is false until history has loaded.
+ */
+export function useTarget(exercise: Exercise | undefined, opts: { session?: Pick<Session, 'id' | 'startedAt'>; today: string }): { ready: boolean; result: TargetResult | null } {
+  const gym = useGym();
+  const stackStepKg = useStackStep(exercise?.id);
+  const sessionId = opts.session?.id;
+  const date = opts.session?.startedAt.slice(0, 10);
+  const entries = useLiveQuery(async () => (exercise ? repo.pastEntries(exercise.id, { exceptSessionId: sessionId, upToDate: date }) : []), [exercise?.id, sessionId, date]);
+  // S3 (pain on this exercise twice in a row) holds a lower weight for the next target.
+  const painCut = useLiveQuery(async () => (exercise ? (await db.suggestions.get(`S3:${exercise.id}`))?.target?.weightKg ?? null : null), [exercise?.id]);
+  return useMemo(() => {
+    if (!exercise || entries === undefined || painCut === undefined) return { ready: false, result: null };
+    const base = computeTarget({ exercise: { ...exercise, stackStepKg }, entries, gym, today: date ?? opts.today });
+    return { ready: true, result: applyPainCut(base, painCut != null ? { weightKg: painCut } : null) };
+  }, [exercise, entries, gym, stackStepKg, date, opts.today, painCut]);
+}
+
+/** Every stored suggestion (all rules), live. Filter with the selectors in domain/rules/engine.ts. */
+export function useSuggestions(): Suggestion[] {
+  return useLiveQuery(() => db.suggestions.toArray(), []) ?? [];
+}
+
+/** Your goal and body details, or null until you set them. `ready` is false until the first read finishes. */
+export function useProfile(): { profile: Profile | null; ready: boolean } {
+  const row = useLiveQuery(async () => ({ profile: await repo.getProfile() }), []);
+  return { profile: row?.profile ?? null, ready: row !== undefined };
+}
+
+/** The 23 muscle regions with your own weekly set targets laid over the defaults (Settings → Muscle targets). */
+export function useRegions(): MuscleRegion[] {
+  const { targetOverrides } = useSettings();
+  return useMemo(() => effectiveRegions(MUSCLES, targetOverrides), [targetOverrides]);
+}
+
+/** "Count volume by what I feel": your own muscle split per exercise, or undefined while the setting is off. */
+export function usePersonalWeights(inputs: { felt: FeltMark[]; stats: EntryStat[] } | undefined): PersonalWeights | undefined {
+  const { countVolumeByFelt } = useSettings();
+  return useMemo(() => (countVolumeByFelt && inputs ? personalMuscleWeights(inputs.felt, inputs.stats) : undefined), [countVolumeByFelt, inputs]);
+}
+
+/** Every progress photo, newest first, live. Undefined until loaded. */
+/** The date of your newest photo set (null when none) without loading any picture. */
+export function useLastPhotoDate(): string | null | undefined {
+  return useLiveQuery(async () => (await db.progressPhotos.orderBy('date').last())?.date ?? null, []);
+}
+
+export function usePhotos(): ProgressPhoto[] | undefined {
+  return useLiveQuery(() => repo.listPhotos(), []);
+}
+
+/**
+ * Object URLs for photo blobs (an <img> can show one), created when the list changes and revoked when it changes again or the
+ * screen goes away, so photos never pile up in memory.
+ */
+export function useObjectUrls(photos: readonly ProgressPhoto[] | undefined): ReadonlyMap<string, string> {
+  const [urls, setUrls] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    const made = new Map((photos ?? []).map((p) => [p.id, URL.createObjectURL(p.blob)] as const));
+    setUrls(made);
+    return () => {
+      for (const u of made.values()) URL.revokeObjectURL(u);
+    };
+  }, [photos]);
+  return urls;
 }

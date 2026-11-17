@@ -9,16 +9,18 @@ Claude Code updates this file at the end of every session (see `docs/prompts/MAS
 | M0 | Skeleton, schema, seed, PWA | Done | 2026-11-11 | — |
 | M1 | Logging core (first pass) + swap, equipment pictures, dark mode, how-to, form notes, backup | Done | 2026-11-11 | 53 |
 | M1.5a | Choosing and starting | Done | 2026-11-11 | 120 (after fixes 2026-11-12) |
-| M1.5b | Logging and finishing | Not started | | |
-| M2 | Calculations and entry statistics | Not started | | |
-| M3 | Body map: felt and pain | Not started | | |
-| M4 | Progress views and charts | Not started | | |
-| M5 | Suggestion engine and targets | Not started | | |
-| M6 | Weekly analysis, heat maps, body weight goal | Not started | | |
-| M7 | Settings, safety and data tools | Not started | | |
-| M8 | Progress photos, PR wall, monthly recap | Not started | | |
-| M9 | Movement pictograms | Not started | | |
-| M10 | Polish, performance and release | Not started | | |
+| M1.5b | Logging and finishing | Done | 2026-11-12 | 170 |
+| M2 | Calculations and entry statistics | Done | 2026-11-12 | 227 |
+| M3 | Body map: felt and pain | Done | 2026-11-12 | 296 |
+| M4a | Progress views: charts, Exercises tab, exercise detail, Feed | Done | 2026-11-12 | 354 |
+| M4b | Progress views: Muscles, Balance, Body weight, sample data, speed check | Done | 2026-11-12 | 389 |
+| M5a | Loads and targets: My gym, `nextLoad`, `computeTarget` (P1–P5), target card, summary next time | Done | 2026-11-12 | 436 |
+| M5b | Rule engine and suggestions: S1–S3, G1, G2, F1, I1, Home cards, S1 banner, dismiss | Done | 2026-11-12 | 479 |
+| M6 | Weekly analysis, heat maps, body weight goal | Done | 2026-11-13 | 529 |
+| M7 | Settings, safety and data tools | Done | 2026-11-13 | 570 |
+| M8 | Progress photos, PR wall, monthly recap | Done | 2026-11-13 | 612 |
+| M9 | Movement pictograms | Done | 2026-11-13 | 635 |
+| M10 | Polish, performance and release | Done | 2026-11-13 | 636 |
 
 ## Checklist
 
@@ -31,59 +33,82 @@ Claude Code updates this file at the end of every session (see `docs/prompts/MAS
 - [x] Walkthrough extended; screenshots checked in light and dark
 
 ### M1.5b — Logging and finishing
-- [ ] Session: reorder, done state (`Entry.doneAt`)
-- [ ] Logger: set type chip, RIR chips, keypad, machine note, L/R for one-side exercises, Done · next exercise, set note, wake lock
-- [ ] Finish: auto warm-up rule, body weight prompt (`BodyLog`)
-- [ ] History: PR badge, edit past workout
-- [ ] Walkthrough extended; screenshots checked in light and dark
+- [x] Session: reorder, done state (`Entry.doneAt`)
+- [x] Logger: set type chip, RIR chips, keypad, machine note, L/R for one-side exercises, Done · next exercise, set note, wake lock
+- [x] Finish: auto warm-up rule, body weight prompt (`BodyLog`)
+- [x] History: PR badge, edit past workout
+- [x] Walkthrough extended; screenshots checked in light and dark
 
 ### M2 — Calculations and entry statistics
-- [ ] `domain/calc.ts`: load types, volume, e1RM, counted sets, entry stats, PR flags, effective sets, trend, body weight on a date
-- [ ] Stats computed on finish, recomputed on edit and delete, rebuilt after import
-- [ ] Summary and history badges read `prFlags`
-- [ ] Spec e1RM example passes (80.0, 79.2, 83.3)
+- [x] `domain/calc.ts`: load types, volume, e1RM, counted sets, entry stats, PR flags, effective sets, trend, body weight on a date
+- [x] Stats computed on finish, recomputed on edit and delete, rebuilt after import
+- [x] Summary and history badges read `prFlags`
+- [x] Spec e1RM example passes (80.0, 79.2, 83.3)
 
 ### M3 — Body map
-- [ ] Shapes: 23 regions × 2 sides, 14 joints, front and back; coverage test
-- [ ] `BodyMap` modes: display, felt, pain, heatmap, select; zoom; list view; accessibility
-- [ ] Felt sheet after each exercise; pain sheet; safety message
-- [ ] Swap avoids recently painful joints
-- [ ] Muscle page; custom exercise form uses select mode
+- [x] Shapes: 23 regions × 2 sides, 14 joints, front and back; coverage test
+- [x] `BodyMap` modes: display, felt, pain, heatmap, select; zoom; list view; accessibility
+- [x] Felt sheet after each exercise; pain sheet; safety message
+- [x] Swap avoids recently painful joints
+- [x] Muscle page; custom exercise form uses select mode
 
 ### M4 — Progress views
-- [ ] Recharts wrappers; Progress tabs in the URL
-- [ ] Exercises list with sparkline and trend; exercise detail with chart, records, recent, how it feels, pain
-- [ ] Muscles heat map tab; Balance tab; Body weight tab with weigh-in and measurements
-- [ ] Changes feed (`buildFeed`)
-- [ ] Dev-only sample data; 750-session speed check
+M4 was split in two (see decisions log). M4a:
+- [x] Recharts wrappers; Progress tabs in the URL
+- [x] Exercises list with sparkline and trend; exercise detail with chart, records, recent, how it feels, pain
+- [x] Changes feed (`buildFeed`)
+- [x] 750-session speed check for the feed, series and records (fixture in `tests/fixtures/big.ts`)
+
+M4b:
+- [x] Muscles heat map tab (`heatLevels`); Balance tab; Body weight tab with weigh-in and measurements
+- [x] Home **+ Weigh-in** button with the 7-day average
+- [x] Dev-only sample data (Settings, never in a production build; `npm run check:build` fails if it leaks)
+- [x] Speed check for the Muscles, Balance and Body weight data; time each Progress tab with sample data (`scripts/sample-shots.mjs`)
 
 ### M5 — Suggestions
-- [ ] Gym profile screen; `nextLoad` used everywhere weights move
-- [ ] Rule engine, `computeTarget`, 17 rules registered (W1–W4, B1 may finish in M6)
-- [ ] Target card and Why? sheet; pre-fill with targets
-- [ ] Home suggestion cards; summary targets; S1 banner; dismiss and snooze
+M5 was split in two (see decisions log). M5a:
+- [x] Gym profile screen (Settings → My gym); `nextLoad` / `roundToAchievable` used by the logger + and − buttons
+- [x] `computeTarget` (P1–P5, calibrating); spec examples and one test per decision row; property test that every weight is loadable
+- [x] Target card and Why? sheet; pre-fill with targets; summary "Next time"
+
+M5b:
+- [x] Rule engine (`runRules`, `Rule`, `Finding`, `mergeSuggestions`), 17 rules registered (W1–W4, B1 wait for M6); `suggestions` rows stored and replaced per rule and target
+- [x] S1–S3 (S3 lowers the target load), G1, G2 (with Start a deload week), F1, I1, P1–P5 as findings
+- [x] Home suggestion cards (3 max, safety first); S1 banner on every screen; dismiss and 14-day snooze by fingerprint; amber dot on the Exercises list; run triggers (pain saved, finish, edit, delete, app opened, weekly bookkeeping)
 
 ### M6 — Weekly analysis
-- [ ] Profile and goal
-- [ ] W1–W4, B1, G2 complete; deload week
-- [ ] Weekly report screen; Home in spec order with This week heat map
-- [ ] Felt and pain heat maps with real data
+- [x] Profile and goal (`kv` key `profile`, Settings → Me and my goal)
+- [x] W1–W4, B1 complete (G2 and the deload week were finished in M5b)
+- [x] Weekly report `/report/:weekStart` with past weeks; Home in spec order with This week heat map, Last session, weigh-in, backup reminder
+- [x] Goal band and weekly rate line on the Body weight tab; day picker hint (W1); W3 findings on the Balance tab
+- [x] Felt and pain heat maps use real data (M4b); the recurring outline (3+ marks) is new
 
 ### M7 — Settings and safety
-- [ ] Settings regrouped; muscle targets; rep range overrides; count volume by felt
-- [ ] Backup counts, reminder, share; sets.csv; rebuild statistics
-- [ ] Install banner; update prompt; storage info; error boundary
+- [x] Settings regrouped: Appearance, Workout (adds rest timer length), Me, My gym, Exercises (adds changed rep ranges), Muscle targets, Count volume by what I feel, Your data, Storage, About, Danger zone
+- [x] Muscle targets (`settings.targetOverrides`) used by the heat maps, report, Muscles and Balance tabs, muscle page and W1, W2, W4; rep range override per exercise with reset (info sheet and Settings)
+- [x] Count volume by what I feel (off by default; exercises with 3+ edited felt maps)
+- [x] Backup: restore shows counts and asks first, share sheet on phones else download, Home reminder with a Save a backup button after 7 days; sets.csv export; Rebuild statistics (equals incremental, tested)
+- [x] Install card (browser prompt or iPhone hint, dismissal remembered); update card instead of silent updates; storage used of quota; error boundary with Go home and Save a backup
 
 ### M8 — Photos, records, recap
-- [ ] Dexie version 2 with migration test
-- [ ] Photo capture, resize, timeline, compare, reminder, zip backup (library approved?)
-- [ ] PR wall; monthly recap and Home card
+- [x] Dexie version 2 (`progressPhotos: 'id, date, pose'`) with a migration test from a populated version 1 database
+- [x] Photo capture (camera or gallery, front and back camera), resize to 1280 px JPEG 0.8, editable date, body weight from the 7-day average, timeline, compare, delete, reminder card
+- [x] Photo zip (`fflate`, lazy-loaded): Save photos and Restore photos; Delete everything deletes photos and says so
+- [x] PR wall (Progress → Records) from the same stored `prFlags` as the summary badge; monthly recap (Progress → Recaps, `/recap/:yyyy-mm`, Home card from the 1st to the 7th)
 
 ### M9 — Movement pictograms
-- [ ] 43 patterns + `other`; shown on info sheet and logger; contact sheet reviewed
+- [x] 43 patterns + `other` drawn by one figure engine (`components/movement/figure.ts`) and a table of poses (`patterns.tsx`); `MovementPictogram` with the end position solid, the start as a faint ghost, one arrow, and the primary muscles tinted with the day colour
+- [x] "How it moves" tile beside the equipment on the exercise info sheet and in the logger
+- [x] Custom exercises choose a movement in the form (`PatternPicker`); `iconKey` is now `${equipment}.${pattern}`
+- [x] `npx tsx scripts/contact-sheet.tsx light|dark movement [columns]` renders all 44 (`ONLY=squat,lunge` shows some); catalogue test: every seed pattern has a pictogram and none are unused
 
 ### M10 — Polish and release
-- [ ] Full walkthrough; performance; accessibility; offline; DEPLOY.md
+- [x] Performance with 750 workouts (`scripts/perf-big.mjs`, dev-only "Load 750 sessions"): every screen inside its target; History and Home total workouts from stored statistics, Home shares one read of the history, the Feed and History show the newest part first with "Show earlier…", the photo reminder reads only the newest date
+- [x] Accessibility: `scripts/a11y.mjs` (names, headings, 44 px tap targets, focus, sheet) clean at 390 and 360 px in both themes; `scripts/check-contrast.mjs` for every colour pair (new `--on-ok` and `--amber` tokens); reduced motion was already honoured
+- [x] Offline (`scripts/offline.mjs`); the How-to link says "needs a connection" when offline
+- [x] Lighthouse (mobile, throttled): performance 93, accessibility 100, best practices 100, SEO 82 before description and robots.txt were added
+- [x] Sub-path build (`BASE_PATH=/gym-app/`) passes the walkthrough
+- [x] Version 1.0.0 shown in Settings → About; `docs/DEPLOY.md`, README and guide section 7 rewritten
 
 ## Decisions log
 
@@ -108,14 +133,157 @@ Claude Code updates this file at the end of every session (see `docs/prompts/MAS
 | 2026-11-11 | `rankUsual` removed; `usualFor(day)` now returns ids and uses `usualExercises` | Spec 1.2 rule replaces count-only ranking |
 | 2026-11-12 | The picker's ticks are handed to the Add exercise form and back through `state/pickerDraft.ts` (saved just before opening the form, read on return, cleared right after). The search text is not kept | A one-way handoff cannot leave old ticks in a later visit. The new exercise is not ticked for you |
 | 2026-11-12 | Counts on screen use `pluralize()` in `domain/format.ts` ("1 exercise", "2 exercises", "1 set"); the Home resume line is built by `resumeCardLine()`. Also fixed on Home recent workouts, History, the open workout header and the delete-workout dialog | One helper so the same mistake cannot return |
+| 2026-11-12 | New sets are saved with `typeSource: 'auto'`; only choosing a type with the chip (or editing it) makes a set `'manual'`. Sets logged before M1.5b stay `'manual'` and are never reclassified | The warm-up rule only touches automatic sets, and old workouts must not change |
+| 2026-11-12 | Auto warm-up runs on Finish (brief section 4, over spec 2.4's "when the entry completes"), and after Finish every add, edit or delete re-checks that exercise. An automatic warm-up goes back to working if its heaviest set is removed. Sets with no weight are skipped; exactly 60% stays working | Keeps open workouts from changing under you, and keeps finished ones consistent |
+| 2026-11-12 | A left/right pair is one set in totals and numbering (only the left row counts in set counts; all volume counts). M2 keeps this inside `countsAsSet` | Avoids double counting before M2 |
+| 2026-11-12 | Long-press on a weight or reps number opens the keypad sheet; tapping still types with the phone keyboard. Limits: 0–500 kg, 0–100 reps, 0–3600 s, 0–10,000 m. The keypad is on the logger only, not in the set edit sheet | Brief says long-press; the limits for time and distance are our own choice |
+| 2026-11-12 | Long-press on a logged set opens the edit sheet with the note box focused; a tap opens the same sheet. The sheet now also has the type chip and a note | One sheet for everything about a set |
+| 2026-11-12 | Done · next exercise marks `doneAt` only if the exercise has sets, then opens the next card in order (or the list after the last). Logging another set clears it | A done mark with no sets means nothing |
+| 2026-11-12 | The body weight question shows once on the summary right after Finish (again on a reload before you answer). It starts from the latest saved weight, or 70.0 kg with a note when none exists. One weight per day: saving again replaces it and keeps other measurements | `latestBodyweight()` is the one place M2 swaps for the 7-day average |
+| 2026-11-12 | Settings gets a small Workout section with Reps in reserve (off) and Keep screen awake (on). M7 regroups Settings | The brief needs both toggles now |
+| 2026-11-12 | History PR badge uses `newBestSessionIds` (one pass, same rule as `findNewBests`); M2 replaces it with `prFlags`. History rows also show exercises count and duration in minutes | Brief section History |
+| 2026-11-12 | Fixed in the shared `Sheet`: its focus effect re-ran on every render, pulling focus back to the panel while you typed in a field inside a sheet. It now runs only when the sheet opens | Found while testing the set note box; it would also have closed the phone keyboard on each keystroke in the set edit sheet |
+| 2026-11-12 | The walkthrough's "Done with this exercise" step became "Done · next exercise" (the button was renamed on purpose) and now answers the body weight prompt; its hold helper scrolls the field to the middle first | Behaviour changed deliberately |
 | 2026-11-12 | "Your usual" order checked against build-spec 1.2 and the M1.5a brief (logic.md has no usual rule): the code was right, the original data test expected the old count-based order and was wrong. A new test with hand-worked medians now separates median order from count, name and newest-session order | Order is by median position in the sessions where the exercise appears |
+| 2026-11-12 | `domain/e1rm.ts` is deleted; `epley`, `bestE1rm` and `topSet` live in `domain/calc.ts` and every import was updated. `setVolumeKg`, `findNewBests`, `newBestSessionIds` and `priorBestE1rm` are gone (stored PR flags replace them) | One home for the maths, no duplicate re-export file |
+| 2026-11-12 | Volume now follows the load-type rules: per-hand lifts count both dumbbells, one-side exercises logged without a side count both sides, bodyweight and assisted lifts use your body weight (0 when none is known). The Summary, History and Home volume numbers for dumbbell lifts are therefore about double what they showed before | Brief and logic.md 5/6; approved before building |
+| 2026-11-12 | A single rep with nothing in reserve is its own e1RM (it used to add 3%); the one-rep case in docs/logic.md 6 | Matches the spec |
+| 2026-11-12 | The Summary and History "Sets" count counted sets only (working and failure; drop sets and warm-ups left out, a left/right pair is one). `DROP_COUNTS_AS_SET` is false | Brief section M2 |
+| 2026-11-12 | `EntryStat` has one extra field, `bestRepsByLoad`, so "most reps at exactly this load" can be worked out from stats. It is not indexed, so there is no Dexie version change. More reps only count as a record at a load you have used in an earlier workout | The spec's EntryStat has no per-load reps |
+| 2026-11-12 | Stats exist only for finished workouts with sets, are never exported, and are rebuilt (a) once when the app opens and `statsVersion` in the database is missing or old (so your existing workouts get stats), (b) after a backup import, (c) from Settings → Rebuild statistics. Bump `STATS_VERSION` when the maths changes | Existing workouts had no stats; derived data must never be restored from a file |
+| 2026-11-12 | Saving a body weight recomputes bodyweight and assisted lifts from that date; editing your own exercise recomputes its stats. Every set add, edit or delete in a finished workout recomputes that exercise from that date | Their numbers depend on body weight and on the exercise definition |
+| 2026-11-12 | `latestBodyweight` now returns the 7-day average (`bodyweightOn`) to the nearest 0.1 kg, so the body weight prompt can start from an average rather than a single weigh-in | Brief: M2 changes this one function |
+| 2026-11-12 | Progress list headline stays your all-time best e1RM (labelled "best est. 1RM"), with the heaviest set and a trend line ("Improving · +1.9% a week", "Flat", "Dropping", or "Trend after 3 workouts"). The Summary badge names the record: "New best · est. 1RM X kg", or "heaviest set", "most reps", "most volume" | Approved before building |
+| 2026-11-12 | Walkthrough checks that read a list right after saving now wait for it (`until`), and the helper is defined at the top | They raced the database; several failed intermittently |
+
+| 2026-11-12 | Body map shapes started from react-body-highlighter 2.0.5 (MIT; licence in `public/licenses/`), split and extended by hand, mirrored so left and right match. The library was installed with `--no-save`, copied and uninstalled; it is not a dependency | Spec 3.1 option A |
+| 2026-11-12 | Felt is asked per exercise, on **Done · next exercise**, only when the exercise has sets. Skip saves nothing. A **Felt** button on the logger and a Felt button per exercise on the summary (also used when editing history) reopen it | logic.md 3 and spec 2.5 say per exercise |
+| 2026-11-12 | Felt `source` is `edited` once you tap anything (even if you tap back to the default), `default` only from Looks right. Left and right are one felt mark | Spec 3.4; only edited marks count as evidence in logic.md 8 |
+| 2026-11-12 | Pain `side` is `l`, `r` or `both`; neck and lower spine always save `null`. Severity 3 or tingling shows `painSafetyMessage` straight after saving | Spec 3.5; M5's S1 reuses the function |
+| 2026-11-12 | Swaps avoid joints with a joint pain mark of severity 2 or more in the last 14 days (`PAIN_AVOID_*` in constants). Muscle pain marks do not affect swaps. The swap sheet subtitle names the joints | MASTER-PROMPT M3 |
+| 2026-11-12 | Removing an exercise from a workout keeps its pain marks and sets `entryId` to null. Deleting a whole workout deletes its felt and pain marks | Pain is health information; the spec is silent on this |
+| 2026-11-12 | Double-tap zoom works on the empty background only; on a muscle a quick second tap is a second felt tap. Zoom also by pinch, drag to pan, and a + / reset button | Spec 3.4 asks for both, and acceptance needs two quick taps to count twice |
+| 2026-11-12 | In heat map mode `BodyMap` only draws; the label-then-open behaviour is `heatTap()` in `domain/bodymap.ts` for M4's Muscles tab to call | Real heat data arrives in M4 |
+
+| 2026-11-12 | M4 split into M4a (charts, Exercises tab, exercise detail, Feed) and M4b (Muscles, Balance, Body weight, Home weigh-in, sample data) | Too large for one session; same call as M1.5 |
+| 2026-11-12 | The Progress tab bar shows only the built tabs (Exercises, Feed); M4b adds the rest to the `TABS` list in `ProgressScreen.tsx` | No tab that leads to a fake screen |
+| 2026-11-12 | The feed has no "Rep range changed" event: the app does not store when a range changed. Adding it needs a stored event log (Dexie version 2) | Decided to skip until something else needs that log |
+| 2026-11-12 | Feed rules: "Back to …" for any gap of 21+ days; "Dropped" once per gap, on day 21, needing 3+ workouts in the 56 days up to the last one (stopping again after coming back is a second event); deload week = 7 days from its first deload workout; recurring pain = marks in 3 different workouts within 14 days; body weight event when the 7-day average moves 1 kg or more from 4 weeks before, once per move | Spec 4.6 and logic.md 8 |
+| 2026-11-12 | Chart numbers: e1RM uses 0.1 kg rounding; sessions above 10 reps do not count for e1RM (existing rule), so a 12-rep set can set a rep record but not an e1RM | Existing logic.md 6 rule |
+| 2026-11-12 | Recharts is in its own lazy chunk (about 107 KB gzipped) loaded with the exercise detail page, so opening the app is not slower. Sparklines are plain SVG, not Recharts | Keeps the long list light |
+| 2026-11-12 | The exercise detail's personal map averages your last 5 *edited* felt maps over all those entries (strong 2, light 1, none 0, rounded). Fewer than 5 is fine, and it says how many | Spec 4.2 item 6, logic.md 3 |
+| 2026-11-12 | Exercise names open the detail page from the Progress list, the Summary (name and PR badge), the feed and the muscle page. History rows stay whole-row links to the workout, because a link inside a link is not valid | Spec 4.2 |
+
+| 2026-11-12 | Heat levels: Volume uses each region's `targetMin`/`targetMax` (below min = 1, min to max = 2, above max = 3; a region with 0 sets is always grey). Felt = edited felt marks over the entries that trained the muscle (main or helping) in the last 28 days; defaults are not evidence. Pain = muscle marks in the last 28 days (joint marks stay on the joint). The week selector only changes Volume; Felt and Pain are always the last 4 weeks. The 4-week average is the 28 days ending today, divided by 4 | Spec 3.6 and logic.md 8, 9 |
+| 2026-11-12 | Push and pull sets (Balance tab) count each set once per group: 1 if any region of the group is a main muscle of the exercise, else 0.5 if only a helping one. A chest exercise with two chest regions is one push set, not two | Summing region by region would double count |
+| 2026-11-12 | Body weight tab: "change vs last week" compares the 7-day average now with the one 7 days earlier and shows nothing unless both windows have a weigh-in. Relative strength is a list of the 4 most-logged compound lifts (e1RM ÷ 7-day average) with a sparkline each, not a multi-line chart; there is no picker yet | Four coloured lines are hard to tell apart; the brief only asks for defaults |
+| 2026-11-12 | Measurements (waist, chest, arm, thigh) are saved on today's `BodyLog` row, 10 to 300 cm, blank fields ignored. No Dexie change: `BodyLog` already had the fields | Spec 4.5 |
+| 2026-11-12 | Sample data lives in `src/dev/` and is reached only by a dynamic import behind `import.meta.env.DEV`. Loading it replaces workouts, felt, pain, body logs and stats; exercises, notes and settings stay. The confirmation offers "Save a backup first". `scripts/check-no-sample.mjs` (`npm run check:build`) searches `dist/` for the marker | Brief: never in a production build |
+| 2026-11-12 | Chart code is preloaded when Progress opens (`chartModules.ts`) and charts render without a Suspense fallback once loaded. Before this, Balance and Body weight took about 900 ms because React holds a fallback for 300 ms | The 500 ms target |
+| 2026-11-12 | Speed with 12 weeks of sample data, production build, headless Chrome: Exercises 45 ms, Muscles 114 ms, Balance 152 ms, Body weight 124 ms, Feed 135 ms from another tab (under 210 ms when opened by its link). 750-session data functions in Node: Muscles, Balance and Body weight each well under 500 ms (see `tests/progress.speed.test.ts`) | Spec 4.7 |
+
+| 2026-11-12 | M5 split into M5a (loads, targets, My gym) and M5b (rule engine, safety rules, Home cards, dismiss) | Too large for one session; same call as M1.5 and M4 |
+| 2026-11-12 | A target is worked out from history each time it is shown, not stored. M5b stores only findings (needed for dismiss and snooze) | A stored target can go stale when you edit a past workout |
+| 2026-11-12 | Steps: barbell, EZ and trap bar use the exercise's step rounded up to a pair of your smallest plates; plate-loaded, Smith, landmine, plate and added bodyweight load use the same; machines and cables use the step saved on the exercise's machine note, else My gym's default (the seed's own step is ignored for stacks, your own custom exercise's step is kept); dumbbells and kettlebells follow your rack. Added weight on bodyweight lifts moves by a pair of plates (2.5 kg by default), as logic 7 says | Brief says the gym profile is the only place that knows what loads exist |
+| 2026-11-12 | Below the bar weight the step grid starts at 0 (so an EZ bar at 10 kg or a light bar still works); coming up from below the bar lands on the bar | Only one bar weight in My gym |
+| 2026-11-12 | At the end of the dumbbell list the + button stays put, and a target that would need a heavier dumbbell than you own keeps the weight and says so | Never suggest a weight you cannot load |
+| 2026-11-12 | "Use a smaller step after a failed jump" (logic 7 row 3) is worked out from your last 6 workouts, not stored: an increase followed by a first set below the range within them makes the next step a pair of smallest plates | No extra stored state |
+| 2026-11-12 | Timed holds add 10 s to the best hold last time; distance exercises get no target. Bands get reps only | Logic 7 |
+| 2026-11-12 | P1 with the last set at RIR 0 shows as a P2 card (same weight, aim for the top) until the top is reached twice in a row | Logic 7 row 1 |
+| 2026-11-12 | "Last time" and the targets treat two workouts on one day by when they started (before, the order was arbitrary) | Found in the walkthrough; the target and the Last time card disagreed |
+| 2026-11-12 | The target card shows for workouts in progress and for a finished workout's summary ("Next time"), and is quiet (a short sentence) while an exercise has fewer than 2 sessions | Spec 2.2 item 3 |
+
+| 2026-11-12 | No Dexie version 2: the `suggestions` table and its indexes already existed in version 1, and the new fields (`dismissedUntil`, `target`, `why`...) are not indexed, so there is no migration to write. `version(1)` is untouched | Spec: adding unindexed fields needs no migration |
+| 2026-11-12 | Suggestions are derived data: left out of backups, cleared by a wipe, rebuilt by `repo.refreshAll()` after a restore or after loading sample data | Same rule as entry statistics |
+| 2026-11-12 | Rules run in a queue, one refresh at a time, and a failing run is logged and ignored so it can never break logging. `openedApp()` runs in the background after the app is ready, not before | Safety and speed |
+| 2026-11-12 | Home shows only S1, S2, G1 and G2. Next targets (P1–P5) live on the target card, S3 and F1 on the exercise (logger, detail page, summary), records (I1) on the summary | Spec 5.5 "Where it shows" |
+| 2026-11-12 | S1 hides until tomorrow when dismissed, the others for 14 days. A changed fingerprint (a third pain mark, a longer stall, a new target) shows the card again and clears the dismissal | Spec 5.2 |
+| 2026-11-12 | S3 (pain on one exercise in 2 workouts in a row, same place) cuts the next target's weight by 15% (`PAIN_LOAD_CUT`), rounded down to a weight you can load, and offers swaps that spare the joint. The cut is held in the stored S3 finding and applied by `applyPainCut` in the logger and summary | Logic 8 |
+| 2026-11-12 | G1: stalled = the last 4 sessions flat or dropping with no e1RM or heaviest-set record in them. Step 1 (add a set) only if the muscle's 4-week average is under its target, else step 2 (switch rep range); step 3 (swap) after 3 more sessions each | Logic 7 |
+| 2026-11-12 | G2: a lift "dropped" when its latest e1RM is more than 3% below the one before and it was done in the last 7 days (`DELOAD_DROP_PCT`). Accepting sets `deloadUntil` 6 days ahead; workouts started up to then are marked `isDeload`. The session screen has a "This is a deload week" toggle | Spec silent on "dropped" |
+| 2026-11-12 | F1 covers the "target missed" case only; the "unexpected muscle" information note from logic 8 is not built | Low value; can be added with the same felt maps |
+
+| 2026-11-13 | Weekly rules (W1–W4) look at whole Monday-to-Sunday weeks, never the week in progress, so nothing reads "low" on a Tuesday. They stay quiet when you have not trained for 10 to 14 days, so a break does not look like a failure. W1, W2 and W4 skip regions whose target minimum is under 4 (shins, hip flexors) and regions you have never trained as a main muscle. W1 and W4 report at most the 3 regions furthest below target | Spec silent; avoids a wall of cards |
+| 2026-11-13 | W1 suggests the exercise you did most for that region in the last 8 weeks (else the first compound for it) and adds 2 to 4 sets (the gap to the minimum, between 2 and 4) | Brief: "from your own most-used exercises" |
+| 2026-11-13 | W3 checks hold when both of the last 2 full weeks are off. Day balance uses the last 4 full weeks and fires when the most-done of Push, Pull, Legs is done at least twice as often as the least (and at least twice). It also fires when one day was never done | Logic 9 |
+| 2026-11-13 | B1 needs 3 weigh-ins in each of the two 7-day windows (now and 14 days ago). The rate is the change in the 7-day average divided by 2 weeks, in % of the earlier average. Exactly on the edge of the goal range counts as on track | Logic 11 |
+| 2026-11-13 | Choosing a different goal (or the first goal) sets `goalSetOn` to today; changing height, year or sex does not. The goal band starts at your 7-day average on that day and widens by the goal's lowest and highest weekly rate; with no weigh-in around that day there is no band | Logic 11, spec 4.5 |
+| 2026-11-13 | The weekly findings in a report, and its stalled list, are the stored rows and describe now, so they show for this week and last week only | Past findings are not stored |
+| 2026-11-13 | "Fastest improving" = exercises done that week whose e1RM trend up to the end of that week is Improving, ranked by % a week, top 3 | Spec silent |
+| 2026-11-13 | The day picker hint reads the stored W1 findings: "Mid & lower chest low last week" under the day of the exercise W1 suggested. The spec says "this week", but a partial week is always low on Monday | See the first decision |
+| 2026-11-13 | Home order under the discs: suggestion cards, This week, Last session, body weight, backup reminder, then the existing Recent workouts list. The suggestion cards moved from above the discs to below them, as the brief says. The backup reminder links to Settings; the one-tap save is M7 | Brief |
+| 2026-11-13 | Saving the profile is serialised: leaving one box then the next used to be able to lose the first value. The profile boxes fill from the saved profile once, so a save cannot overwrite what you are still typing | Found in the walkthrough |
+
+| 2026-11-13 | Rest timer length is a setting (60 to 300 s, default 120, steps of 15). The logger counts up as before and, at the chosen time, turns bold, says "Rest over" and buzzes once where the phone can. It never blocks anything | Brief; the timer was already count-up |
+| 2026-11-13 | Muscle targets: min 0 or more, max at least min and at most 60. An override equal to the library's is dropped, and a refused value goes back to what is saved. Changing a target re-runs the weekly rules at once | Spec silent |
+| 2026-11-13 | Count volume by what I feel: an exercise needs 3 edited felt entries; its split comes from the average of the last 5 edited maps (strong counts 1 set, light 0.5). Exercises without that keep the library split. Only edited maps count | Logic 8 |
+| 2026-11-13 | Save a backup uses the share sheet only on a phone (Android or iOS user agent, and file sharing supported); a computer always downloads. Closing the share sheet saves nothing and does not reset the reminder | Keeps the walkthrough and desktop use predictable |
+| 2026-11-13 | sets.csv: header `date,day,exercise,set,type,side,weight_kg,reps,seconds,metres,rir,note` (side is an addition so left and right rows can be told apart), CRLF line ends, a byte order mark, set numbers from 1, text that starts with = + - or @ gets a leading apostrophe so a spreadsheet does not run it | Brief, plus spreadsheet safety |
+| 2026-11-13 | Updates: `registerType` is now `prompt`. A waiting version shows "New version ready" on Home and in Settings → About, with a Reload button, and "Finish your workout first" while a workout is open. It never reloads by itself | Brief |
+| 2026-11-13 | The install card shows once: the browser's own prompt where there is one (Chrome, Edge, Android), else the Share → Add to Home Screen hint on iPhone and iPad. Never when already installed. Dismissing or installing hides it for good (`settings.installDismissedAt`) | Brief |
+| 2026-11-13 | `suggestions` stay out of backups; a restore re-runs every rule, so findings and records are worked out again. A dismissed card comes back after a restore | Derived data |
+| 2026-11-13 | The target boxes save when focus leaves the row (not between the two boxes) and never overwrite a box you are still typing in | Found in the walkthrough: saving the minimum used to reset the maximum you had just typed |
+
+| 2026-11-13 | `fflate` (MIT, about 6 KB gzipped) is the one new library, approved for the photo zip. It loads only when you save or restore photos. Photos go into the zip uncompressed (they are JPEGs already) next to an `index.json` | Brief: ask before adding |
+| 2026-11-13 | Dexie version 2 only adds `progressPhotos`. `version(1)` is untouched; a test upgrades a populated version 1 database and checks every row of every table | Brief |
+| 2026-11-13 | Restoring the JSON backup keeps your photos (it clears every table except `progressPhotos`); only the photo zip and Delete everything change them. The JSON backup never contains photos or their dates | Photos are not in the JSON backup, so a restore must not throw them away |
+| 2026-11-13 | One photo per pose per date: saving another front photo for the same day replaces it. A set can be 1 to 3 photos. The date cannot be in the future | Spec |
+| 2026-11-13 | No live camera preview or pose outline (a file input cannot show one): the sheet shows the tip "Same spot, same light, relaxed, phone at chest height" instead. The Front camera is the default, with a switch for the Back camera | Brief allows the tip |
+| 2026-11-13 | The photo reminder is not shown before the first set of photos | Not nagging someone who never started |
+| 2026-11-13 | PR wall: "New" means a workout in the last 14 days was flagged with a record, exactly the workouts the summary badge flags. "Most reps" is at the heaviest weight you have used. Cards sort by the newest flagged workout (else the first workout). A test on the sample data checks the wall against the stored flags | Spec 7.6 |
+| 2026-11-13 | Recap: "new records" counts workouts that set a record. Biggest gain = best e1RM in the month against the best before it (a lift first done this month is not eligible). Most-trained muscle counts helping muscles half (or your felt map if that setting is on). Longest gap is between workouts inside the month. A month with fewer than 4 workouts, or with no workouts in the month before, shows no comparison wording | Spec 7.6 |
+| 2026-11-13 | The photo input in Settings and the JSON restore input are told apart in the walkthrough by their `accept` attribute | Two file inputs on one screen |
+
+| 2026-11-13 | Pictograms are data, not 44 hand-drawn files: a figure is a hip position, a torso angle and two limbs (by angle or by where the hand or foot goes, with two-bone reach for the elbow or knee). Each pattern is a start pose, an end pose, what is held, scenery and the joint the arrow follows. A change to the figure fixes all 44 at once | Consistent, testable, and quick to adjust from the contact sheet |
+| 2026-11-13 | Working muscles tint the body part that stands for them: chest, back and abs tint the torso; shoulders, biceps and triceps the upper arm; forearms the forearm; quads, hamstrings, glutes and hip muscles the thigh; calves and shins the shin. Helping muscles are never tinted | Brief: primary muscles only |
+| 2026-11-13 | A custom exercise starts with the generic figure (`other`) until you choose a movement; existing custom exercises keep `other` until edited. Saving now writes `iconKey` as `equipment.pattern` (it was `other`), so one existing test expectation changed | Spec 6.1 |
+| 2026-11-13 | The logger's equipment card now holds two tiles side by side with the machine name underneath, so it is taller than before | Two tiles do not leave room for text beside them on a phone |
+| 2026-11-13 | Tests check that every figure stays on the canvas in both positions, that the start and end positions differ (except a dead hang), and that all 44 render differently | Catches bad numbers without looking at each figure |
+
+| 2026-11-13 | `EntryStat.totalSets` added and `STATS_VERSION` is 2 (stats rebuild once on open). History and Home read stored stats instead of every set; only an open workout is totalled from its sets. A test checks `rowStats` equals `sessionStats` | 750 workouts made History take 800 ms |
+| 2026-11-13 | `useProgressInputs` is one shared live query for everything on screen | Home had four copies reading the whole history |
+| 2026-11-13 | History shows 100 workouts at a time and the Feed 26 weeks, each with a "Show earlier" button | A five-year history rendered 750 rows |
+| 2026-11-13 | Speed targets: in-app screen 300 ms (charts and reports 500), a cold address 1500 ms. Measured at 748 workouts: about 1 s cold, under 420 ms in-app | MASTER-PROMPT M10 |
+| 2026-11-13 | Green text uses a darker light-mode green; text on the green badge uses `--on-ok`; amber text uses `--amber`. The yellow Legs mark is a swatch beside a label and is exempt from 3:1 against the pale page | WCAG contrast |
+| 2026-11-13 | Links inside a sentence are exempt from the 44 px tap-target scan (WCAG 2.5.8); stand-alone links and chips are 44 px or more | Reasonable for text links |
+| 2026-11-13 | `robots.txt` disallows everything; the app is personal | Lighthouse SEO |
 
 ## Known issues
+
+- Phone-only checks are still to do (install, camera, share sheet, pinch zoom on the body map, the update prompt). Lighthouse 12 has no PWA category, so installability was checked through the manifest, the service worker and `scripts/offline.mjs`.
+
+- Body map art is rough: the front figure has a gap at the knees (the shins float), a blocky head and a gap at the neck. Redraw or refine `shapes.ts` in M10; the IDs and coverage test stay the same.
+- The map was checked with a mouse in Chrome only. Check pinch zoom, long-press (felt mode opens the pain sheet) and tapping small regions (side delts, rotator cuff, forearms, shins) with your thumb on the phone.
+- The muscle page now shows this week's sets against the target and the change on last week. Per-exercise trend arrows on that page are still missing (M6).
+- Several workouts on one day draw as a vertical line on the progress chart (one x position per date); the real use is one workout a day.
+- The Pain heat map uses the same blue ramp as Volume (the colour key under the map says which mode it is) and does not outline recurring spots yet. The Balance W3 findings slot and the Body weight goal band are empty until M5 and M6.
+- Pictograms: a few are the least clear and worth a second look on the phone: **rear fly** (a bent-over figure, the arm swings back), **fly** (the end position has both hands together in front of the chest), **carry** (the dumbbell is a small dot at the hand), **back extension** and **rotation** (shown as a cable chop; the seed also files Bicycle Crunch and Russian Twist under it). They show the right kind of movement but are the ones to redraw if you want clearer ones.
+- Side views hide the far arm and leg, so a standing curl or press shows only one arm.
+- Photo capture was checked in headless Chrome with a generated image through the gallery input. The real camera (`capture`) and the phone's photo orientation cannot be tested here: on the phone, take a front and a side photo in portrait, and check they are upright, small (a few hundred KB) and that compare shows them side by side.
+- The Home recap card (1st to 7th of the month) is covered by unit tests of the date rule only; it was not shown in the browser because the walkthrough cannot change the date.
+- A date picker's display (dd-mm-yyyy here) follows the phone's language.
+- Photos are loaded into memory with their list (a few hundred KB each). With hundreds of photos the Photos tab will get slower; thumbnails would fix that.
+- The update prompt and the install card cannot be fully tested in headless Chrome: their rules are unit-tested, and the install card is checked with a simulated browser event. Check on the phone: install the app, deploy a new build, open the app twice, and look for "New version ready" on Home.
+- The share sheet for backups (phones only) is not covered by any test. Check on the phone that Save a backup opens the share sheet and that closing it saves nothing.
+- The error screen is unit-tested but there is no way to make a real screen crash on purpose in the app.
+- The weekly rules run once a Monday when the app opens (and after a restore or loading sample data). A new workout does not re-run them, so a W1 card can lag until the next Monday. The weekly report itself is always live.
+- With the sample data, the report shows 7 weekly findings. They only appear in the report, the Balance tab and the Body weight tab, never on Home, but it is a lot for one screen.
+- The goal band cannot be checked in the browser walkthrough (the goal starts today, and a band needs at least a day); it was checked once by hand with the goal moved back a month.
+- The S1 banner sits above everything, including the top of an open sheet (the sheet's ✕ is hidden until you tap Got it; Done still works).
+- A deload week only marks workouts and shades the charts; it does not halve the sets or lower the targets for you.
+- The "unexpected muscle" felt note (logic 8) is not built.
+- Warm-up sets are not suggested. The target card only covers working sets.
+- The first run of the browser walkthrough right after another one has twice timed out waiting for the picker; running it again passed. Cause not found.
 
 - Equipment drawings are schematic line art, not photos.
 - 8 exercises have fewer than 3 swap alternatives (Tibialis Raise has none).
 - The Exercise Database sheet in Claude has no apparatus column; the code seed is the source of truth for apparatus.
-- The picker row's note symbol reads `machineNote`, but nothing can set it until M1.5b (machine note line in the logger).
+- Drag to reorder was checked with a mouse in Chrome only. Check it with your thumb on the phone; "Move up / Move down" in the card's ⋯ menu is the fallback.
+- Keep screen awake is checked in the walkthrough with a stub that counts requests. Check on the phone that the screen stays on.
+- The set edit sheet has no keypad (only the logger does).
 - Only the search text is not kept when you come back from the Add exercise form; the ticks are.
 - The custom exercise form uses a Main/Also/None checklist for muscles until M3 replaces it with the body map.
 - Same as last time on Other and Your usual for Other are covered by unit tests but not by the browser walkthrough.
+- The trend uses the dates of your workouts, so several workouts on one day read as flat. It needs 3 workouts, so a new exercise shows "Trend after 3 workouts".
+- Reps records only count at a load you have used before, so a first time at a new weight is a weight record at most, never a reps record.
+- The Progress tabs were timed with 12 weeks of sample data in headless Chrome on the dev machine, not on a phone. 750 sessions were timed in Node only (feed about 50 ms, exercise list and detail data under 10 ms). Charts render in the browser, which was not timed on a phone.

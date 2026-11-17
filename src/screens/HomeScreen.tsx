@@ -1,12 +1,20 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DayDisc } from '@/components/DayDisc';
+import { BackupReminder, LastSessionCard, PhotoReminder, RecapCard, ThisWeekCard } from '@/components/HomeCards';
+import { InstallCard, UpdateCard } from '@/components/PwaCards';
+import { SuggestionCard } from '@/components/SuggestionCard';
+import { WeighInSheet } from '@/components/WeighInSheet';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { IconChevron } from '@/components/ui/Icons';
-import { useActiveSession, useNow, useSessionEntries, useSessionRows } from '@/data/hooks';
+import { useActiveSession, useBodyLogs, useExercises, useNow, useSettings, useSuggestions, useSessionEntries, useSessionRows } from '@/data/hooks';
+import { MUSCLE_BY_ID } from '@/data/seed';
+import { dayHints } from '@/domain/weekly';
 import { repo } from '@/data/repo';
 import { DAYS, DAY_BLURB, DAY_LABEL } from '@/domain/constants';
-import { formatDateLong, formatDateShort, formatDateWeekday, formatVolume, pluralize, resumeCardLine, staleDayWord, timeOf } from '@/domain/format';
+import { formatDateLong, formatDateShort, formatDateWeekday, formatKg, formatVolume, pluralize, resumeCardLine, staleDayWord, timeOf } from '@/domain/format';
+import { bodyweightOn } from '@/domain/body';
+import { homeSuggestions } from '@/domain/rules/engine';
 import { isStaleSession, suggestNextDay } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
 import type { SessionDay } from '@/types';
@@ -24,6 +32,8 @@ export function HomeScreen() {
   const now = useNow(30_000);
   const [blocked, setBlocked] = useState(false);
   const [staleDismissed, setStaleDismissed] = useState(false);
+  const [weighing, setWeighing] = useState(false);
+  const { logs: bodyLogs, ready: logsReady } = useBodyLogs();
   const today = isoDateLocal(new Date());
 
   // rows are newest first. "Last done" and "Suggested next" look only at finished workouts that have sets.
@@ -37,6 +47,12 @@ export function HomeScreen() {
   }, [finishedRows]);
   const suggested = useMemo(() => suggestNextDay(finishedRows.map((r) => r.session.day)), [finishedRows]);
 
+  const allSuggestions = useSuggestions();
+  const suggestions = homeSuggestions(allSuggestions, today);
+  const { byId } = useExercises();
+  const settings = useSettings();
+  const hints = useMemo(() => dayHints(allSuggestions, (id) => byId.get(id)?.day, today), [allSuggestions, byId, today]);
+  const avgWeight = logsReady ? bodyweightOn(today, bodyLogs) : null;
   const finished = rows.filter((r) => r.session.status === 'finished').slice(0, 3);
   const activeSets = activeEntries.reduce((n, e) => n + e.sets.length, 0);
 
@@ -99,13 +115,14 @@ export function HomeScreen() {
                 {last ? <>Last: {formatDateWeekday(last.date)}<br />{pluralize(last.exercises, 'exercise')}</> : 'Not done yet'}
               </p>
               {last && sameLink(d)}
+              {hints[d] && <p data-testid="day-hint" className="mx-auto mt-0.5 max-w-[110px] text-[12px] font-semibold leading-tight text-amber">{MUSCLE_BY_ID.get(hints[d] as string)?.label} low last week</p>}
             </div>
           );
         })}
       </div>
 
       <div data-day="core" className="mt-3 flex items-center gap-2 rounded-2xl bg-surface p-2 pl-3">
-        <button onClick={() => start('other')} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left" aria-label="Start Other day">
+        <button onClick={() => start('other')} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 text-left" aria-label="Something else: start any exercises, from every day">
           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-day num text-[13px] font-bold text-on-day">Other</span>
           <span className="min-w-0">
             <span className="block text-[15px] font-semibold leading-tight">Something else</span>
@@ -116,6 +133,33 @@ export function HomeScreen() {
         </button>
         {lastByDay.has('other') && sameLink('other')}
       </div>
+
+      {suggestions.length > 0 && (
+        <section aria-label="Suggestions" className="mt-5 space-y-2" data-testid="home-suggestions">
+          {suggestions.map((s) => <SuggestionCard key={s.id} suggestion={s} compact />)}
+        </section>
+      )}
+
+      {rows.length > 0 && (
+        <div className="mt-5 space-y-3">
+          <ThisWeekCard />
+          <LastSessionCard />
+        </div>
+      )}
+
+      <div className="mt-3 flex items-center gap-3 rounded-2xl bg-surface p-3 pl-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] text-muted">Body weight · 7-day average</p>
+          <p className="num text-[26px] font-bold leading-none" data-testid="home-weight">{avgWeight != null ? `${formatKg(Math.round(avgWeight * 10) / 10)} kg` : 'Not weighed yet'}</p>
+        </div>
+        <button onClick={() => setWeighing(true)} className="h-12 shrink-0 rounded-xl border border-line px-4 text-[15px] font-semibold">+ Weigh-in</button>
+      </div>
+
+      <BackupReminder lastBackupAt={settings.lastBackupAt} hasWorkouts={finished.length > 0} now={now} />
+      <RecapCard />
+      <PhotoReminder />
+      <UpdateCard />
+      <InstallCard />
 
       {rows.length === 0 && (
         <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] text-muted">
@@ -188,6 +232,7 @@ export function HomeScreen() {
           You never logged a set in it, so there is nothing to save. Discarding removes it.
         </ConfirmDialog>
       )}
+      <WeighInSheet open={weighing} onClose={() => setWeighing(false)} />
     </div>
   );
 }

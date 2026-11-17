@@ -1,7 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
-import type { Entry, Exercise, ExerciseNote, KV, Session, SetRow } from '@/types';
-
-type Loose = Record<string, unknown>;
+import type { BodyLog, ProgressPhoto, Suggestion, Entry, EntryStat, FeltMark, PainMark, Exercise, ExerciseNote, KV, Session, SetRow } from '@/types';
 
 /**
  * Local database (IndexedDB). Schema = docs/build-spec.md Part 6.
@@ -14,11 +12,12 @@ export class GymDB extends Dexie {
   sessions!: EntityTable<Session, 'id'>;
   entries!: EntityTable<Entry, 'id'>;
   sets!: EntityTable<SetRow, 'id'>;
-  felt!: Table<Loose>; // later: body map "what I felt"
-  pain!: Table<Loose>; // later: body map pain marks
-  bodyLogs!: Table<Loose>; // later: body weight and measurements
-  entryStats!: Table<Loose>; // later: derived stats, rebuilt from sets
-  suggestions!: Table<Loose>; // later: rule engine output
+  felt!: Table<FeltMark>; // body map: what you felt, per exercise
+  pain!: EntityTable<PainMark, 'id'>; // body map: pain marks
+  bodyLogs!: EntityTable<BodyLog, 'id'>; // body weight (M1.5b); measurements come in M4
+  entryStats!: EntityTable<EntryStat, 'entryId'>; // derived per-entry stats, rebuilt from sets (never exported)
+  suggestions!: EntityTable<Suggestion, 'id'>; // rule engine output (derived, never exported)
+  progressPhotos!: EntityTable<ProgressPhoto, 'id'>; // photos (M8, schema version 2); never exported in the JSON backup
   kv!: EntityTable<KV, 'key'>; // 'settings', 'seedVersion', 'profile', 'gym'
 
   constructor(name = 'gym-app') {
@@ -36,6 +35,8 @@ export class GymDB extends Dexie {
       suggestions: 'id, ruleId, targetId, priority, fingerprint',
       kv: 'key',
     });
+    // Version 2 (M8) adds one table. Every existing table and row is left exactly as it was.
+    this.version(2).stores({ progressPhotos: 'id, date, pose' });
   }
 }
 

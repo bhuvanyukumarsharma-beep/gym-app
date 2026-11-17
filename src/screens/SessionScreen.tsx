@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BodyMapSheet } from '@/components/bodymap/BodyMapSheet';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DayDisc } from '@/components/DayDisc';
+import { EntryCard } from '@/components/EntryCard';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
-import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { SwapSheet } from '@/components/SwapSheet';
-import { IconBack, IconChevron, IconInfo, IconPlus, IconSwap, IconTrash } from '@/components/ui/Icons';
-import { useExercises, useNow, useSession, useSessionEntries } from '@/data/hooks';
+import { Sheet } from '@/components/ui/Sheet';
+import { useDragReorder } from '@/components/useDragReorder';
+import { IconBack, IconPlus } from '@/components/ui/Icons';
+import { useExercises, useNow, useSession, useSessionEntries, useSettings, useWakeLock } from '@/data/hooks';
 import { repo, type EntryWithSets } from '@/data/repo';
 import { DAY_LABEL } from '@/domain/constants';
-import { formatDuration, formatSet, pluralize } from '@/domain/format';
+import { formatDuration, pluralize } from '@/domain/format';
 import type { Exercise } from '@/types';
 
 /** The open workout: the list of exercises you picked, with their sets so far. */
@@ -19,11 +22,17 @@ export function SessionScreen() {
   const { session, ready } = useSession(sessionId);
   const { entries } = useSessionEntries(sessionId);
   const { byId } = useExercises();
+  const settings = useSettings();
   const now = useNow();
   const [swapFor, setSwapFor] = useState<EntryWithSets | undefined>();
   const [info, setInfo] = useState<Exercise | undefined>();
   const [removing, setRemoving] = useState<EntryWithSets | undefined>();
+  const [menuFor, setMenuFor] = useState<EntryWithSets | undefined>();
   const [discard, setDiscard] = useState(false);
+  const [markPain, setMarkPain] = useState(false);
+  const ids = entries.map((e) => e.id);
+  const dnd = useDragReorder(ids, (next) => void repo.reorderEntries(sessionId ?? '', next));
+  useWakeLock(settings.keepAwake && session?.status === 'active');
 
   if (ready && !session) {
     return (
@@ -38,12 +47,14 @@ export function SessionScreen() {
   const active = session.status === 'active';
   const totalSets = entries.reduce((n, e) => n + e.sets.length, 0);
   const elapsed = (session.endedAt ? Date.parse(session.endedAt) : now) - Date.parse(session.startedAt);
+  const menuIndex = menuFor ? ids.indexOf(menuFor.id) : -1;
 
   const finish = async () => {
     if (totalSets === 0) return setDiscard(true);
     await repo.finishSession(session.id);
     nav(`/session/${session.id}/summary`, { replace: true, state: { from: 'finish' } });
   };
+  const remove = (entry: EntryWithSets) => (entry.sets.length === 0 ? void repo.removeEntry(entry.id) : setRemoving(entry));
 
   return (
     <div className="pb-44" data-day={session.day}>
@@ -53,42 +64,32 @@ export function SessionScreen() {
           {session.day !== 'other' && <DayDisc day={session.day} size="sm" />}
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-[28px] font-bold leading-none">{DAY_LABEL[session.day]} day</h1>
-            <p className="text-[13px] text-muted">{active ? 'In progress' : 'Finished'} · {formatDuration(elapsed)} · {pluralize(totalSets, 'set')}</p>
+            <p className="text-[13px] text-muted">{active ? 'In progress' : 'Editing a finished workout'} · {formatDuration(elapsed)} · {pluralize(totalSets, 'set')}</p>
           </div>
         </div>
       </header>
 
       <ul className="space-y-3 px-4 pt-4">
-        {entries.map((entry) => {
+        {entries.map((entry, i) => {
           const ex = byId.get(entry.exerciseId);
           if (!ex) return null;
-          const from = entry.swappedFromId ? byId.get(entry.swappedFromId) : undefined;
-          const shown = entry.sets.slice(0, 4).map((s) => formatSet(s, ex));
+          const dragging = dnd.drag?.id === entry.id;
           return (
-            <li key={entry.id} data-day={ex.day} className="overflow-hidden rounded-2xl border border-line bg-surface">
-              <Link to={`/session/${session.id}/log/${entry.id}`} className="flex items-center gap-3 p-3">
-                <ExerciseThumb exercise={ex} width={72} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold leading-snug">{ex.name}</p>
-                  {from && <p className="text-[12px] font-semibold text-day">Swapped in for {from.name}</p>}
-                  <p className="truncate text-[13px] text-muted">
-                    {entry.sets.length === 0 ? 'No sets yet' : shown.join(' · ') + (entry.sets.length > 4 ? ` · +${entry.sets.length - 4}` : '')}
-                  </p>
-                </div>
-                <div className="text-center">
-                  <p className="num text-[28px] font-bold leading-none">{entry.sets.length}</p>
-                  <p className="text-[11px] text-muted">sets</p>
-                </div>
-                <IconChevron size={18} className="text-muted" />
-              </Link>
-              <div className="flex border-t border-line text-[14px]">
-                <button onClick={() => setSwapFor(entry)} className="flex h-11 flex-1 items-center justify-center gap-2 font-semibold">
-                  <IconSwap size={18} /> Machine taken? Swap
-                </button>
-                <button onClick={() => setInfo(ex)} aria-label={`About ${ex.name}`} className="grid w-12 place-items-center border-l border-line text-muted"><IconInfo size={20} /></button>
-                <button onClick={() => (entry.sets.length === 0 ? repo.removeEntry(entry.id) : setRemoving(entry))} aria-label={`Remove ${ex.name}`} className="grid w-12 place-items-center border-l border-line text-muted"><IconTrash size={20} /></button>
-              </div>
-            </li>
+            <EntryCard
+              key={entry.id}
+              sessionId={session.id}
+              entry={entry}
+              exercise={ex}
+              swappedFrom={entry.swappedFromId ? byId.get(entry.swappedFromId) : undefined}
+              liRef={dnd.register(entry.id)}
+              dragDy={dragging ? dnd.drag?.dy : undefined}
+              dropHere={!!dnd.drag && !dragging && dnd.drag.to === i}
+              handleProps={dnd.handleProps(entry.id)}
+              onSwap={() => setSwapFor(entry)}
+              onInfo={() => setInfo(ex)}
+              onMenu={() => setMenuFor(entry)}
+              onRemove={() => remove(entry)}
+            />
           );
         })}
       </ul>
@@ -97,6 +98,11 @@ export function SessionScreen() {
         <Link to={`/session/${session.id}/add`} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/40 font-semibold">
           <IconPlus size={20} /> Add exercise
         </Link>
+        <button onClick={() => setMarkPain(true)} className="mt-3 h-12 w-full rounded-2xl border border-line font-semibold">Mark pain</button>
+        <label className="mt-3 flex min-h-12 items-center gap-3 text-[15px]">
+          <input type="checkbox" checked={session.isDeload} onChange={(e) => void repo.setSessionDeload(session.id, e.target.checked)} className="size-5 accent-[var(--ink)]" />
+          This is a deload week
+        </label>
       </div>
 
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
@@ -109,8 +115,28 @@ export function SessionScreen() {
         </div>
       </div>
 
+      <BodyMapSheet open={markPain} onClose={() => setMarkPain(false)} sessionId={session.id} />
       <SwapSheet open={!!swapFor} onClose={() => setSwapFor(undefined)} entry={swapFor} sessionEntries={entries} onSwapped={() => setSwapFor(undefined)} />
       <ExerciseInfoSheet exercise={info} open={!!info} onClose={() => setInfo(undefined)} />
+
+      <Sheet open={!!menuFor} onClose={() => setMenuFor(undefined)} title="Move exercise" subtitle={menuFor ? byId.get(menuFor.exerciseId)?.name : undefined}>
+        <div className="space-y-2">
+          <button
+            disabled={menuIndex <= 0}
+            onClick={async () => { if (menuFor) await repo.moveEntry(menuFor.id, -1); setMenuFor(undefined); }}
+            className="h-14 w-full rounded-xl border border-line text-[16px] font-semibold disabled:opacity-40"
+          >
+            Move up
+          </button>
+          <button
+            disabled={menuIndex < 0 || menuIndex >= ids.length - 1}
+            onClick={async () => { if (menuFor) await repo.moveEntry(menuFor.id, 1); setMenuFor(undefined); }}
+            className="h-14 w-full rounded-xl border border-line text-[16px] font-semibold disabled:opacity-40"
+          >
+            Move down
+          </button>
+        </div>
+      </Sheet>
 
       <ConfirmDialog
         open={!!removing}
@@ -123,7 +149,7 @@ export function SessionScreen() {
           setRemoving(undefined);
         }}
       >
-        {removing && `Its ${removing.sets.length} logged ${removing.sets.length === 1 ? 'set' : 'sets'} will be deleted too.`}
+        {removing && `Its ${pluralize(removing.sets.length, 'logged set')} will be deleted too.`}
       </ConfirmDialog>
 
       <ConfirmDialog

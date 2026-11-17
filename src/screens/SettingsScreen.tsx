@@ -1,14 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ExercisesSection } from '@/components/ExercisesSection';
 import { PageHeader } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { IconDownload, IconUpload } from '@/components/ui/Icons';
+import { IconChevron, IconDownload, IconUpload } from '@/components/ui/Icons';
+import { usePhotos, useSettings } from '@/data/hooks';
+import { db } from '@/data/db';
 import { repo } from '@/data/repo';
 import { SEED } from '@/data/seed';
 import { useTheme } from '@/state/theme';
 import { isoDateLocal } from '@/domain/time';
-import { validateBackup, type BackupFile } from '@/domain/backup';
-import type { ThemeChoice } from '@/types';
+import { backupCounts, validateBackup, type BackupFile } from '@/domain/backup';
+import { setsCsv } from '@/domain/csv';
+import { clampRest, REST_DEFAULT_SECONDS, REST_STEP_SECONDS } from '@/domain/pwa';
+import { NumberStepper } from '@/components/ui/NumberStepper';
+import { UpdateCard } from '@/components/PwaCards';
+import { PHOTO_INTERVAL_CHOICES, PHOTO_INTERVAL_DEFAULT } from '@/domain/photos';
+import { download, saveBackupFile, shareOrDownload } from '@/state/saveBackup';
+import type { ProgressPhoto, ThemeChoice } from '@/types';
 
 const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: 'system', label: 'Phone setting' },
@@ -16,8 +25,23 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: 'dark', label: 'Dark' },
 ];
 
+function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left">
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{label}</span>
+        <span className="block text-[13px] text-muted">{hint}</span>
+      </span>
+      <span aria-hidden="true" className={`flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors ${on ? 'bg-btn' : 'bg-raised ring-1 ring-line'}`}>
+        <span className={`size-6 rounded-full transition-transform ${on ? 'translate-x-6 bg-on-btn' : 'translate-x-0 bg-muted'}`} />
+      </span>
+    </button>
+  );
+}
+
 export function SettingsScreen() {
   const { theme, setTheme } = useTheme();
+  const settings = useSettings();
   const [lastBackup, setLastBackup] = useState<string | undefined>();
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [usage, setUsage] = useState<string>('');
@@ -31,24 +55,70 @@ export function SettingsScreen() {
     void repo.getSettings().then((s) => setLastBackup(s.lastBackupAt));
     void navigator.storage?.persisted?.().then(setPersisted);
     void navigator.storage?.estimate?.().then((e) => {
-      if (e.usage != null) setUsage(e.usage > 1_000_000 ? `${(e.usage / 1_000_000).toFixed(1)} MB` : `${Math.round(e.usage / 1000)} KB`);
+      const fmt = (n: number) => (n >= 1_000_000_000 ? `${(n / 1_000_000_000).toFixed(1)} GB` : n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.round(n / 1000)} KB`);
+      if (e.usage != null) setUsage(e.quota ? `${fmt(e.usage)} of ${fmt(e.quota)} available to this app` : fmt(e.usage));
     });
   }, []);
 
   const exportBackup = async () => {
-    const file = await repo.exportBackup();
-    const blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `gym-backup-${isoDateLocal(new Date())}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    const saved = await repo.saveSettings({ lastBackupAt: file.exportedAt });
-    setLastBackup(saved.lastBackupAt);
-    setMessage({ kind: 'ok', text: `Backup saved: ${file.tables.sessions.length} workouts.` });
+    try {
+      const r = await saveBackupFile();
+      if (r.method === 'cancelled') return;
+      setLastBackup((await repo.getSettings()).lastBackupAt);
+      setMessage({ kind: 'ok', text: `Backup ${r.method === 'shared' ? 'shared' : 'saved'}: ${r.workouts} workouts, ${r.sets} sets.` });
+    } catch (e) {
+      console.error('Gym App: backup failed', e);
+      setMessage({ kind: 'error', text: 'The backup could not be saved. Nothing was changed.' });
+    }
+  };
+
+  const exportCsv = async () => {
+    const rows = await repo.setsCsvRows();
+    if (rows.length === 0) return setMessage({ kind: 'error', text: 'There are no sets to export yet.' });
+    download(new Blob([setsCsv(rows)], { type: 'text/csv;charset=utf-8' }), `gym-sets-${isoDateLocal(new Date())}.csv`);
+    setMessage({ kind: 'ok', text: `Exported ${rows.length.toLocaleString('en-US')} sets as a spreadsheet file.` });
+  };
+
+  const [sampling, setSampling] = useState<number | null>(null);
+  const loadSample = async () => {
+    if (!import.meta.env.DEV) return;
+    const { loadSampleData } = await import('@/dev/loadSample');
+    const n = await loadSampleData(db, repo, new Date(), sampling ?? 12);
+    setSampling(null);
+    setMessage({ kind: 'ok', text: `Sample data loaded: ${n} workouts, weigh-ins and marks from the sample history.` });
+  };
+
+  const photos = usePhotos();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [pendingPhotos, setPendingPhotos] = useState<{ photos: ProgressPhoto[]; skipped: number } | null>(null);
+
+  const savePhotos = async () => {
+    const all = await repo.listPhotos();
+    if (all.length === 0) return setMessage({ kind: 'error', text: 'There are no photos to save yet.' });
+    try {
+      const { buildPhotoZip } = await import('@/data/photoZip');
+      const zip = await buildPhotoZip(all, new Date().toISOString());
+      const r = await shareOrDownload(new Blob([zip as BlobPart], { type: 'application/zip' }), `gym-photos-${isoDateLocal(new Date())}.zip`, 'application/zip', 'Gym App photos');
+      if (r !== 'cancelled') setMessage({ kind: 'ok', text: `${r === 'shared' ? 'Shared' : 'Saved'} ${all.length} ${all.length === 1 ? 'photo' : 'photos'}. Keep the file somewhere private.` });
+    } catch (e) {
+      console.error('Gym App: saving photos failed', e);
+      setMessage({ kind: 'error', text: 'The photos could not be saved. Nothing was changed.' });
+    }
+  };
+
+  const choosePhotoZip = async (f: File | undefined) => {
+    if (!f) return;
+    const { readPhotoZip } = await import('@/data/photoZip');
+    const r = readPhotoZip(new Uint8Array(await f.arrayBuffer()));
+    if (!r.ok) return setMessage({ kind: 'error', text: r.error });
+    if (r.photos.length === 0) return setMessage({ kind: 'error', text: 'There are no usable photos in that file.' });
+    setMessage(null);
+    setPendingPhotos({ photos: r.photos, skipped: r.skipped });
+  };
+
+  const rebuildStats = async () => {
+    const count = await repo.rebuildAllStats();
+    setMessage({ kind: 'ok', text: `Statistics rebuilt for ${count} ${count === 1 ? 'exercise entry' : 'exercise entries'}.` });
   };
 
   const chooseFile = async (f: File | undefined) => {
@@ -85,7 +155,74 @@ export function SettingsScreen() {
           <p className="mt-1.5 text-[13px] text-muted">Phone setting switches to dark in dim rooms and when your phone does.</p>
         </section>
 
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Workout</h2>
+          <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
+            <Toggle label="Reps in reserve" hint="After each set, show RIR 0 to 4+ chips. Optional to tap." on={settings.rirEnabled} onChange={(rirEnabled) => void repo.saveSettings({ rirEnabled })} />
+            <Toggle label="Keep screen awake" hint="Stops the screen turning off during a workout, where your phone allows it." on={settings.keepAwake} onChange={(keepAwake) => void repo.saveSettings({ keepAwake })} />
+          </div>
+          <div className="mt-3 rounded-2xl bg-surface p-3">
+            <NumberStepper
+              label="Rest timer"
+              hint="the logger says when rest is over"
+              value={settings.restSeconds ?? REST_DEFAULT_SECONDS}
+              step={REST_STEP_SECONDS}
+              stepFn={(v, dir) => clampRest(v + dir * REST_STEP_SECONDS)}
+              integer
+              unit="s"
+              max={300}
+              onChange={(v) => void repo.saveSettings({ restSeconds: clampRest(v) })}
+            />
+            <p className="mt-1 text-[13px] text-muted">From 60 to 300 seconds. {Math.floor((settings.restSeconds ?? REST_DEFAULT_SECONDS) / 60)} min {(settings.restSeconds ?? REST_DEFAULT_SECONDS) % 60} s now.</p>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Me</h2>
+          <Link to="/settings/profile" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2">
+            <span>
+              <span className="block font-semibold">Me and my goal</span>
+              <span className="block text-[13px] text-muted">Gain, lose or maintain: sets the body weight band.</span>
+            </span>
+            <IconChevron size={18} className="shrink-0 text-muted" />
+          </Link>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">My gym</h2>
+          <Link to="/settings/gym" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2">
+            <span>
+              <span className="block font-semibold">Bar, plates and dumbbells</span>
+              <span className="block text-[13px] text-muted">So targets and the + and − buttons use weights you can load.</span>
+            </span>
+            <IconChevron size={18} className="shrink-0 text-muted" />
+          </Link>
+        </section>
+
         <ExercisesSection />
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Muscle targets</h2>
+          <Link to="/settings/targets" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2">
+            <span>
+              <span className="block font-semibold">Weekly sets per muscle</span>
+              <span className="block text-[13px] text-muted">{Object.keys(settings.targetOverrides ?? {}).length > 0 ? `${Object.keys(settings.targetOverrides ?? {}).length} changed from the library.` : 'The library defaults. Change any of the 23.'}</span>
+            </span>
+            <IconChevron size={18} className="shrink-0 text-muted" />
+          </Link>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Count volume by what I feel</h2>
+          <div className="overflow-hidden rounded-2xl bg-surface">
+            <Toggle
+              label="Use my own felt map"
+              hint="Weekly sets follow where you marked each exercise as felt (strong 1 set, light ½), for exercises where you have edited at least 3 felt maps. Others keep the library's split."
+              on={settings.countVolumeByFelt === true}
+              onChange={(countVolumeByFelt) => void repo.saveSettings({ countVolumeByFelt }).then(() => repo.refreshSuggestions(['W1', 'W2', 'W3', 'W4', 'G1']))}
+            />
+          </div>
+        </section>
 
         <section>
           <h2 className="mb-2 font-display text-[20px] font-bold">Your data</h2>
@@ -97,8 +234,42 @@ export function SettingsScreen() {
             <button onClick={() => fileInput.current?.click()} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-line font-semibold"><IconUpload size={20} /> Restore from a backup</button>
             <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => { void chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
-          <p className="mt-2 text-[13px] text-muted">{lastBackup ? `Last backup: ${new Date(lastBackup).toLocaleString('en-IN')}` : 'No backup yet.'}</p>
+          <button onClick={() => void exportCsv()} className="mt-2 h-12 w-full rounded-xl border border-line font-semibold">Export sets as CSV</button>
+          <p className="mt-1 text-[13px] text-muted">One row per set, for a spreadsheet.</p>
+          <button onClick={rebuildStats} className="mt-2 h-12 w-full rounded-xl border border-line font-semibold">Rebuild statistics</button>
+          <p className="mt-1 text-[13px] text-muted">Works your records and trends out again from your workouts. Nothing you logged changes.</p>
+          <p className="mt-2 text-[13px] text-muted">{lastBackup ?`Last backup: ${new Date(lastBackup).toLocaleString('en-IN')}` : 'No backup yet.'}</p>
           {message && <p role="status" className={`mt-2 rounded-xl px-3 py-2 text-[14px] ${message.kind === 'ok' ? 'bg-ok/15' : 'bg-danger/15'}`}>{message.text}</p>}
+        </section>
+
+        {import.meta.env.DEV && (
+          <section>
+            <h2 className="mb-2 font-display text-[20px] font-bold">Developer</h2>
+            <button onClick={() => setSampling(12)} className="h-12 w-full rounded-xl border border-line font-semibold">Load sample data (dev only)</button>
+            <button onClick={() => setSampling(214)} className="mt-2 h-12 w-full rounded-xl border border-line font-semibold">Load 750 sessions (dev only)</button>
+            <p className="mt-1 text-[13px] text-muted">Fills the app with 12 weeks of made-up training so the Progress tabs have something to show. Only in the dev build.</p>
+          </section>
+        )}
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Photos</h2>
+          <p className="mb-2 text-[14px] text-muted">
+            {photos == null ? '' : photos.length === 0 ? 'No progress photos yet.' : `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'} on this phone.`} Photos are not in the backup file above: they have their own backup.
+          </p>
+          <div className="rounded-2xl bg-surface p-3">
+            <p className="mb-1.5 text-[15px] font-semibold">Remind me to take new photos every</p>
+            <div role="radiogroup" aria-label="Photo reminder" className="grid grid-cols-3 gap-1 rounded-2xl bg-raised p-1">
+              {PHOTO_INTERVAL_CHOICES.map((w) => (
+                <button key={w} role="radio" aria-checked={(settings.photoIntervalWeeks ?? PHOTO_INTERVAL_DEFAULT) === w} onClick={() => void repo.saveSettings({ photoIntervalWeeks: w })} className={`h-12 rounded-xl text-[15px] font-semibold ${(settings.photoIntervalWeeks ?? PHOTO_INTERVAL_DEFAULT) === w ? 'bg-btn text-on-btn' : ''}`}>{w} weeks</button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[13px] text-muted">A card on Home, never a notification.</p>
+          </div>
+          <div className="mt-2 space-y-2">
+            <button onClick={() => void savePhotos()} className="h-12 w-full rounded-xl border border-line font-semibold">Save photos</button>
+            <button onClick={() => photoInput.current?.click()} className="h-12 w-full rounded-xl border border-line font-semibold">Restore photos</button>
+            <input ref={photoInput} type="file" accept=".zip,application/zip" hidden data-testid="photo-zip-input" onChange={(e) => { void choosePhotoZip(e.target.files?.[0]); e.target.value = ''; }} />
+          </div>
         </section>
 
         <section>
@@ -106,18 +277,20 @@ export function SettingsScreen() {
           <div className="rounded-2xl bg-surface p-3 text-[14px]">
             <p>Protected from automatic clean-up: <strong>{persisted == null ? 'unknown' : persisted ? 'yes' : 'no'}</strong></p>
             {usage && <p className="text-muted">Used by this app: {usage}</p>}
-            {persisted === false && <button onClick={askPersist} className="mt-2 h-10 rounded-lg border border-line px-3 font-semibold">Protect my data</button>}
+            {persisted === false && <button onClick={askPersist} className="mt-2 h-12 rounded-lg border border-line px-3 font-semibold">Protect my data</button>}
           </div>
         </section>
 
         <section>
           <h2 className="mb-2 font-display text-[20px] font-bold">About</h2>
+          <p className="text-[14px] text-muted">Gym App version {__APP_VERSION__}</p>
           <p className="text-[14px] text-muted">Exercise library {SEED.seedVersion} · {SEED.exercises.length} exercises · {SEED.muscleRegions.length} muscle regions</p>
+          <UpdateCard />
         </section>
 
         <section>
           <h2 className="mb-2 font-display text-[20px] font-bold text-danger">Danger zone</h2>
-          <button onClick={() => { setTyped(''); setWiping(true); }} className="h-12 w-full rounded-xl border border-danger font-semibold text-danger">Delete all my workouts</button>
+          <button onClick={() => { setTyped(''); setWiping(true); }} className="h-12 w-full rounded-xl border border-danger font-semibold text-danger">Delete everything: workouts, photos and settings</button>
         </section>
       </div>
 
@@ -131,16 +304,43 @@ export function SettingsScreen() {
           if (!pending) return;
           const res = await repo.importBackup(pending);
           setPending(null);
-          setMessage(res.ok ? { kind: 'ok', text: `Restored ${res.sessions} workouts.` } : { kind: 'error', text: res.error });
+          setMessage(res.ok ? { kind: 'ok', text: `Restored ${backupCounts(pending).text}.` } : { kind: 'error', text: res.error });
         }}
       >
-        {pending && `This backup has ${pending.tables.sessions.length} workouts${pending.exportedAt ? ` and was saved ${new Date(pending.exportedAt).toLocaleDateString('en-IN')}` : ''}. What is on this phone now will be replaced.`}
+        {pending && (
+          <>
+            <strong data-testid="restore-counts">{backupCounts(pending).text}</strong>
+            {pending.exportedAt ? `, saved ${new Date(pending.exportedAt).toLocaleDateString('en-IN')}` : ''}. What is on this phone now will be replaced. Your records and findings are worked out again afterwards.
+          </>
+        )}
+      </ConfirmDialog>
+
+      {import.meta.env.DEV && (
+        <ConfirmDialog open={sampling !== null} danger title="Replace everything with sample data?" confirmLabel="Replace with sample data" onCancel={() => setSampling(null)} onConfirm={loadSample}>
+          <p>This deletes the workouts, felt and pain marks and body weights on this phone and puts made-up ones in their place. Your exercises, notes and settings stay.</p>
+          <button onClick={exportBackup} className="mt-3 h-11 w-full rounded-xl border border-line font-semibold">Save a backup first</button>
+        </ConfirmDialog>
+      )}
+
+      <ConfirmDialog
+        open={pendingPhotos !== null}
+        title="Restore these photos?"
+        confirmLabel="Restore"
+        onCancel={() => setPendingPhotos(null)}
+        onConfirm={async () => {
+          if (!pendingPhotos) return;
+          const n = await repo.restorePhotos(pendingPhotos.photos);
+          setMessage({ kind: 'ok', text: `Restored ${n} ${n === 1 ? 'photo' : 'photos'}${pendingPhotos.skipped > 0 ? `. ${pendingPhotos.skipped} could not be read and were left out` : ''}.` });
+          setPendingPhotos(null);
+        }}
+      >
+        {pendingPhotos && <><strong data-testid="restore-photo-count">{pendingPhotos.photos.length} {pendingPhotos.photos.length === 1 ? 'photo' : 'photos'}</strong> will be added to the ones on this phone. A photo with the same id is replaced. Your workouts do not change.</>}
       </ConfirmDialog>
 
       <ConfirmDialog
         open={wiping}
         danger
-        title="Delete all workouts?"
+        title="Delete everything?"
         confirmLabel="Delete everything"
         confirmDisabled={typed.trim().toUpperCase() !== 'DELETE'}
         onCancel={() => setWiping(false)}
@@ -149,10 +349,10 @@ export function SettingsScreen() {
           await repo.wipe();
           setWiping(false);
           setLastBackup(undefined);
-          setMessage({ kind: 'ok', text: 'All workouts deleted. The exercise library is still here.' });
+          setMessage({ kind: 'ok', text: 'Everything deleted, photos included. The exercise library is still here.' });
         }}
       >
-        <p>This removes every workout, set and note on this phone. Save a backup first if you might want them back.</p>
+        <p>This removes every workout, set, note, <strong>and every progress photo ({photos?.length ?? 0})</strong> on this phone. Save a backup, and save your photos, first if you might want them back.</p>
         <input
           value={typed}
           onChange={(e) => setTyped(e.target.value)}

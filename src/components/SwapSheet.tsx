@@ -3,10 +3,11 @@ import { Sheet } from './ui/Sheet';
 import { ExerciseThumb } from './ExerciseThumb';
 import { IconInfo, IconSwap } from './ui/Icons';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
-import { useExercises } from '@/data/hooks';
+import { useAvoidJoints, useExercises } from '@/data/hooks';
 import { repo, type EntryWithSets } from '@/data/repo';
 import { muscleLabel } from '@/data/seed';
 import { EQUIPMENT_LABEL } from '@/domain/constants';
+import { avoidLabel } from '@/domain/pain';
 import { suggestSwaps } from '@/domain/swap';
 import type { Exercise } from '@/types';
 
@@ -27,6 +28,7 @@ export function SwapSheet({ open, onClose, entry, sessionEntries, onSwapped }: P
   const [doneBefore, setDoneBefore] = useState<Set<string>>(new Set());
   const [info, setInfo] = useState<Exercise | undefined>();
   const [busy, setBusy] = useState(false);
+  const avoid = useAvoidJoints(open);
 
   useEffect(() => {
     if (!open) return;
@@ -41,9 +43,9 @@ export function SwapSheet({ open, onClose, entry, sessionEntries, onSwapped }: P
   const options = useMemo(
     () =>
       current
-        ? suggestSwaps(current, visible, { inSessionIds: new Set(sessionEntries.map((e) => e.exerciseId)), doneBeforeIds: doneBefore })
+        ? suggestSwaps(current, visible, { inSessionIds: new Set(sessionEntries.map((e) => e.exerciseId)), doneBeforeIds: doneBefore, avoidJoints: avoid.map((a) => a.joint) })
         : [],
-    [current, visible, sessionEntries, doneBefore],
+    [current, visible, sessionEntries, doneBefore, avoid],
   );
 
   if (!entry || !current) return null;
@@ -62,7 +64,7 @@ export function SwapSheet({ open, onClose, entry, sessionEntries, onSwapped }: P
 
   return (
     <>
-      <Sheet open={open} onClose={onClose} title="Machine taken? Swap" subtitle={`Instead of ${current.name}. Today only; your usual exercise stays as it is.`} day={current.day}>
+      <Sheet open={open} onClose={onClose} title="Machine taken? Swap" subtitle={[`Instead of ${current.name}. Today only; your usual exercise stays as it is.`, avoidLabel(avoid)].filter(Boolean).join(' ')} day={current.day}>
         {entry.sets.length > 0 && (
           <p className="mb-3 rounded-xl bg-raised px-3 py-2 text-sm">
             You already logged {entry.sets.length} {entry.sets.length === 1 ? 'set' : 'sets'} on {current.name}. They stay there, and the swap is added right after it.

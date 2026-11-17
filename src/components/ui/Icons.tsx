@@ -32,7 +32,13 @@ export const IconGear = (p: P) => (
   </Svg>
 );
 export const IconSearch = (p: P) => <Svg {...p}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></Svg>;
-export const IconNote = (p: P) => <Svg {...p}><path d="M5 4h10l4 4v12H5z" /><path d="M9 12h6M9 16h6" /></Svg>;
+export const IconGrip = (p: P) => (
+  <Svg {...p} strokeWidth={3}>
+    <path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" />
+  </Svg>
+);
+export const IconMore = (p: P) => <Svg {...p} strokeWidth={3}><path d="M6 12h.01M12 12h.01M18 12h.01" /></Svg>;
+export const IconNote =(p: P) => <Svg {...p}><path d="M5 4h10l4 4v12H5z" /><path d="M9 12h6M9 16h6" /></Svg>;
 export const IconExternal = (p: P) => <Svg {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" /></Svg>;
 export const IconDownload = (p: P) => <Svg {...p}><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></Svg>;
 export const IconUpload = (p: P) => <Svg {...p}><path d="M12 16V5M7 9l5-5 5 5M5 20h14" /></Svg>;
