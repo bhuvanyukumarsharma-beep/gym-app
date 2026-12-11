@@ -39,6 +39,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         navigateFallback: `${base}index.html`,
+        // The Coach function is never answered by the service worker (it lives at the site root, whatever BASE_PATH is).
+        navigateFallbackDenylist: [/^\/\.netlify\//],
       },
     }),
   ],

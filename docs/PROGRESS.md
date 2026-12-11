@@ -21,6 +21,7 @@ Claude Code updates this file at the end of every session (see `docs/prompts/MAS
 | M8 | Progress photos, PR wall, monthly recap | Done | 2026-11-13 | 612 |
 | M9 | Movement pictograms | Done | 2026-11-13 | 635 |
 | M10 | Polish, performance and release | Done | 2026-11-13 | 636 |
+| M11 | AI coach (Gemini): daily review | Done (real key untested) | 2026-11-18 | 720 |
 
 ## Checklist
 
@@ -109,6 +110,16 @@ M5b:
 - [x] Lighthouse (mobile, throttled): performance 93, accessibility 100, best practices 100, SEO 82 before description and robots.txt were added
 - [x] Sub-path build (`BASE_PATH=/gym-app/`) passes the walkthrough
 - [x] Version 1.0.0 shown in Settings → About; `docs/DEPLOY.md`, README and guide section 7 rewritten
+
+### M11 — AI coach (Gemini)
+- [x] Pure payload builder `buildCoachPayload` (caps 60 sets / 6 lifts / 14 pain / 10 findings, deterministic, dates only, no notes, no photos) and the shared payload and reply validators (`domain/coachSchema.ts`)
+- [x] Server function `netlify/functions/coach.mts`: POST + JSON only, same-origin, passcode in constant time, 40 KB, validation, daily limit in Netlify Blobs (fails closed), Gemini Interactions API with `store: false`, one retry on a bad answer, short error codes, logs codes only
+- [x] App: `coachClient.ts` (25 s timeout, cancel, offline), one request at a time, one review a day + one Refresh, thin-data rule, "Review after each workout" (off by default)
+- [x] Settings → Coach (explanation before Turn on, passcode with Show, Test connection as a ping, What gets sent with Copy, Delete Coach history, localhost note), Home card, `/coach` with history; pain safety message first
+- [x] Backup: passcode and today's cache excluded, history round-trips, restore keeps the phone's passcode
+- [x] `netlify.toml`, `.env.example`, `.gitignore` (`.env*`, `.netlify/`), `npm run check:secrets` (also in `/verify`)
+- [x] Walkthrough with a stubbed function, dark and light: Coach off sends nothing, turn on, What gets sent, wrong and right passcode, review, cache, Refresh, offline, pain first, turn off
+- [ ] Deploy to the existing site with the CLI and get a real review on the phone (the user does this with the real key)
 
 ## Decisions log
 
@@ -248,7 +259,31 @@ M5b:
 | 2026-11-13 | Links inside a sentence are exempt from the 44 px tap-target scan (WCAG 2.5.8); stand-alone links and chips are 44 px or more | Reasonable for text links |
 | 2026-11-13 | `robots.txt` disallows everything; the app is personal | Lighthouse SEO |
 
+| 2026-11-18 | **Model `gemini-3.8-flash`**, checked on 2026-11-18 at ai.google.dev/gemini-api/docs/models (now served from aistudio.google.com/docs/models) and the model page: Stable, GA on 2026-09-02, structured output, thinking on by default (we send `thinking_level: "low"`), free tier available. Paid prices rise on 2027-01-01 (not used: free tier only) | Brief: current stable Flash-class model, checked, not from memory |
+| 2026-11-18 | **Interactions API** (`POST /v1beta/interactions`) with `store: false`, not `generateContent` | Google calls generateContent legacy and recommends Interactions for new projects; `store: false` is documented there as the way to turn off storage of the request |
+| 2026-11-18 | **No `temperature`** in the request (the brief asked for a low one) | Google: Gemini 3.6 and later ignore temperature and will return errors for it in a future release. Low thinking plus a strict schema keeps answers steady |
+| 2026-11-18 | Reply length limits are checked by our validator, not trusted to Gemini's schema | Google: the model ignores unsupported schema keywords, and maxLength is not supported |
+| 2026-11-18 | Free tier only, by the user's choice. The explanation sheet says Google may use free-tier content to improve its products. A quota error says when Google's limit resets (midnight Pacific = 1:30 pm India, 12:30 pm in US summer time) | User decision in the plan |
+| 2026-11-18 | Deploy with the Netlify CLI (`netlify link --name`, `netlify deploy`, `netlify deploy --prod`), not Drop. `--build` is not a CLI flag; the CLI builds by default (`--no-build` skips it) | Drop does not deploy functions; the same site keeps the same address and data |
+| 2026-11-18 | Daily limit: 10 requests a day in total, counted in Netlify Blobs (store `coach-limits`, key per India date), strong reads and conditional writes (ETag), up to 4 tries, then refuse. Any Blobs error refuses with 503 `limit_unavailable` before Gemini is called. A slot is taken before the call, so failed calls count. Netlify's own `config.rateLimit` (5 a minute per address) is a first layer | Brief: durable, cheapest, fail closed. `@netlify/blobs` approved |
+| 2026-11-18 | "Test connection" sends `{ "ping": true }`: the function checks its settings, the passcode and that the counter store answers, without Gemini and without using a slot | Saves the free quota; approved in the plan |
+| 2026-11-18 | Time budget: 20 s per Gemini attempt, 22 s in total; the retry (bad answer only) runs only with 4 s or more left. The app waits 25 s | Without a total budget, 20 s + a retry could outlast the app's 25 s |
+| 2026-11-18 | Same-origin: the function sends no CORS headers and refuses a request whose `Origin` is another site (403 `forbidden_origin`); a request with no Origin (curl) still needs the passcode | Brief: same-origin only |
+| 2026-11-18 | One repo function more than the brief listed: `coachPayloadInputs()`, the read the payload is built from (only the newest workout's sets and felt marks, sets mapped to numbers so notes are never read). "Review after each workout" is `settings.coachAfterWorkout`, saved through the existing `saveSettings` | The payload needs a read, and the second toggle is a setting like the others |
+| 2026-11-18 | Backup: `coach.enabled`, `settings.coachAfterWorkout` and `coach.history` are in it; `coach.passcode` and `coach.latest` are not. A restore keeps the passcode already on the phone, and a passcode inside a file is ignored | Approved in the plan |
+| 2026-11-18 | The pain safety message shows above Coach content (Home card and `/coach`) for **any** pain mark in the last 14 days, not only the S1 cases (sharp or tingling) | Brief 4.4; approved in the plan |
+| 2026-11-18 | Felt marks in the payload are only maps you edited; "Looks right" defaults are left out | Defaults only repeat the library, and only edited maps are evidence (logic 8) |
+| 2026-11-18 | Main lifts: compound exercises first, then by workouts in the last 56 days, newest, name; at most 6 (the brief said 6, with a hard cap of 8) | Brief lists both numbers |
+| 2026-11-18 | A request started from Home or `/coach` is cancelled when you leave that screen; the automatic after-workout request runs in the background and is not tied to a screen | It has no screen to leave; it never blocks logging |
+| 2026-11-18 | The Coach reply's text is shown as plain text (React escapes it); a test proves HTML in a reply is not rendered | Prompt-injection safety |
+
 ## Known issues
+- The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
+- Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.
+- `check:secrets` finds keys shaped `AIza…` and the real values only when they are in a local `.env` or the environment. Google's newer key types may not start with `AIza`.
+- Netlify's per-minute rate limit can take up to 10 seconds to start counting, by Netlify's docs.
+- One light-mode walkthrough run failed once in this session and passed on the next three tries. It is likely the timing problem already listed below; the failing step was not captured.
+- With a review from Home, the card shows the cached review all day, even after a new workout. Refresh (once a day) on the Coach screen asks again.
 
 - Phone-only checks are still to do (install, camera, share sheet, pinch zoom on the body map, the update prompt). Lighthouse 12 has no PWA category, so installability was checked through the manifest, the service worker and `scripts/offline.mjs`.
 

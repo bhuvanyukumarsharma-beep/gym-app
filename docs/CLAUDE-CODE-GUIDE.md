@@ -129,14 +129,15 @@ To undo a change you do not like before committing, ask Claude Code, or run `git
 
 Full steps are in **`docs/DEPLOY.md`**. In short:
 
-1. `npm run build` creates the `dist` folder (then `npm run check:build`).
-2. Upload `dist` to a free https host: Netlify Drop (drag the folder), Cloudflare Pages (direct upload) or GitHub Pages. GitHub Pages serves from a sub-folder, so build with `BASE_PATH=/your-repo-name/` (PowerShell: `$env:BASE_PATH='/your-repo-name/'; npm run build`; Git Bash: put `MSYS_NO_PATHCONV=1` in front).
-3. Open the https address on the phone: Chrome **Install app**, or iPhone Safari **Share → Add to Home Screen**.
-4. Settings → **Protect my data**.
+1. `npm run build` creates the `dist` folder (then `npm run check:build` and `npm run check:secrets`).
+2. **With the Coach (M11), deploy with the Netlify CLI**, because dragging `dist` onto Netlify Drop does not deploy the Coach's server function. Once: `npm install -g netlify-cli`, `netlify login`, `netlify link --name <your-site-name>` (link the existing site; never `netlify init`, which makes a new address with an empty database). Set `GEMINI_API_KEY` and `COACH_PASSCODE` in the Netlify website (Site configuration → Environment variables, "Contains secret values"), never in a file or a chat. Then `netlify deploy` (a draft to test) and `netlify deploy --prod`. Free tier only: no billing account on the Google project; Google may use free-tier content to improve its products. Details: `docs/DEPLOY.md` section 2 and `docs/COACH.md`.
+3. Without the Coach, any free https host works: Netlify Drop (drag the folder), Cloudflare Pages (direct upload) or GitHub Pages. GitHub Pages serves from a sub-folder, so build with `BASE_PATH=/your-repo-name/` (PowerShell: `$env:BASE_PATH='/your-repo-name/'; npm run build`; Git Bash: put `MSYS_NO_PATHCONV=1` in front).
+4. Open the https address on the phone: Chrome **Install app**, or iPhone Safari **Share → Add to Home Screen**.
+5. Settings → **Protect my data**. For the Coach: Settings → Coach → turn it on, type the passcode, **Test connection**.
 
 **Your data belongs to one address.** `localhost`, the Wi-Fi address and the https address each have an empty database of their own. Save a backup on the old address, restore it on the new one. Keep a backup file in Drive or email.
 
-To update: build again and upload `dist` again. Your data is not touched; the app shows "New version ready" on Home.
+To update: `netlify deploy --prod` (or build and upload `dist` again on a host without the Coach). Your data is not touched; the app shows "New version ready" on Home.
 
 ## 8. If something goes wrong
 

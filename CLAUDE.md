@@ -26,11 +26,12 @@ A personal, phone-first gym progress tracker (Push / Pull / Legs, kg, one user, 
 - Done (M8): Dexie version 2 (`progressPhotos`), photos (`AddPhotosSheet`, `PhotosTab`, `state/photoImage.ts` resize, `data/photoZip.ts` with `fflate`, Settings → Photos), PR wall (`domain/records.ts`, Progress → Records), monthly recap (`domain/recap.ts`, `RecapScreen`, Progress → Recaps, Home card), `domain/photos.ts`. Photos never appear outside the Photos tab and are never in the JSON backup or the recap. 612 tests.
 - Done (M9): `components/movement/` (`figure.ts` geometry, `patterns.tsx` the 43 patterns + `other`, `pictograms.tsx` `MovementPictogram`, `PatternPicker`), a "How it moves" tile on the info sheet and in the logger, a movement picker on the custom exercise form (`iconKey` = `equipment.pattern`). Review all 44 with `npx tsx scripts/contact-sheet.tsx light movement`. 635 tests.
 - Done (M10): speed with 750 workouts (`scripts/perf-big.mjs`; stats version 2 with `totalSets`; shared `useProgressInputs`; History and Feed show the newest part first), accessibility (`scripts/a11y.mjs`, `scripts/check-contrast.mjs`), offline (`scripts/offline.mjs`), Lighthouse, sub-path build, version 1.0.0 in Settings → About, `docs/DEPLOY.md`. 636 tests.
-- Next: nothing planned. Version 1.0 is complete; what is left are the phone-only checks in `docs/PROGRESS.md` Known issues.
+- Done (M11): optional AI Coach (Gemini), off by default. `domain/coach.ts` (`buildCoachPayload`, one-review-a-day rules, messages), `domain/coachSchema.ts` (payload and reply types, the validators and reply schema shared with the function), `domain/coachPrompt.ts`, `data/coachClient.ts` (the only Coach `fetch`), `state/coach.ts`, Settings → Coach, Home Coach card, `/coach`. Server: `netlify/functions/coach.mts` + `netlify/lib/` (passcode, 40 KB, validation, daily limit in Netlify Blobs failing closed, Interactions API with `store: false`). `netlify.toml`, `.env.example`, `npm run check:secrets`. Deploy with the Netlify CLI (`docs/DEPLOY.md`), details in `docs/COACH.md`. 720 tests.
+- Next: nothing planned. What is left are the phone-only checks in `docs/PROGRESS.md` Known issues, and the first real Coach review on the phone (the user tests the real key).
 - Update this section and `docs/PROGRESS.md` at the end of every milestone.
 
 ## Rules
-- Stack: React 19 + TypeScript + Vite + Tailwind CSS v4 + React Router + Dexie + Zustand + vite-plugin-pwa. Recharts is installed (M4); charts live in `src/components/charts/` and screens never import it directly. The body map shapes came from react-body-highlighter (MIT, licence in public/licenses/); it is not a dependency. Ask before adding any other library. `fflate` (photo zip) was approved in M8.
+- Stack: React 19 + TypeScript + Vite + Tailwind CSS v4 + React Router + Dexie + Zustand + vite-plugin-pwa. Recharts is installed (M4); charts live in `src/components/charts/` and screens never import it directly. The body map shapes came from react-body-highlighter (MIT, licence in public/licenses/); it is not a dependency. Ask before adding any other library. `fflate` (photo zip) was approved in M8. `@netlify/blobs` (the Coach's daily counter, used by the server function only, never in the app bundle) was approved in M11.
 - Layers: `screens/` → `data/hooks.ts` and `state/` → `data/repo.ts` → Dexie. Any layer may import the pure `domain/`; `domain/` imports only `types/`.
   - `src/domain/` is pure TypeScript: no React, no Dexie, no `Date.now()` (pass the time in). Every function there has unit tests in `tests/`.
   - `src/data/repo.ts` is the only place that talks to Dexie. Screens use `src/data/hooks.ts`.
@@ -40,6 +41,13 @@ A personal, phone-first gym progress tracker (Push / Pull / Legs, kg, one user, 
 - Never delete user data without a confirmation dialog. Schema changes use a new Dexie version with an upgrade function; never edit version 1.
 - `crypto.randomUUID` is not available over plain http on a phone. Use `newId()` from `src/domain/time.ts`.
 - Only ticked sets are stored. A workout with no sets is discarded on Finish.
+
+## The Coach (M11): rules that never bend
+- **The Gemini key is never in the client.** Not in the repo, the bundle, `dist/`, `localStorage`, IndexedDB, backups or logs. Only the Netlify function reads it, from `process.env.GEMINI_API_KEY`. `npm run check:secrets` must pass on the repo and `dist/`. Tests never call Gemini and never need a key.
+- **Text only.** No photos, image data or photo metadata ever leave the phone. The payload never holds names, emails, device details, free-text notes or times of day (dates only).
+- **Advice only.** The Coach never edits data, is never fed back into rules, targets or stats, never diagnoses, and never replaces the S1 pain safety message, which always shows first.
+- **Off by default.** Nothing is sent until the user turns it on and asks; turning it off stops requests at once. The app's only network destinations are the How-to link and the app's own `/.netlify/functions/coach`. All Coach `fetch` calls live in `src/data/coachClient.ts`.
+- The payload and reply validators live in `src/domain/coachSchema.ts` and are shared by the app and the function; change both sides together. The passcode (`kv` `coach.passcode`) is never exported in a backup.
 
 ## Equipment pictures (read before adding or changing exercises)
 - Every exercise has `apparatus: string[]` — the first item is the main machine or station, the rest are extras (barbell, dumbbells, bench).

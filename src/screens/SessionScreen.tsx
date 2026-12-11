@@ -13,6 +13,7 @@ import { useExercises, useNow, useSession, useSessionEntries, useSettings, useWa
 import { repo, type EntryWithSets } from '@/data/repo';
 import { DAY_LABEL } from '@/domain/constants';
 import { formatDuration, pluralize } from '@/domain/format';
+import { reviewAfterWorkout } from '@/state/coach';
 import type { Exercise } from '@/types';
 
 /** The open workout: the list of exercises you picked, with their sets so far. */
@@ -51,8 +52,10 @@ export function SessionScreen() {
 
   const finish = async () => {
     if (totalSets === 0) return setDiscard(true);
-    await repo.finishSession(session.id);
+    const kept = await repo.finishSession(session.id);
     nav(`/session/${session.id}/summary`, { replace: true, state: { from: 'finish' } });
+    // "Review after each workout": one request in the background. It never holds up the summary.
+    if (kept) void reviewAfterWorkout();
   };
   const remove = (entry: EntryWithSets) => (entry.sets.length === 0 ? void repo.removeEntry(entry.id) : setRemoving(entry));
 

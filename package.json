@@ -11,11 +11,13 @@
     "test:watch": "vitest",
     "typecheck": "tsc",
     "e2e": "node scripts/walkthrough.mjs",
-    "check:build": "node scripts/check-no-sample.mjs"
+    "check:build": "node scripts/check-no-sample.mjs",
+    "check:secrets": "tsx scripts/check-secrets.ts"
   },
   "dependencies": {
     "@fontsource-variable/big-shoulders-display": "^5.3.0",
     "@fontsource-variable/hanken-grotesk": "^5.3.0",
+    "@netlify/blobs": "^11.1.9",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "fflate": "^0.8.3",

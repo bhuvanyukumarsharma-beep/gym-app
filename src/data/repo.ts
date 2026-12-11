@@ -24,6 +24,8 @@ import type { PastEntry } from '@/domain/rules/types';
 import { feltMapFromMarks, toFeltMarks } from '@/domain/felt';
 import { avoidJointsFrom, newPainMark, type AvoidJoint, type NewPainInput } from '@/domain/pain';
 import type { MeasurementKey } from '@/domain/bodytrend';
+import { nextLatest, pushHistory, type CoachHistoryItem, type CoachInput, type CoachLatest } from '@/domain/coach';
+import { validateReply, type CoachReply } from '@/domain/coachSchema';
 import type { MuscleId, ProgressPhoto } from '@/types';
 import type { BodyLog, Entry, EntryStat, Exercise, FeltMap, FeltMark, PainMark, IsoDate, IsoDateTime, Session, SessionDay, SetRow, Settings } from '@/types';
 
@@ -93,6 +95,29 @@ export interface NewSet {
 }
 
 export const DEFAULT_SETTINGS: Settings = { theme: 'system', rirEnabled: false, keepAwake: true };
+
+/** The Coach's rows in `kv`. */
+const COACH_KEYS = ['coach.enabled', 'coach.passcode', 'coach.latest', 'coach.history'] as const;
+/** Kept out of backups: the passcode never leaves this phone, and today's cached review is already in the history. */
+const NOT_BACKED_UP: ReadonlySet<string> = new Set(['coach.passcode', 'coach.latest']);
+
+export interface CoachState {
+  enabled: boolean;
+  passcode: string;
+  latest: CoachLatest | null;
+  history: CoachHistoryItem[];
+}
+
+/** A stored review, checked again on the way out: a damaged row reads as none. */
+function readCoachLatest(raw: unknown): CoachLatest | null {
+  const r = raw as Partial<CoachLatest> | undefined;
+  if (!r || typeof r.date !== 'string' || typeof r.payloadHash !== 'string' || typeof r.createdAt !== 'string' || !validateReply(r.reply).ok) return null;
+  return { date: r.date, payloadHash: r.payloadHash, reply: r.reply as CoachReply, createdAt: r.createdAt, refreshes: typeof r.refreshes === 'number' ? r.refreshes : 0 };
+}
+function readCoachHistory(raw: unknown): CoachHistoryItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((h): h is CoachHistoryItem => !!h && typeof h.date === 'string' && validateReply(h.reply).ok).map((h) => ({ date: h.date, reply: h.reply }));
+}
 
 /** All database reads and writes live here. Screens never touch Dexie tables directly. */
 export function createRepo(d: GymDB) {
@@ -1037,12 +1062,82 @@ export function createRepo(d: GymDB) {
       return next;
     },
 
+    // ---------- AI coach (M11) ----------
+    /** Whether the Coach is on, the passcode saved on this phone, today's cached review and earlier ones. */
+    async getCoachState(): Promise<CoachState> {
+      const rows = await d.kv.bulkGet([...COACH_KEYS]);
+      const [enabled, passcode, latest, history] = rows.map((r) => r?.value);
+      return {
+        enabled: enabled === true,
+        passcode: typeof passcode === 'string' ? passcode : '',
+        latest: readCoachLatest(latest),
+        history: readCoachHistory(history),
+      };
+    },
+    /** Turning the Coach off stops every request at once (the app checks this before each one). */
+    async setCoachEnabled(on: boolean): Promise<void> {
+      await d.kv.put({ key: 'coach.enabled', value: on });
+    },
+    /** Saved on this phone only: never in a backup. Empty text removes it. */
+    async setCoachPasscode(text: string): Promise<void> {
+      const clean = text.trim();
+      if (clean) await d.kv.put({ key: 'coach.passcode', value: clean });
+      else await d.kv.delete('coach.passcode');
+    },
+    /** Keeps a new review as today's (a second one the same day counts as the refresh) and adds it to the 14-day history. */
+    async saveCoachResult(input: { today: IsoDate; payloadHash: string; reply: CoachReply }, now = new Date()): Promise<CoachLatest> {
+      return d.transaction('rw', d.kv, async () => {
+        const prev = readCoachLatest((await d.kv.get('coach.latest'))?.value);
+        const latest = nextLatest(prev, input.today, input.payloadHash, input.reply, isoDateTimeLocal(now));
+        const history = pushHistory(readCoachHistory((await d.kv.get('coach.history'))?.value), { date: input.today, reply: input.reply });
+        await d.kv.bulkPut([{ key: 'coach.latest', value: latest }, { key: 'coach.history', value: history }]);
+        return latest;
+      });
+    },
+    async getCoachHistory(): Promise<CoachHistoryItem[]> {
+      return readCoachHistory((await d.kv.get('coach.history'))?.value);
+    },
+    /** Deletes every review (today's and the history). The on/off switch and the passcode stay. */
+    async clearCoachData(): Promise<void> {
+      await d.kv.bulkDelete(['coach.latest', 'coach.history']);
+    },
+    /** What the Coach summary is built from (see domain/coach.ts). Only the newest workout's sets and felt marks are read. */
+    async coachPayloadInputs(): Promise<CoachInput> {
+      const [stats, finished, entries, pain, logs, exercises, suggestions, settings, profile] = await Promise.all([
+        d.entryStats.toArray(), d.sessions.where('status').equals('finished').toArray(), d.entries.toArray(), d.pain.toArray(), d.bodyLogs.toArray(),
+        d.exercises.toArray(), d.suggestions.toArray(), this.getSettings(), this.getProfile(),
+      ]);
+      const withStats = new Set(stats.map((s) => s.entryId));
+      const okEntries = entries.filter((e) => withStats.has(e.id));
+      const okSessions = new Set(okEntries.map((e) => e.sessionId));
+      const sessions = finished.filter((s) => okSessions.has(s.id)).map((s) => ({ id: s.id, date: s.startedAt.slice(0, 10), startedAt: s.startedAt, day: s.day }));
+      const newest = sessions.reduce<(typeof sessions)[number] | null>((m, s) => (!m || s.date > m.date || (s.date === m.date && s.startedAt > m.startedAt) ? s : m), null);
+      const newestIds = newest ? okEntries.filter((e) => e.sessionId === newest.id).map((e) => e.id) : [];
+      const [sets, felt] = await Promise.all([d.sets.where('entryId').anyOf(newestIds).toArray(), d.felt.where('entryId').anyOf(newestIds).toArray()]);
+      return {
+        sessions,
+        entries: okEntries.map((e) => ({ id: e.id, sessionId: e.sessionId, exerciseId: e.exerciseId, order: e.order })),
+        stats,
+        // Only the numbers: a set's note is never read for the Coach.
+        sets: sets.map((s) => ({ entryId: s.entryId, order: s.order, type: s.type, weightKg: s.weightKg, reps: s.reps, rir: s.rir, side: s.side, seconds: s.seconds, metres: s.metres })),
+        felt,
+        pain,
+        logs: logs.map((l) => ({ date: l.date, weightKg: l.weightKg })),
+        exercises: new Map(exercises.map((e) => [e.id, { name: e.name, primary: e.primary, secondary: e.secondary, category: e.category }])),
+        regions: effectiveRegions(MUSCLES, settings.targetOverrides),
+        goal: profile?.goal ?? null,
+        suggestions,
+        personal: settings.countVolumeByFelt ? personalMuscleWeights(await d.felt.toArray(), stats) : undefined,
+      };
+    },
+
     // ---------- backup ----------
     async exportBackup(now = new Date()): Promise<BackupFile> {
       const tables = {} as BackupFile['tables'];
       for (const name of BACKUP_TABLES) tables[name] = (await d[name].toArray()) as unknown as Record<string, unknown>[];
-      // Seed version and the exercise library belong to the app, not to you.
-      tables.kv = tables.kv.filter((r) => r.key !== 'seedVersion');
+      // Seed version and the exercise library belong to the app, not to you. The Coach passcode stays on this phone, and
+      // today's cached review is already in the Coach history.
+      tables.kv = tables.kv.filter((r) => r.key !== 'seedVersion' && !NOT_BACKED_UP.has(r.key as string));
       const all = await d.exercises.toArray();
       return {
         app: BACKUP_APP,
@@ -1061,10 +1156,14 @@ export function createRepo(d: GymDB) {
       const check = validateBackup(raw);
       if (!check.ok) return check;
       const b = check.data;
+      // The Coach passcode belongs to this phone: it is kept through a restore, and a passcode inside a file is never taken.
+      const passcode = await d.kv.get('coach.passcode');
+      const tables = { ...b.tables, kv: b.tables.kv.filter((r) => !NOT_BACKED_UP.has(r.key as string)) };
       // Photos are not in this backup, so a restore must not throw them away: only the photo zip and Delete everything touch them.
       await this.wipe({ keepPhotos: true });
       await d.transaction('rw', d.tables, async () => {
-        for (const name of BACKUP_TABLES) await (d[name] as unknown as { bulkPut: (r: unknown[]) => Promise<unknown> }).bulkPut(b.tables[name]);
+        for (const name of BACKUP_TABLES) await (d[name] as unknown as { bulkPut: (r: unknown[]) => Promise<unknown> }).bulkPut(tables[name]);
+        if (passcode) await d.kv.put(passcode);
         if (b.customExercises.length) await d.exercises.bulkPut(b.customExercises as unknown as Exercise[]);
       });
       await ensureSeed(d);

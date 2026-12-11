@@ -13,6 +13,8 @@ import { personalMuscleWeights } from '@/domain/felt';
 import type { PersonalWeights } from '@/domain/heat';
 import { effectiveRegions } from '@/domain/targets';
 import { MUSCLES } from './seed';
+import { buildCoachPayload } from '@/domain/coach';
+import type { CoachPayload } from '@/domain/coachSchema';
 import { createWakeLock } from '@/state/wakeLock';
 import type { EntryStat, Exercise, FeltMark, MuscleRegion, ProgressPhoto, Session, SessionDay, Settings, Suggestion } from '@/types';
 
@@ -332,4 +334,23 @@ export function useObjectUrls(photos: readonly ProgressPhoto[] | undefined): Rea
     };
   }, [photos]);
   return urls;
+}
+
+/** The Coach's state (on or off, passcode, today's review, history), live. Undefined until the first read. */
+export function useCoachState() {
+  return useLiveQuery(() => repo.getCoachState(), []);
+}
+
+/**
+ * Exactly what the Coach would send today, built from your data, live. Only read while `enabled` (the "What gets sent" sheet,
+ * the Coach screen), so nothing is worked out for a Coach you never turned on. Undefined until loaded.
+ */
+export function useCoachPayload(enabled: boolean, today: string): CoachPayload | null | undefined {
+  const inputs = useLiveQuery(async () => (enabled ? repo.coachPayloadInputs() : null), [enabled]);
+  return useMemo(() => (inputs === undefined ? undefined : inputs === null ? null : buildCoachPayload(inputs, today)), [inputs, today]);
+}
+
+/** Earlier Coach reviews, newest first (14 days). */
+export function useCoachHistory() {
+  return useLiveQuery(() => repo.getCoachHistory(), []) ?? [];
 }

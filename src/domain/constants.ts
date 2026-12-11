@@ -194,3 +194,24 @@ export const FEED_WEEKS_SHOWN = 26;
 
 /** History lists this many of the newest workouts first; older ones load on a tap, so years of history open quickly. */
 export const HISTORY_PAGE = 100;
+
+// ---------- M11: AI coach ----------
+/** The app's own server function. The only network address the Coach ever talks to. */
+export const COACH_ENDPOINT = '/.netlify/functions/coach';
+/** Fewer workouts than this in the last 28 days: no request, a "log a few more" message instead. */
+export const COACH_MIN_SESSIONS_28D = 3;
+/** "Refresh" can ask again this many times a day after the first review. */
+export const COACH_REFRESHES_PER_DAY = 1;
+/** The app gives up on a review after this long. */
+export const COACH_TIMEOUT_MS = 25_000;
+/** Earlier reviews kept to read back. */
+export const COACH_HISTORY_DAYS = 14;
+/** What is sent: at most this many sets of the last workout, main lifts, pain marks and rule findings. */
+export const COACH_MAX_SETS = 60;
+export const COACH_MAX_LIFTS = 6;
+export const COACH_LIFT_SESSIONS = 4;
+export const COACH_MAX_PAIN = 14;
+export const COACH_MAX_RULES = 10;
+/** Pain marks and the session list look back this many days; main lifts are the ones done most in the last 56. */
+export const COACH_RECENT_DAYS = 14;
+export const COACH_LIFT_WINDOW_DAYS = 56;

@@ -108,6 +108,7 @@
   --color-on-ok: var(--on-ok);
   --color-amber: var(--amber);
   --color-danger: var(--danger);
+  --color-pain: var(--pain);
   --color-btn: var(--btn);
   --color-on-btn: var(--on-btn);
   --color-day: var(--day);

@@ -7,3 +7,9 @@ dev-dist
 coverage
 playwright-report
 test-results
+
+# Secrets and Netlify's local state (M11). .env.example lists the names only.
+.env
+.env.*
+!.env.example
+.netlify/

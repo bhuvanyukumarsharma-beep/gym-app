@@ -95,6 +95,8 @@ export interface Settings {
   installDismissedAt?: IsoDateTime;
   /** Home asks for new progress photos when the last set is this many weeks old (2, 3 or 4; default 4). */
   photoIntervalWeeks?: number;
+  /** Coach (M11): ask for a review once, automatically, after you finish a workout. Off by default; needs the Coach on. */
+  coachAfterWorkout?: boolean;
 }
 
 /** A finding from the rule engine, kept so it can be shown, dismissed and snoozed. Derived: never exported in a backup. */

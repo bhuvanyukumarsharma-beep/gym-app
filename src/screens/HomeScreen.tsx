@@ -5,6 +5,7 @@ import { BackupReminder, LastSessionCard, PhotoReminder, RecapCard, ThisWeekCard
 import { InstallCard, UpdateCard } from '@/components/PwaCards';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { WeighInSheet } from '@/components/WeighInSheet';
+import { CoachCard } from '@/components/coach/CoachCard';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { IconChevron } from '@/components/ui/Icons';
 import { useActiveSession, useBodyLogs, useExercises, useNow, useSettings, useSuggestions, useSessionEntries, useSessionRows } from '@/data/hooks';
@@ -139,6 +140,8 @@ export function HomeScreen() {
           {suggestions.map((s) => <SuggestionCard key={s.id} suggestion={s} compact />)}
         </section>
       )}
+
+      <CoachCard />
 
       {rows.length > 0 && (
         <div className="mt-5 space-y-3">

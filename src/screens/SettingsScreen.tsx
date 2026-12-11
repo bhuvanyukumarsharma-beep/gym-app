@@ -14,6 +14,8 @@ import { backupCounts, validateBackup, type BackupFile } from '@/domain/backup';
 import { setsCsv } from '@/domain/csv';
 import { clampRest, REST_DEFAULT_SECONDS, REST_STEP_SECONDS } from '@/domain/pwa';
 import { NumberStepper } from '@/components/ui/NumberStepper';
+import { Toggle } from '@/components/ui/Toggle';
+import { CoachSettings } from '@/components/coach/CoachSettings';
 import { UpdateCard } from '@/components/PwaCards';
 import { PHOTO_INTERVAL_CHOICES, PHOTO_INTERVAL_DEFAULT } from '@/domain/photos';
 import { download, saveBackupFile, shareOrDownload } from '@/state/saveBackup';
@@ -24,20 +26,6 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
 ];
-
-function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left">
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">{label}</span>
-        <span className="block text-[13px] text-muted">{hint}</span>
-      </span>
-      <span aria-hidden="true" className={`flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors ${on ? 'bg-btn' : 'bg-raised ring-1 ring-line'}`}>
-        <span className={`size-6 rounded-full transition-transform ${on ? 'translate-x-6 bg-on-btn' : 'translate-x-0 bg-muted'}`} />
-      </span>
-    </button>
-  );
-}
 
 export function SettingsScreen() {
   const { theme, setTheme } = useTheme();
@@ -224,10 +212,12 @@ export function SettingsScreen() {
           </div>
         </section>
 
+        <CoachSettings />
+
         <section>
           <h2 className="mb-2 font-display text-[20px] font-bold">Your data</h2>
           <p className="mb-3 text-[14px] text-muted">
-            Everything stays on this phone. Nothing is uploaded. Save a backup file now and then and keep it somewhere safe (Drive, email to yourself).
+            Everything stays on this phone. Nothing is uploaded{' '}(the Coach, when you turn it on, sends only the text summary it shows you). Save a backup file now and then and keep it somewhere safe (Drive, email to yourself).
           </p>
           <div className="space-y-2">
             <button onClick={exportBackup} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-btn font-semibold text-on-btn"><IconDownload size={20} /> Save a backup</button>

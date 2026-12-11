@@ -9,7 +9,9 @@ import { MusclesTab } from '@/components/progress/MusclesTab';
 import { PhotosTab } from '@/components/progress/PhotosTab';
 import { RecapsTab } from '@/components/progress/RecapsTab';
 import { RecordsTab } from '@/components/progress/RecordsTab';
+import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
+import { useCoachState } from '@/data/hooks';
 
 /** The Progress tabs (spec 4, and Records, Photos and Recaps from spec 7). */
 const TABS = [
@@ -39,6 +41,7 @@ const SUBTITLE: Record<TabKey, string> = {
 /** Progress: the active tab lives in the URL (/progress/exercises), so Back returns to the tab you were on. */
 export function ProgressScreen() {
   const { tab } = useParams();
+  const coach = useCoachState();
   // Load the chart code while you look at the first tab, so Balance and Body weight draw at once when you tap them.
   useEffect(() => {
     const load = preloadProgressCharts;
@@ -51,7 +54,11 @@ export function ProgressScreen() {
 
   return (
     <div>
-      <PageHeader title="Progress" subtitle={SUBTITLE[active]} />
+      <PageHeader
+        title="Progress"
+        subtitle={SUBTITLE[active]}
+        right={coach?.enabled ? <Link to="/coach" className="grid h-11 shrink-0 place-items-center rounded-xl border border-line px-3 text-[15px] font-semibold">Coach</Link> : undefined}
+      />
       <div className="scroll-x sticky top-[60px] z-10 border-b border-line bg-bg/95 backdrop-blur">
         <div role="tablist" aria-label="Progress views" className="mx-auto flex max-w-[480px] gap-1 px-3 py-2">
           {TABS.map((t) => (

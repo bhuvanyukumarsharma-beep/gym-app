@@ -1,0 +1,10 @@
+# Netlify: build the app, publish dist/, and deploy the Coach function from netlify/functions/.
+# Deploy with the Netlify CLI (netlify deploy, then netlify deploy --prod); see docs/DEPLOY.md.
+# Secrets (GEMINI_API_KEY, COACH_PASSCODE) are set in the Netlify website, never in this file.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

@@ -22,7 +22,9 @@ await ctx.addInitScript(() => {
 });
 const page = await ctx.newPage();
 const problems = [];
-page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+// The Coach steps (M11) answer some requests with 401 on purpose; Chrome logs that response as an error, so only that one is allowed then.
+let allowCoach401 = false;
+page.on('console', (m) => m.type() === 'error' && !(allowCoach401 && /status of 401/.test(m.text())) && problems.push(`console: ${m.text()}`));
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 
 let step = 0;
@@ -1081,6 +1083,179 @@ await shot('home-photo-reminder');
 await page.getByTestId('photo-reminder').click();
 await page.getByRole('button', { name: 'Add photos' }).first().waitFor();
 ok(page.url().endsWith('/progress/photos'), 'the reminder opens the Photos tab');
+
+// ---- M11: the Coach, with the server function replaced by a local stub (no real key, no Gemini) ----
+const origin = new URL(base).origin;
+const requests = [];
+page.on('request', (r) => requests.push(r.url()));
+const coachCalls = [];
+const STUB_PASS = 'walk-pass-123';
+const STUB_REPLY = {
+  schemaVersion: 1,
+  headline: 'Pull day is moving: lat pulldown 60 kg for 3 sets today',
+  summary: 'You trained several times today. Pulldown went to 60 kg. Legs have had less work this week than push and pull.',
+  wins: ['Lat pulldown 60 kg for 3 sets.'],
+  improvements: [
+    { title: 'Add a legs session', why: 'Quads had 0 sets this week against a target of 10 to 20.', action: 'Do a legs day next, starting with your usual squat.', area: 'balance' },
+    { title: 'Keep the knee easy', why: 'You marked pain in the right knee today.', action: 'Pick a leg exercise that does not hurt, or go lighter.', area: 'recovery' },
+  ],
+  watchOut: 'Right knee pain today: swap or go lighter, and see a physio if it lasts.',
+  dataNote: null,
+};
+await ctx.route('**/.netlify/functions/coach', async (route) => {
+  const r = route.request();
+  const body = r.postDataJSON();
+  coachCalls.push({ url: r.url(), pass: r.headers()['x-coach-passcode'], body });
+  const json = (status, b) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+  if (r.headers()['x-coach-passcode'] !== STUB_PASS) return json(401, { error: 'unauthorized' });
+  if (body?.ping === true) return json(200, { ok: true });
+  return json(200, { reply: STUB_REPLY });
+});
+
+// With the Coach off: no card, no request to the function and nothing off this address.
+requests.length = 0;
+await page.goto(root);
+await page.getByText('What are you training?').waitFor();
+await page.waitForTimeout(400);
+ok((await page.getByTestId('coach-card').count()) === 0, 'with the Coach off there is no Coach card on Home');
+await page.goto(base + '/coach');
+await page.getByText('The Coach is off. It sends nothing until you turn it on.').waitFor();
+await page.goto(base + '/progress/exercises');
+await page.getByRole('tab', { name: 'Exercises' }).waitFor();
+await page.goto(base + '/settings');
+await page.getByRole('heading', { name: 'Coach', level: 2 }).waitFor();
+await page.waitForTimeout(400);
+ok(coachCalls.length === 0 && !requests.some((u) => u.includes('/.netlify/')), 'with the Coach off the app never calls the Coach function');
+const elsewhere = requests.filter((u) => !(u.startsWith(origin) || u.startsWith('data:') || u.startsWith('blob:')));
+ok(elsewhere.length === 0, `with the Coach off every request stays on ${origin} (${elsewhere.slice(0, 3).join(', ') || 'none elsewhere'})`);
+
+// Turning it on shows the explanation first
+await page.getByRole('heading', { name: 'Coach', level: 2 }).scrollIntoViewIfNeeded();
+ok((await page.getByTestId('coach-local-note').count()) === 1, 'on a localhost or http address, Settings says the Coach server is only on the deployed address');
+await page.getByRole('switch', { name: /Daily AI review/ }).click();
+await page.getByRole('dialog', { name: 'Turn on the Coach?' }).waitFor();
+const explain = (await page.getByRole('dialog', { name: 'Turn on the Coach?' }).textContent()) ?? '';
+ok(/Photos are never sent/.test(explain) && /Google may use what is sent/.test(explain) && /not medical advice/i.test(explain) && /works exactly as before/.test(explain), 'the explanation says what is sent, that photos never are, the free-tier data use, offline, and not medical advice');
+await page.waitForTimeout(250);
+await shot('coach-explain');
+await page.getByRole('dialog', { name: 'Turn on the Coach?' }).getByRole('button', { name: 'Turn on' }).click();
+await until(async () => (await page.getByRole('switch', { name: /Daily AI review/ }).getAttribute('aria-checked')) === 'true', 'only the Turn on button turns the Coach on');
+ok(coachCalls.length === 0, 'turning it on sends nothing by itself');
+
+// What gets sent: the exact JSON for today
+await page.getByRole('button', { name: 'What gets sent' }).click();
+await page.getByTestId('coach-payload').waitFor();
+const sent = JSON.parse((await page.getByTestId('coach-payload').textContent()) ?? '{}');
+ok(sent.schemaVersion === 1 && typeof sent.today === 'string' && Array.isArray(sent.weeklySets), 'What gets sent shows the versioned JSON for today');
+ok(!/T\d\d:\d\d/.test(JSON.stringify(sent)) && !JSON.stringify(sent).includes('"note'), 'and it has no times of day and no notes');
+await page.waitForTimeout(250);
+await shot('coach-what-gets-sent');
+await page.getByRole('dialog', { name: 'What gets sent' }).getByRole('button', { name: 'Close' }).click();
+
+// Passcode and Test connection
+await page.getByLabel('Passcode', { exact: true }).fill('not-the-pass');
+allowCoach401 = true;
+await page.getByRole('button', { name: 'Test connection' }).click();
+await until(async () => /Wrong passcode/.test((await page.getByTestId('coach-test-result').textContent()) ?? ''), 'Test connection with a wrong passcode says "Wrong passcode"');
+allowCoach401 = false;
+ok((await page.getByLabel('Passcode', { exact: true }).getAttribute('type')) === 'password', 'the passcode is hidden by default');
+await page.getByRole('button', { name: 'Show', exact: true }).click();
+ok((await page.getByLabel('Passcode', { exact: true }).getAttribute('type')) === 'text', 'and Show reveals it');
+await page.getByLabel('Passcode', { exact: true }).fill(STUB_PASS);
+await page.getByRole('button', { name: 'Test connection' }).click();
+await until(async () => /^Connected/.test((await page.getByTestId('coach-test-result').textContent()) ?? ''), 'with the right passcode Test connection says Connected');
+const ping = coachCalls[coachCalls.length - 1];
+ok(ping.body?.ping === true && Object.keys(ping.body).length === 1, 'Test connection sends only a ping');
+ok(ping.pass === STUB_PASS && !ping.url.includes(STUB_PASS), 'the passcode travels in a header, never in the address');
+await page.waitForTimeout(200);
+await shot('coach-settings');
+
+// Home card: one tap gets today's review
+await page.goto(root);
+await page.getByTestId('coach-card').waitFor();
+await page.getByRole('button', { name: 'Get today’s review' }).click();
+await page.getByTestId('coach-card-headline').waitFor();
+const review = coachCalls[coachCalls.length - 1];
+ok(review.body?.schemaVersion === 1 && review.body.lastSession !== undefined, 'Get today’s review sends the payload');
+ok(!JSON.stringify(review.body).includes(STUB_PASS), 'the passcode is not in the body');
+ok(/lat pulldown 60 kg/.test((await page.getByTestId('coach-card-headline').textContent()) ?? ''), 'the Home card shows today’s headline and one improvement');
+if ((await idbCount('pain')) > 0) {
+  ok(await page.evaluate(() => {
+    const a = document.querySelector('[data-testid="coach-card"] [data-testid="coach-pain-first"]');
+    const b = document.querySelector('[data-testid="coach-card-headline"]');
+    return !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }), 'on Home too, the pain safety message comes before the Coach headline');
+}
+await page.waitForTimeout(250);
+await shot('home-coach-card');
+const callsAfterFirst = coachCalls.length;
+await page.goto(base + '/history');
+await page.goto(root);
+await page.getByTestId('coach-card-headline').waitFor();
+ok(coachCalls.length === callsAfterFirst, 'opening Home again shows the cached review without asking again');
+
+// The Coach screen: pain first, then Watch out, the review, the note under it, Refresh once a day
+await page.getByRole('link', { name: 'Read full review' }).click();
+await page.getByTestId('coach-review').waitFor();
+const painMarks = await idbCount('pain');
+if (painMarks > 0) {
+  const order = await page.evaluate(() => {
+    const a = document.querySelector('[data-testid="coach-pain-first"]');
+    const b = document.querySelector('[data-testid="coach-headline"]');
+    const w = document.querySelector('[data-testid="coach-watch-out"]');
+    return !!a && !!b && !!w && !!(a.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING) && !!(w.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  ok(order, `with pain marks (${painMarks}) the safety message comes first, then Watch out, then the review`);
+} else {
+  ok((await page.getByTestId('coach-pain-first').count()) === 0, 'with no pain marks there is no safety block');
+}
+ok(/Not medical advice/.test((await page.getByTestId('coach-disclaimer').textContent()) ?? ''), 'the review carries "AI-written from your logged data. Not medical advice."');
+await page.waitForTimeout(250);
+await shot('coach-screen');
+await page.getByRole('button', { name: 'Refresh' }).click();
+await until(async () => (await page.getByText('Today’s refresh is used. A new review is available tomorrow.').count()) === 1, 'Refresh asks once more, then is disabled with a note');
+ok(coachCalls.length === callsAfterFirst + 1 && (await page.getByRole('button', { name: 'Refresh' }).isDisabled()), 'and the second Refresh cannot be tapped');
+await page.goto(base + '/progress/exercises');
+await page.getByRole('link', { name: 'Coach', exact: true }).waitFor();
+ok(true, 'Progress links to the Coach while it is on');
+
+// Offline: the card says it needs a connection
+await page.goto(base + '/settings');
+await page.getByRole('button', { name: 'Delete Coach history' }).click();
+await page.getByRole('alertdialog').getByRole('button', { name: 'Delete history' }).click();
+await page.getByText('Coach history deleted. Your workouts did not change.').waitFor();
+await page.goto(root);
+await page.getByTestId('coach-card').waitFor();
+await ctx.setOffline(true);
+await page.getByTestId('coach-offline').waitFor();
+ok(true, 'offline, the Coach card says "You’re offline. The review needs a connection."');
+await page.waitForTimeout(200);
+await shot('home-coach-offline');
+await ctx.setOffline(false);
+
+// Wrong passcode while getting a review
+await page.goto(base + '/settings');
+await page.getByLabel('Passcode', { exact: true }).fill('changed-wrong');
+await page.getByRole('button', { name: 'Save passcode' }).click();
+await page.getByText(/Passcode saved on this phone/).waitFor();
+await page.goto(root);
+allowCoach401 = true;
+await page.getByRole('button', { name: 'Get today’s review' }).click();
+await until(async () => (await page.getByTestId('coach-card-message').textContent()) === 'Wrong passcode. Check it in Settings → Coach.', 'a wrong passcode on a review says exactly what to fix');
+allowCoach401 = false;
+await shot('home-coach-wrong-pass');
+
+// Turning it off stops everything
+await page.goto(base + '/settings');
+await page.getByRole('switch', { name: /Daily AI review/ }).click();
+await until(async () => (await page.getByRole('switch', { name: /Daily AI review/ }).getAttribute('aria-checked')) === 'false', 'the Coach can be turned off');
+const before = coachCalls.length;
+await page.goto(root);
+await page.getByText('What are you training?').waitFor();
+await page.waitForTimeout(400);
+await page.goto(base + '/coach');
+await page.getByText('The Coach is off. It sends nothing until you turn it on.').waitFor();
+ok((await page.getByTestId('coach-card').count()) === 0 && coachCalls.length === before, 'with the Coach off again, no card and no more requests');
 
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

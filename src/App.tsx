@@ -19,6 +19,7 @@ import { ProgressScreen } from '@/screens/ProgressScreen';
 import { SessionScreen } from '@/screens/SessionScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { SummaryScreen } from '@/screens/SummaryScreen';
+import { CoachScreen } from '@/screens/CoachScreen';
 
 // The chart screens load on demand, so the charting library does not slow down opening the app.
 const ExerciseDetailScreen = lazy(() => import('@/screens/ExerciseDetailScreen').then((m) => ({ default: m.ExerciseDetailScreen })));
@@ -91,6 +92,7 @@ export default function App() {
           </Route>
           <Route path="progress/exercise/:id" element={<ExerciseDetailScreen />} />
           <Route path="muscle/:id" element={<MuscleScreen />} />
+          <Route path="coach" element={<CoachScreen />} />
           <Route path="recap" element={<RecapScreen />} />
           <Route path="recap/:month" element={<RecapScreen />} />
           <Route path="report" element={<ReportScreen />} />

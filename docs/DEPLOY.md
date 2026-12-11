@@ -1,24 +1,68 @@
 # Putting Gym App online
 
-The app is a folder of static files (`dist/`). Any host that serves files over **https** works. A phone only installs the app, and keeps its data safely, over https.
+The app is a folder of static files (`dist/`) plus, since M11, one small server function for the optional Coach (`netlify/functions/coach.mts`). Any host that serves files over **https** runs the app. A phone only installs the app, and keeps its data safely, over https. The Coach needs Netlify, because only Netlify runs the function.
 
-## 1. Build
+## 1. Build and check
 
 ```bash
 npm install
 npm test && npm run typecheck
-npm run build        # creates dist/
-npm run check:build  # fails if developer-only sample-data code ended up in dist/
+npm run build          # creates dist/
+npm run check:build    # fails if developer-only sample-data code ended up in dist/
+npm run check:secrets  # fails if the repo or dist/ contains an API key or your passcode
 ```
 
-Try the build on your computer first: `npm run preview -- --port 4173`, then open http://localhost:4173.
+Try the build on your computer first: `npm run preview -- --port 4173`, then open http://localhost:4173. (The Coach says there is no server there; that is expected.)
 
-## 2. Pick a host
+## 2. Netlify with the CLI (needed for the Coach)
 
-All three below are free and need no server.
+**Dragging `dist` onto Netlify Drop does not deploy functions.** Use the Netlify CLI against the **same, existing site**, so the address (and therefore the data on your phone) stays the same. Windows PowerShell, in the project folder:
 
-### Netlify Drop (quickest)
-Go to app.netlify.com/drop and drag the `dist` folder onto the page. You get an https address at once. To update: drag the new `dist` onto the same site's Deploys page.
+### 2.1 Once
+```powershell
+npm install -g netlify-cli     # needs Node.js 18.14 or newer
+netlify login                  # opens the browser
+netlify link --name <your-site-name>
+```
+- Find the site name (or the **Project ID**, for `netlify link --id <id>`) in the Netlify website: your site → Site configuration → General.
+- **Do not run `netlify init`** and do not pick "create a new site": a new site has a new address, and a new address starts with an empty database.
+- `netlify link` writes `.netlify/state.json`. It is git-ignored.
+- `netlify.toml` in the repo already sets the build command (`npm run build`), the publish folder (`dist`) and the functions folder (`netlify/functions`).
+
+### 2.2 The two secrets (in the website, never in a file)
+1. Create a Gemini API key in Google AI Studio: **aistudio.google.com/apikey**. Use the **free tier**: do not add a billing account to that Google project. Google's pricing page says free-tier content may be used to improve its products (paid-tier content is not); the app tells you this before you turn the Coach on.
+2. In Netlify: your site → **Site configuration → Environment variables → Add a variable**:
+   - `GEMINI_API_KEY` = the key. Tick **Contains secret values**.
+   - `COACH_PASSCODE` = a passcode you use nowhere else. Tick **Contains secret values**.
+   On the free plan a variable applies to every part of the site; that is fine.
+3. Never paste the key into Claude Code, a chat or a file.
+
+### 2.3 Deploy
+Save a backup on the phone first (Settings → Save a backup), just in case.
+```powershell
+netlify deploy           # a draft at a preview address: open it and tap Settings → Coach → Test connection
+netlify deploy --prod    # the same build, to your real address
+```
+The CLI builds before it deploys (`npm run build` from `netlify.toml`); `--no-build` skips that. Variables only reach the function after a deploy, so deploy again after changing one.
+
+Each production deploy uses 15 of the free plan's 300 monthly credits, so about 20 production deploys a month.
+
+### 2.4 After the deploy
+1. Open the usual address on the phone. Your workouts are still there (same address, same database). Installed copies show **New version ready** on Home; tap it.
+2. Settings → Coach → turn on **Daily AI review** (read the explanation), type the passcode, **Save passcode**, **Test connection** → "Connected".
+3. Home → **Get today's review**.
+
+### 2.5 Local testing of the function
+```powershell
+Copy-Item .env.example .env   # fill in values; .env is git-ignored
+netlify dev                    # app and function together, usually on http://localhost:8888
+```
+Tests never call Gemini and never need a key; the walkthrough replaces the function with a stub.
+
+## 3. Other hosts (no Coach)
+
+### Netlify Drop
+app.netlify.com/drop: drag the `dist` folder onto the page. No functions: the Coach answers "There is no Coach server at this address".
 
 ### Cloudflare Pages
 Create a Pages project, choose "Direct upload" and upload `dist`. The address is `https://<name>.pages.dev`.
@@ -39,22 +83,23 @@ Publish the contents of `dist` to the `gh-pages` branch (or with a Pages workflo
 
 The build writes the file addresses, the service worker, the install manifest (`start_url`, `scope`) and the router base from `BASE_PATH`. The browser walkthrough passes against a `/gym-app/` build.
 
-## 3. Install it on the phone
+## 4. Install it on the phone
 - **Android (Chrome):** open the address, menu → **Install app** (or **Add to Home screen**).
 - **iPhone (Safari):** **Share → Add to Home Screen**.
 - Open Settings in the app and tap **Protect my data** so the phone does not clear it automatically.
 
-## 4. Your data belongs to one address
-`localhost`, the Wi-Fi address and the https address each have their own empty database. Before switching address: **Settings → Save a backup** on the old one, then **Restore from a backup** on the new one. Keep a backup file in Drive or email every few weeks; it is the only copy if the phone is lost. Photos are never in the backup file; **Settings → Photos** saves them as a separate zip.
+## 5. Your data belongs to one address
+`localhost`, the Wi-Fi address and the https address each have their own empty database. Before switching address: **Settings → Save a backup** on the old one, then **Restore from a backup** on the new one. Keep a backup file in Drive or email every few weeks; it is the only copy if the phone is lost. Photos are never in the backup file; **Settings → Photos** saves them as a separate zip. The Coach passcode is never in the backup either: type it again on a new phone.
 
-## 5. Updating
-Run `npm run build` and upload `dist` again. Data is not touched. Installed copies show **New version ready** on Home on the next open; tap it to update. Schema changes always use a new database version with an upgrade, so older data opens in newer builds.
+## 6. Updating
+`netlify deploy --prod` (or, without the Coach, build and upload `dist` again). Data is not touched. Installed copies show **New version ready** on Home on the next open; tap it to update. Schema changes always use a new database version with an upgrade, so older data opens in newer builds.
 
-## 6. Checks before you publish
+## 7. Checks before you publish
 | Check | Command |
 | --- | --- |
 | Unit tests, types, build | `npm test`, `npm run typecheck`, `npm run build` |
 | No sample-data code in the build | `npm run check:build` |
+| No key or passcode in the repo or `dist/` | `npm run check:secrets` |
 | Walkthrough, dark and light | `npm run e2e` and `SCHEME=light npm run e2e` (preview running, Chrome installed) |
 | Colour contrast of every token pair | `node scripts/check-contrast.mjs` |
 | Accessibility scan (names, tap targets, headings, focus) | `node scripts/a11y.mjs` (`VW=360 VH=740` for a small phone) |
@@ -62,7 +107,11 @@ Run `npm run build` and upload `dist` again. Data is not touched. Installed copi
 | Speed with 750 workouts | `node scripts/perf-big.mjs` (dev server on 5173 and preview on 4173) |
 | Lighthouse | `npx lighthouse@12 http://localhost:4173/ --only-categories=performance,accessibility,best-practices,seo` |
 
-## 7. If something goes wrong
+## 8. If something goes wrong
 - **Old content after an update:** close every tab of the app and reopen; the new service worker takes over on the next open.
 - **Blank page on GitHub Pages:** `BASE_PATH` is missing or has no trailing slash.
 - **Data gone after switching address:** it is still on the old address. Open that one and save a backup.
+- **Coach says "Server not set up":** `GEMINI_API_KEY` or `COACH_PASSCODE` is missing in Netlify, or the key was refused by Google. Set it, then deploy again.
+- **Coach says "Wrong passcode":** the passcode on the phone differs from `COACH_PASSCODE`. Type it again in Settings → Coach.
+- **Coach says "Google's free limit is used up":** wait until 1:30 pm India time (12:30 pm while the US is on summer time).
+- **A key was committed or shared by mistake:** rotate it (docs/COACH.md), then remove it from the repo.
