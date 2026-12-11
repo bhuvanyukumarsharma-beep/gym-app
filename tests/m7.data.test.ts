@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GymDB } from '@/data/db';
 import { createRepo, type Repo } from '@/data/repo';
 import { loadSampleData } from '@/dev/loadSample';
@@ -9,10 +9,17 @@ import { backupCounts } from '@/domain/backup';
 let n = 0;
 let db: GymDB;
 let repo: Repo;
+// The fixtures are fixed in November 2026, but some repo paths (edit, restore) read the real clock.
+// Pin "today" so a long gap since the fixtures doesn't turn every target into P5 (back after a break).
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 18, 12, 0));
   db = new GymDB(`m7-${++n}`);
   repo = createRepo(db);
   await repo.init();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const at = (h: number, day: number, month = 10) => new Date(2026, month, day, h, 0);
