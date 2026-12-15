@@ -53,9 +53,9 @@ export function pluralize(n: number, singular: string, plural = `${singular}s`):
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
-/** The line on Home's "Workout in progress" card: "Pull · 1 exercise · 1 set · 8h 00m". */
-export function resumeCardLine(day: SessionDay, exercises: number, sets: number, elapsedMs: number): string {
-  return `${DAY_LABEL[day]} · ${pluralize(exercises, 'exercise')} · ${pluralize(sets, 'set')} · ${formatDuration(elapsedMs)}`;
+/** The line on Home's "Workout in progress" card: "Pull · 1 exercise · 1 set · 8h 00m". `label` names a calisthenics workout ("Pull · Calisthenics"). */
+export function resumeCardLine(day: SessionDay, exercises: number, sets: number, elapsedMs: number, label: string = DAY_LABEL[day]): string {
+  return `${label} · ${pluralize(exercises, 'exercise')} · ${pluralize(sets, 'set')} · ${formatDuration(elapsedMs)}`;
 }
 
 export function formatVolume(kg: number): string {

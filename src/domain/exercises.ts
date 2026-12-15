@@ -1,5 +1,6 @@
 // Your own exercises (docs/build-spec.md 1.3): id, defaults, validation. Pure; the repo stores the result.
-import type { ApparatusId, Equipment, Exercise, ExerciseDay, IsoDateTime, JointId, LoadType, Measure, MuscleId } from '@/types';
+import type { ApparatusId, Discipline, Equipment, Exercise, ExerciseDay, IsoDateTime, JointId, LoadType, Measure, MuscleId } from '@/types';
+import { buildCaliMeta, caliFormFrom, familyDay, isCaliForm, type CaliForm } from './cali/custom';
 
 /**
  * Does the exercise belong on the gym side (gym or both)? Calisthenics-only exercises stay out of the gym picker, swap and
@@ -26,9 +27,12 @@ export interface ExerciseForm {
   cue: string;
   /** How it moves: one of the movement patterns, or "other" (a generic figure). */
   pattern?: string;
+  /** Set only for an exercise made from calisthenics mode (spec 6.5). Gym forms leave both out. */
+  discipline?: Discipline;
+  caliForm?: CaliForm;
 }
 
-export type FormErrors = Partial<Record<'name' | 'day' | 'equipment' | 'apparatus' | 'primary' | 'secondary' | 'reps', string>>;
+export type FormErrors = Partial<Record<'name' | 'day' | 'equipment' | 'apparatus' | 'primary' | 'secondary' | 'reps' | 'family', string>>;
 
 /** The picture to start with for each kind of equipment. A plain "machine" has none: you pick the machine. */
 const DEFAULT_APPARATUS: Record<Equipment, ApparatusId | null> = {
@@ -77,7 +81,9 @@ export function validateCustomExercise(f: ExerciseForm, existingNames: readonly 
     const clash = existingNames.find((n) => norm(n) === norm(name));
     if (clash) errors.name = `You already have an exercise called "${clash}".`;
   }
-  if (!f.day) errors.day = 'Choose a day.';
+  const cali = isCaliForm(f);
+  if (cali && !f.caliForm?.family) errors.family = 'Choose a family.';
+  if (!cali && !f.day) errors.day = 'Choose a day.';
   if (!f.equipment) errors.equipment = 'Choose the equipment.';
   else if (f.equipment === 'machine' && f.apparatus.length === 0) errors.apparatus = 'Choose the machine you use.';
   if (f.primary.length === 0) errors.primary = 'Choose at least one main muscle.';
@@ -86,14 +92,18 @@ export function validateCustomExercise(f: ExerciseForm, existingNames: readonly 
   return errors;
 }
 
-/** The full exercise row. Call only after validateCustomExercise returned no errors. */
-export function buildCustomExercise(f: ExerciseForm, id: string, now: IsoDateTime): Exercise {
+/**
+ * The full exercise row. Call only after validateCustomExercise returned no errors. `prev` is the stored row when editing,
+ * so calisthenics fields the form does not edit are kept.
+ */
+export function buildCustomExercise(f: ExerciseForm, id: string, now: IsoDateTime, prev?: Exercise): Exercise {
   const equipment = f.equipment as Equipment;
   const fallback = DEFAULT_APPARATUS[equipment];
+  const cali = isCaliForm(f) && f.caliForm?.family ? f.caliForm : null;
   return {
     id,
     name: f.name.trim().replace(/\s+/g, ' '),
-    day: f.day as ExerciseDay,
+    day: cali ? familyDay(cali.family!) : (f.day as ExerciseDay),
     category: f.category,
     pattern: f.pattern && f.pattern !== '' ? f.pattern : 'other',
     equipment,
@@ -113,6 +123,7 @@ export function buildCustomExercise(f: ExerciseForm, id: string, now: IsoDateTim
     source: 'custom',
     hidden: false,
     updatedAt: now,
+    ...(cali ? { discipline: f.discipline, cali: buildCaliMeta(cali, prev?.cali) } : {}),
   };
 }
 
@@ -122,5 +133,6 @@ export function formFromExercise(e: Exercise): ExerciseForm {
     name: e.name, day: e.day, equipment: e.equipment, category: e.category, measure: e.measure, unilateral: e.unilateral,
     apparatus: [...e.apparatus], primary: [...e.primary], secondary: [...e.secondary], repMin: e.repMin, repMax: e.repMax,
     incrementKg: e.incrementKg, jointStress: [...e.jointStress], cue: e.cue, pattern: e.pattern,
+    ...caliFormFrom(e.discipline, e.cali),
   };
 }

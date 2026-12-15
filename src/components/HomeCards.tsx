@@ -9,6 +9,7 @@ import { weekStartMonday } from '@/domain/chart';
 import { saveBackupFile } from '@/state/saveBackup';
 import { DAY_LABEL } from '@/domain/constants';
 import { isDay } from '@/domain/session';
+import { CALI_FOCUS_LABEL, CALI_FOCUS_SHORT, dayScope, workoutLabel } from '@/domain/cali/focus';
 import { formatDateWeekday, pluralize } from '@/domain/format';
 import { PHOTO_INTERVAL_DEFAULT, photoReminderDue } from '@/domain/photos';
 import { homeRecapMonth, monthLabel } from '@/domain/recap';
@@ -16,7 +17,7 @@ import { buildWeeklyReport } from '@/domain/weekly';
 import { isoDateLocal } from '@/domain/time';
 
 /** "This week": a small front-and-back volume heat map and how many workouts so far. Tap it for the weekly report (spec Home item 3). */
-export function ThisWeekCard() {
+export function ThisWeekCard({ kind = 'gym' }: { kind?: 'gym' | 'cali' }) {
   const data = useProgressInputs();
   const { byId } = useExercises();
   const suggestions = useSuggestions();
@@ -29,8 +30,18 @@ export function ThisWeekCard() {
     () => (data ? buildWeeklyReport({ stats: data.stats, sessions: data.sessions, pain: data.pain, logs: data.logs, exById: byId, regions, profile, suggestions, today, personal }, monday) : null),
     [data, byId, profile, suggestions, today, monday, regions, personal],
   );
+  const focusCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of data?.sessions ?? []) if (x.day === 'cali' && x.date >= monday && x.date <= today) m.set(x.caliFocus ?? 'custom', (m.get(x.caliFocus ?? 'custom') ?? 0) + 1);
+    return [...m.entries()].map(([f, n]) => `${CALI_FOCUS_LABEL[f as keyof typeof CALI_FOCUS_LABEL]} ${n}`);
+  }, [data, monday, today]);
   if (!report) return null;
   const s = report.sessions;
+  // Gym Home: the gym days, then calisthenics as one count. Calisthenics Home: per focus, then the gym as one count (spec 4.1).
+  const parts =
+    kind === 'cali'
+      ? [...focusCounts, s.total - s.cali > 0 && `Gym ${s.total - s.cali}`]
+      : [s.push && `Push ${s.push}`, s.pull && `Pull ${s.pull}`, s.legs && `Legs ${s.legs}`, s.other && `Other ${s.other}`, s.cali && `Calisthenics ${s.cali}`];
   return (
     <Link to={`/report/${monday}`} data-testid="this-week" className="block rounded-2xl bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
@@ -38,7 +49,7 @@ export function ThisWeekCard() {
           <h2 className="font-display text-[22px] font-bold leading-none">This week</h2>
           <p className="mt-1 text-[13px] text-muted">
             {s.total === 0 ? 'No workouts yet' : `${pluralize(s.total, 'workout')} so far`}
-            {s.total > 0 && ` · ${[s.push && `Push ${s.push}`, s.pull && `Pull ${s.pull}`, s.legs && `Legs ${s.legs}`, s.other && `Other ${s.other}`].filter(Boolean).join(' · ')}`}
+            {s.total > 0 && ` · ${parts.filter(Boolean).join(' · ')}`}
           </p>
         </div>
         <span className="flex items-center gap-1 text-[14px] font-semibold">Report<IconChevron size={16} /></span>
@@ -52,25 +63,26 @@ export function ThisWeekCard() {
   );
 }
 
-/** "Last session": date, day type, the exercises, and any records. */
-export function LastSessionCard() {
+/** "Last session": date, day type, the exercises, and any records. Each Home shows its own kind of workout (calisthenics spec 2.2). */
+export function LastSessionCard({ kind = 'gym' }: { kind?: 'gym' | 'cali' }) {
   const data = useProgressInputs();
   const { byId } = useExercises();
   const last = useMemo(() => {
-    if (!data || data.sessions.length === 0) return null;
-    const s = [...data.sessions].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    const mine = (data?.sessions ?? []).filter((x) => (kind === 'cali') === (x.day === 'cali'));
+    if (!data || mine.length === 0) return null;
+    const s = [...mine].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     const entryIds = new Set(data.entries.filter((e) => e.sessionId === s.id).map((e) => e.id));
     const stats = data.stats.filter((x) => entryIds.has(x.entryId));
     return { s, stats, prs: stats.filter((x) => x.prFlags.length > 0) };
-  }, [data]);
+  }, [data, kind]);
   if (!last) return null;
   const names = last.stats.map((x) => byId.get(x.exerciseId)?.name).filter((n): n is string => !!n);
   return (
-    <Link to={`/session/${last.s.id}/summary`} data-testid="last-session" data-day={last.s.day} className="flex items-center gap-3 rounded-2xl bg-surface p-3">
-      {isDay(last.s.day) ? <DayDisc day={last.s.day} size="sm" /> : <span className="size-11 shrink-0 rounded-full bg-day" />}
+    <Link to={`/session/${last.s.id}/summary`} data-testid="last-session" data-day={dayScope(last.s.day, last.s.caliFocus)} className="flex items-center gap-3 rounded-2xl bg-surface p-3">
+      {isDay(last.s.day) ? <DayDisc day={last.s.day} size="sm" /> : last.s.day === 'cali' ? <DayDisc day={dayScope('cali', last.s.caliFocus)} label={CALI_FOCUS_SHORT[last.s.caliFocus ?? 'custom']} size="sm" /> : <span className="size-11 shrink-0 rounded-full bg-day" />}
       <div className="min-w-0 flex-1">
         <p className="text-[13px] text-muted">Last session · {formatDateWeekday(last.s.date)}</p>
-        <p className="font-semibold">{DAY_LABEL[last.s.day]} · {pluralize(names.length, 'exercise')}</p>
+        <p className="font-semibold">{workoutLabel(last.s.day, last.s.caliFocus, (d) => DAY_LABEL[d])} · {pluralize(names.length, 'exercise')}</p>
         <p className="truncate text-[13px] text-muted">{names.slice(0, 3).join(', ')}{names.length > 3 ? ` +${names.length - 3}` : ''}</p>
         {last.prs.length > 0 && <p className="mt-0.5 text-[13px] font-semibold text-ok">{pluralize(last.prs.length, 'new record')}</p>}
       </div>

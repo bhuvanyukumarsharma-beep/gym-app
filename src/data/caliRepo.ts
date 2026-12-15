@@ -4,6 +4,9 @@ import type { GymDB } from './db';
 import { DEFAULT_KIT, KIT_BY_ID, TEST_BY_ID } from './caliSeed';
 import { compareEntries, testResultOf, type CaliEntry, type CaliHistory } from '@/domain/cali/history';
 import { isoDateTimeLocal } from '@/domain/time';
+import { startupMode, type WhatsNewState } from '@/domain/cali/mode';
+import { usualExercises } from '@/domain/session';
+import { USUAL_LOOKBACK_SESSIONS } from '@/domain/constants';
 import type {
   CaliFocus,
   IsoDate,
@@ -13,6 +16,9 @@ import type {
   Plan,
   PrereqOverrides,
   SessionDay,
+  Session,
+  SetRow,
+  Settings,
   StepOverrides,
   TestResult,
 } from '@/types';
@@ -26,6 +32,9 @@ export const CALI_KV = {
   stepOverrides: 'cali.stepOverrides',
   prereqOverrides: 'cali.prereqOverrides',
   ladderEdits: 'cali.ladderEdits',
+  whatsNew: 'cali.whatsNew',
+  tryDismissed: 'cali.tryDismissed',
+  freshInstall: 'cali.freshInstall',
 } as const;
 
 /** A stored kit made safe: known ids only, no repeats, 'floor' always present; bands and weights cleaned. */
@@ -51,7 +60,80 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     await d.kv.put({ key, value });
   }
 
+  /** Finished calisthenics workouts of one focus, newest first. */
+  async function finishedOfFocus(focus: CaliFocus): Promise<Session[]> {
+    return (await d.sessions.where('day').equals('cali').toArray())
+      .filter((s) => s.status === 'finished' && s.caliFocus === focus)
+      .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  }
+  /** Per workout, the exercises that have sets, in workout order. */
+  async function logged(sessionIds: string[]): Promise<Map<string, string[]>> {
+    const entries = await d.entries.where('sessionId').anyOf(sessionIds).toArray();
+    const withSets = new Set((await d.sets.where('entryId').anyOf(entries.map((e) => e.id)).toArray()).map((x) => x.entryId));
+    const out = new Map<string, string[]>();
+    for (const e of entries.filter((x) => withSets.has(x.id)).sort((a, b) => a.order - b.order)) out.set(e.sessionId, [...(out.get(e.sessionId) ?? []), e.exerciseId]);
+    return out;
+  }
+  async function lastSessionExercises(focus: CaliFocus): Promise<string[]> {
+    const sessions = await finishedOfFocus(focus);
+    const ids = await logged(sessions.map((s) => s.id));
+    for (const s of sessions) if ((ids.get(s.id) ?? []).length > 0) return ids.get(s.id)!;
+    return [];
+  }
+
   return {
+    // ---------- training mode and the Home cards ----------
+    /** On app start (spec 3.1, 3.4): an owner with data gets 'gym' and the What's new card; a fresh install is remembered. */
+    async applyStartupMode(): Promise<void> {
+      const stored = ((await d.kv.get('settings'))?.value ?? {}) as Partial<Settings>;
+      const hasData = (await d.sessions.count()) > 0 || (await d.bodyLogs.count()) > 0;
+      const r = startupMode({ trainingMode: stored.trainingMode, hasData, freshInstall: (await kvGet<boolean>(CALI_KV.freshInstall)) === true });
+      if (r.setMode) await kvPut('settings', { ...stored, trainingMode: r.setMode });
+      if (r.queueWhatsNew) await kvPut(CALI_KV.whatsNew, 'pending' satisfies WhatsNewState);
+      if (r.markFresh) await kvPut(CALI_KV.freshInstall, true);
+    },
+    async getHomeFlags(): Promise<{ whatsNew: WhatsNewState | undefined; tryDismissed: boolean }> {
+      return { whatsNew: await kvGet<WhatsNewState>(CALI_KV.whatsNew), tryDismissed: (await kvGet<boolean>(CALI_KV.tryDismissed)) === true };
+    },
+    async dismissWhatsNew(): Promise<void> {
+      await kvPut(CALI_KV.whatsNew, 'dismissed' satisfies WhatsNewState);
+    },
+    async dismissTryLink(): Promise<void> {
+      await kvPut(CALI_KV.tryDismissed, true);
+    },
+
+    /** Per exercise: the sets of the last finished workout it had sets in, and that date. One pass, for the picker rows (spec 6.2). */
+    async lastSets(): Promise<Map<string, { date: IsoDate; sets: SetRow[] }>> {
+      const [sessions, entries, sets] = await Promise.all([d.sessions.where('status').equals('finished').toArray(), d.entries.toArray(), d.sets.toArray()]);
+      const startedAt = new Map(sessions.map((s) => [s.id, s.startedAt]));
+      const byEntry = new Map<string, SetRow[]>();
+      for (const s of sets) byEntry.set(s.entryId, [...(byEntry.get(s.entryId) ?? []), s]);
+      const out = new Map<string, { date: IsoDate; sets: SetRow[]; at: string }>();
+      for (const e of entries) {
+        const at = startedAt.get(e.sessionId);
+        const mine = byEntry.get(e.id);
+        if (!at || !mine) continue;
+        const cur = out.get(e.exerciseId);
+        if (!cur || at > cur.at) out.set(e.exerciseId, { date: e.date, at, sets: mine.sort((a, b) => a.order - b.order) });
+      }
+      return new Map([...out].map(([id, { date, sets: s }]) => [id, { date, sets: s }]));
+    },
+
+    // ---------- free workouts (spec 5) ----------
+    /** Your usual for a focus: the gym rule (2 of the last 4 workouts, by median position) over calisthenics workouts of that focus. */
+    async usualFor(focus: CaliFocus): Promise<string[]> {
+      const sessions = (await finishedOfFocus(focus)).slice(0, USUAL_LOOKBACK_SESSIONS);
+      const ids = await logged(sessions.map((s) => s.id));
+      return usualExercises(sessions.filter((s) => (ids.get(s.id) ?? []).length > 0), ids, 'cali');
+    },
+    lastSessionExercises,
+    /** Same as last time: a new workout with the exercises of the last finished one of this focus. Null when there is none. */
+    async startLike(focus: CaliFocus, now = new Date()): Promise<string | null> {
+      if ((await d.sessions.where('status').equals('active').count()) > 0) throw new Error('A workout is already open');
+      const ids = await lastSessionExercises(focus);
+      return ids.length === 0 ? null : startSession('cali', ids, now, { caliFocus: focus });
+    },
+
     // ---------- kit ----------
     async getKit(): Promise<KitState> {
       return normaliseKit(await kvGet<Partial<KitState>>(CALI_KV.kit));

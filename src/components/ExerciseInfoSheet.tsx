@@ -4,6 +4,7 @@ import { MovementPictogram } from './movement/pictograms';
 import { FormNotes } from './FormNotes';
 import { RepRangeEditor } from './RepRangeEditor';
 import { HowToLink } from './HowToLink';
+import { CaliInfo } from './cali/CaliInfo';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BodyMap } from './bodymap/BodyMap';
@@ -53,6 +54,8 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose }: Props) {
           <p className="mt-2 text-[15px]"><span className="font-semibold">How to spot it. </span>{mainApp.spot}</p>
           <p className="mt-1.5 text-[15px]"><span className="font-semibold">Set it up. </span>{mainApp.setup}</p>
         </section>
+
+        {exercise.cali && <CaliInfo exercise={exercise} />}
 
         {rest.length > 0 && (
           <section className="space-y-3">

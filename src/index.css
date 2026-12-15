@@ -22,6 +22,11 @@
   --on-legs: #1a1500;
   --core: #5f6b75;
   --on-core: #ffffff;
+  /* calisthenics focus colours (C1): full body, upper/lower, conditioning = green; skills, tests, GTG = violet */
+  --full: #237a45;
+  --on-full: #ffffff;
+  --skill: #6d46c4;
+  --on-skill: #ffffff;
   --ok: #15703a;
   --on-ok: #ffffff;
   /* amber for text and dots (stalled lifts, hints): the felt colours below are for the body map and fail as text on light */
@@ -65,6 +70,10 @@
   --on-legs: #1a1500;
   --core: #8c98a2;
   --on-core: #10151a;
+  --full: #4cc27a;
+  --on-full: #08190f;
+  --skill: #a487f0;
+  --on-skill: #160d2e;
   --ok: #4dc27f;
   --on-ok: #07140c;
   --amber: #f2a516;
@@ -104,6 +113,8 @@
   --color-pull: var(--pull);
   --color-legs: var(--legs);
   --color-core: var(--core);
+  --color-full: var(--full);
+  --color-skill: var(--skill);
   --color-ok: var(--ok);
   --color-on-ok: var(--on-ok);
   --color-amber: var(--amber);
@@ -169,6 +180,8 @@
 [data-day='pull'] { --day: var(--pull); --on-day: var(--on-pull); }
 [data-day='legs'] { --day: var(--legs); --on-day: var(--on-legs); }
 [data-day='core'], [data-day='other'] { --day: var(--core); --on-day: var(--on-core); }
+[data-day='full'] { --day: var(--full); --on-day: var(--on-full); }
+[data-day='skill'] { --day: var(--skill); --on-day: var(--on-skill); }
 
 /* ---------- equipment drawings ---------- */
 .eq { display: block; overflow: visible; }

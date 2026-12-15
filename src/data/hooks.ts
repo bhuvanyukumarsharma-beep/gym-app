@@ -360,3 +360,9 @@ export function useCoachPayload(enabled: boolean, today: string): CoachPayload |
 export function useCoachHistory() {
   return useLiveQuery(() => repo.getCoachHistory(), []) ?? [];
 }
+
+/** Settings plus whether they have loaded: for screens that must not draw from the defaults first (the Home mode, C1). */
+export function useSettingsState(): { settings: Settings; ready: boolean } {
+  const s = useLiveQuery(() => repo.getSettings(), []);
+  return { settings: s ?? DEFAULT_SETTINGS, ready: s !== undefined };
+}

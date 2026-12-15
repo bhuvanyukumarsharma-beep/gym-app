@@ -61,3 +61,13 @@ export const CALI_SKILL_WEEKS = 2;
 export const CALI_VOLUME_JUMP_PCT = 0.3;
 export const CALI_VOLUME_JUMP_MIN_SETS = 20;
 export const CALI_MISSED_PLAN_SESSIONS = 2;
+
+/** Difficulty from which an exercise counts as advanced and is hidden unless "Show advanced skills" is on (logic 3.3). */
+export const CALI_ADVANCED_DIFFICULTY = 7;
+
+/** LOGIC 12.1, word for word: shown once on first use of calisthenics and in Calisthenics settings. Never reword it. */
+export const CALI_SAFETY_TEXT =
+  'This app suggests exercises and targets from the numbers you log. It is not medical advice. If you have a heart, lung or joint condition, are pregnant, are recovering from an injury or surgery, or feel chest pain, dizziness or faintness when active, check with a doctor before starting. Stop any exercise that causes sharp pain, tingling or numbness.';
+
+/** Difficulty given to your own calisthenics exercise: Moderate, so it shows even with advanced skills hidden. */
+export const CUSTOM_CALI_DIFFICULTY = 5;

@@ -24,6 +24,8 @@ const PAIRS = [
   ['on-btn', 'btn', NORMAL, 'primary buttons'],
   ['on-push', 'push', NORMAL, 'text on the Push colour'], ['on-pull', 'pull', NORMAL, 'text on the Pull colour'],
   ['on-legs', 'legs', NORMAL, 'text on the Legs colour'], ['on-core', 'core', NORMAL, 'text on the Other colour'],
+  ['on-full', 'full', NORMAL, 'text on the calisthenics Full colour'], ['on-skill', 'skill', NORMAL, 'text on the calisthenics Skills colour'],
+  ['full', 'bg', LARGE, 'Full colour as a mark on the page'], ['skill', 'bg', LARGE, 'Skills colour as a mark on the page'],
   ['on-pain', 'pain', NORMAL, 'text on a pain mark'],
   ['ok', 'surface', NORMAL, 'green text on cards (on track, improving)'], ['ok', 'bg', NORMAL, 'green text on the page'],
   ['danger', 'surface', NORMAL, 'red text on cards (errors, dropping)'], ['danger', 'bg', NORMAL, 'red text on the page'],

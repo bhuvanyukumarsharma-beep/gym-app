@@ -17,6 +17,8 @@ export const TEMPLATES: readonly PlanTemplate[] = CALI_SEED.templates;
 export const TEMPLATE_BY_ID: ReadonlyMap<string, PlanTemplate> = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const KIT: readonly KitItem[] = CALI_SEED.kit;
 export const KIT_BY_ID: ReadonlyMap<KitItemId, KitItem> = new Map(KIT.map((k) => [k.id, k]));
+/** A kit item's name in lower case, for sentences such as "Needs rings or pull-up bar". */
+export const kitLabel = (id: KitItemId): string => (KIT_BY_ID.get(id)?.label ?? id).toLowerCase();
 export const WARMUPS: readonly WarmupBlock[] = CALI_SEED.warmups;
 export const COOLDOWN: readonly WarmupItem[] = CALI_SEED.cooldown;
 export const GLOSSARY: readonly { term: string; plain: string }[] = CALI_SEED.glossary;

@@ -30,12 +30,12 @@ import type { MeasurementKey } from '@/domain/bodytrend';
 import { nextLatest, pushHistory, type CoachHistoryItem, type CoachInput, type CoachLatest } from '@/domain/coach';
 import { validateReply, type CoachReply } from '@/domain/coachSchema';
 import type { MuscleId, ProgressPhoto } from '@/types';
-import type { BodyLog, CaliSettings, Entry, EntryStat, Exercise, FeltMap, FeltMark, PainMark, IsoDate, IsoDateTime, Session, SessionDay, SetRow, Settings } from '@/types';
+import type { BodyLog, CaliFocus, CaliSettings, Entry, EntryStat, Exercise, FeltMap, FeltMark, PainMark, IsoDate, IsoDateTime, Session, SessionDay, SetRow, Settings } from '@/types';
 
 /** The raw material for the Muscles, Balance and Body weight tabs. Sessions are finished workouts that have stats. */
 export interface ProgressInputs {
   stats: EntryStat[];
-  sessions: { id: string; date: IsoDate; day: SessionDay; isDeload: boolean }[];
+  sessions: { id: string; date: IsoDate; day: SessionDay; isDeload: boolean; caliFocus?: CaliFocus }[];
   /** Entries of those workouts, so a workout's exercises can be listed. */
   entries: { id: string; sessionId: string }[];
   felt: FeltMark[];
@@ -757,7 +757,7 @@ export function createRepo(d: GymDB) {
       const names = (await d.exercises.toArray()).filter((e) => e.id !== id).map((e) => e.name);
       const errors = validateCustomExercise(form, names);
       if (Object.keys(errors).length > 0) return { ok: false, errors };
-      await d.exercises.put({ ...buildCustomExercise(form, id, isoDateTimeLocal(now)), hidden: old.hidden });
+      await d.exercises.put({ ...buildCustomExercise(form, id, isoDateTimeLocal(now), old), hidden: old.hidden });
       await recomputeStats([id], ''); // load type, muscles and the rest feed every stat of this exercise
       return { ok: true, id };
     },
@@ -865,7 +865,7 @@ export function createRepo(d: GymDB) {
       const sessionsWithStats = new Set(entries.filter((e) => withStats.has(e.id)).map((e) => e.sessionId));
       return {
         stats,
-        sessions: sessions.filter((s) => sessionsWithStats.has(s.id)).map((s) => ({ id: s.id, date: s.startedAt.slice(0, 10), day: s.day, isDeload: s.isDeload })),
+        sessions: sessions.filter((s) => sessionsWithStats.has(s.id)).map((s) => ({ id: s.id, date: s.startedAt.slice(0, 10), day: s.day, isDeload: s.isDeload, ...(s.caliFocus ? { caliFocus: s.caliFocus } : {}) })),
         entries: entries.filter((e) => withStats.has(e.id)).map((e) => ({ id: e.id, sessionId: e.sessionId })),
         felt,
         pain,

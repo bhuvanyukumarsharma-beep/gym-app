@@ -107,3 +107,18 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Fixtures | tests/fixtures/cali/builders.ts (Appendix C plus `saveFixture` and `rowsOf`), tests/fixtures/cali/gymRegressionCali.ts |
 | Tests | tests/cali/gymRegression.test.ts, c0.domain.test.ts, c0.data.test.ts |
 | Gym baseline screenshots | tests/baseline/gym/ (git-ignored; see its README) |
+
+## Built in C1a (2026-12-16)
+
+| What | Where |
+| --- | --- |
+| Training mode | src/domain/cali/mode.ts (`startupMode`, `homeKind`, `showModeSwitch`, `trainingModePatch`, `gymHomeExtras`); `repo.cali.applyStartupMode`, called in App.tsx after `repo.init()` |
+| Kit | src/domain/cali/kit.ts (`isAvailable`, `missingKit`, `needsText`); src/screens/KitScreen.tsx (`/settings/kit`); `kitLabel` in data/caliSeed.ts |
+| Picker | src/domain/cali/picker.ts (`caliPickerGroups`, `FOCUS_FAMILIES`, `FAMILY_LABEL`, `difficultyWord`, `isAdvanced`); src/screens/CaliPickerScreen.tsx; src/screens/AddExercisesRoute.tsx picks the picker for `session/:id/add` |
+| Home | src/components/cali/CaliHome.tsx, ModeSwitch.tsx, HomeExtras.tsx (What's new / Set up card, Try calisthenics link); src/components/OpenWorkout.tsx (resume card and dialogs shared by both Homes); HomeCards `kind` prop |
+| Data | `repo.cali`: `getHomeFlags`, `dismissWhatsNew`, `dismissTryLink`, `lastSets`, `usualFor`, `lastSessionExercises`, `startLike`; src/data/caliHooks.ts |
+| Settings | src/components/cali/TrainingModeSection.tsx; src/screens/CaliSettingsScreen.tsx; src/screens/GlossaryScreen.tsx (`domain/cali/glossary.ts`); `CALI_SAFETY_TEXT` in domain/cali/constants.ts |
+| Info sheet | src/components/cali/CaliInfo.tsx inside ExerciseInfoSheet |
+| Custom exercises | src/domain/cali/custom.ts (`familyDay`, `blankCaliForm`, `buildCaliMeta`); ExerciseForm gains `discipline` and `caliForm`; `/exercise/new?mode=cali` |
+| Labels and colours | domain/cali/focus.ts (`CALI_FOCUS_LABEL`, `workoutLabel`), domain/cali/format.ts (`caliSetsText`, `caliLastLine`); `--full`, `--skill` in index.css; DayDisc, SessionDisc |
+| Tests | tests/cali/c1a.domain.test.ts, c1a.data.test.ts, c1a.custom.test.ts, c1a.copy.test.ts; C1a steps at the end of scripts/walkthrough.mjs |

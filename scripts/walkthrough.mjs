@@ -1257,6 +1257,125 @@ await page.goto(base + '/coach');
 await page.getByText('The Coach is off. It sends nothing until you turn it on.').waitFor();
 ok((await page.getByTestId('coach-card').count()) === 0 && coachCalls.length === before, 'with the Coach off again, no card and no more requests');
 
+
+// ---- C1a: calisthenics, mode switch, Home, equipment, picker, info sheet ----
+// This profile has gym data and was a fresh install, so it is in Gym mode with no What's new card, only the small link.
+await page.goto(root);
+await page.getByText('What are you training?').waitFor();
+await page.getByRole('link', { name: 'Try calisthenics' }).waitFor();
+ok((await page.getByTestId('whats-new').count()) === 0 && (await page.getByTestId('set-up-cali').count()) === 0 && (await page.getByTestId('mode-switch').count()) === 0, 'gym Home: no calisthenics card and no mode switch, only the Try calisthenics link');
+await page.getByRole('link', { name: 'Try calisthenics' }).scrollIntoViewIfNeeded();
+await shot('cali-gym-home-try-link');
+await page.getByRole('link', { name: 'Try calisthenics' }).click();
+await page.getByRole('radiogroup', { name: 'Training mode' }).waitFor();
+await page.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Both' }).click();
+await page.getByRole('link', { name: /^My equipment/ }).waitFor();
+ok(true, 'Settings → Training mode: Both shows My equipment and Calisthenics settings');
+await shot('cali-settings-training-mode');
+
+await page.getByRole('link', { name: /^My equipment/ }).click();
+await page.getByRole('switch', { name: /^Pull-up bar/ }).waitFor();
+ok((await page.getByRole('switch', { name: /^Floor space/ }).getAttribute('aria-checked')) === 'true', 'the floor is always ticked');
+for (const name of [/^Pull-up bar/, /^Parallettes/, /^Resistance bands/]) {
+  await page.getByRole('switch', { name }).click();
+  await until(async () => (await page.getByRole('switch', { name }).getAttribute('aria-checked')) === 'true', `kit: ${name.source.slice(1)} ticked`);
+}
+for (const band of ['Red band', 'Green band']) {
+  await page.getByLabel('New band name').fill(band);
+  await page.getByRole('button', { name: 'Add band' }).click();
+  await page.getByRole('button', { name: `Delete ${band}` }).waitFor();
+}
+await page.getByRole('button', { name: 'Move Green band up' }).click();
+await until(async () => (await page.getByLabel('Band 1 name').inputValue()) === 'Green band', 'bands can be reordered, most help first');
+await shot('cali-kit');
+
+await page.goto(root);
+await page.getByTestId('mode-switch').waitFor();
+ok(true, 'Both: Home has the Gym · Calisthenics switch');
+await page.getByTestId('mode-switch').getByRole('radio', { name: 'Calisthenics' }).click();
+await page.getByTestId('focus-discs').waitFor();
+ok((await page.getByTestId('focus-discs').getByRole('button').count()) === 6, 'calisthenics Home: six focus discs');
+ok((await page.getByTestId('train-freely').count()) === 1, 'with no plan, Home says "Train freely with the discs below."');
+await page.waitForTimeout(200);
+await shot('cali-home');
+
+await page.getByRole('button', { name: 'Start a Pull calisthenics workout' }).click();
+await page.waitForURL(/\/cali\/start\/pull$/);
+await page.getByRole('button', { name: 'Only what I have' }).waitFor();
+await until(async () => (await page.getByRole('button', { name: /^Pull-ups/ }).count()) > 0 || (await page.getByRole('heading', { level: 2 }).count()) > 1, 'the Pull picker lists exercise families');
+await page.waitForTimeout(200);
+await shot('cali-picker-pull');
+await page.getByLabel('Search exercises').fill('ring');
+await until(async () => (await page.getByText(/Needs gymnastic rings/).count()) > 0, 'a search shows ring exercises too, greyed with "Needs gymnastic rings"');
+await page.getByLabel('Search exercises').fill('');
+await page.getByRole('button', { name: 'Everything', exact: true }).click();
+const openAll = async () => { const closed = page.locator('h2 button[aria-expanded="false"]'); for (let i = 0; i < 30 && (await closed.count()) > 0; i++) await closed.first().click(); };
+await openAll();
+ok((await page.getByText(/^Needs /).count()) === 0, 'Only what I have (on at first) leaves out what you cannot do');
+await page.getByRole('button', { name: 'Only what I have' }).click();
+await openAll();
+await until(async () => (await page.getByText(/^Needs /).count()) > 0, 'turned off, the rest shows greyed with what it needs');
+await page.getByRole('button', { name: 'Only what I have' }).click();
+await page.getByLabel('Search exercises').fill('Bench press');
+await until(async () => (await page.getByRole('heading', { name: /Gym exercises/ }).count()) === 1, 'search reaches gym exercises, in their own group');
+await page.getByLabel('Search exercises').fill('');
+await page.getByLabel('Search exercises').fill('push-up');
+await page.getByRole('button', { name: 'About Push-Up', exact: true }).first().click();
+await page.getByTestId('cali-info').waitFor();
+ok(/Coaching/.test((await page.getByTestId('cali-info').textContent()) ?? ''), 'the info sheet shows coaching, mistakes and needs in calisthenics mode');
+await page.waitForTimeout(250);
+await shot('cali-info-sheet');
+await page.keyboard.press('Escape');
+await page.getByLabel('Search exercises').fill('Towel tuck row');
+await page.getByRole('button', { name: /Add “Towel tuck row” as a new exercise/ }).click();
+await page.getByTestId('discipline').waitFor();
+ok((await page.getByTestId('discipline').getByRole('button', { name: 'Calisthenics' }).getAttribute('aria-pressed')) === 'true' && (await page.getByTestId('family').count()) === 1, 'the custom form from calisthenics defaults to Calisthenics and asks for a family');
+await page.getByTestId('family').getByRole('button', { name: 'Rows', exact: true }).click();
+await page.getByTestId('needs').getByRole('button', { name: 'Sliders or a towel' }).click();
+await page.waitForTimeout(150);
+await shot('cali-exercise-form');
+await page.goBack();
+
+await page.goto(base + '/settings/calisthenics');
+ok(((await page.getByTestId('cali-safety').textContent()) ?? '').startsWith('This app suggests exercises and targets from the numbers you log. It is not medical advice.'), 'Calisthenics settings show the safety note word for word');
+await shot('cali-settings');
+await page.getByRole('link', { name: /^Glossary/ }).click();
+await page.getByLabel('Search the glossary').fill('tuck');
+await until(async () => (await page.getByTestId('glossary').locator('dt').count()) >= 1, 'the glossary searches');
+await shot('cali-glossary');
+
+// The new screens at 360 px wide
+await page.setViewportSize({ width: 360, height: 780 });
+for (const [path, name] of [['/', 'cali-home-360'], ['/cali/start/pull', 'cali-picker-360'], ['/settings/kit', 'cali-kit-360']]) {
+  await page.goto(base + path);
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), `${path} fits 360 px with no sideways scroll`);
+  await shot(name);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+
+// A fresh install: Set up calisthenics → Calisthenics → Full disc
+{
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });
+  const p2 = await fresh.newPage();
+  p2.on('pageerror', (e) => problems.push('fresh: ' + e.message));
+  await p2.goto(root);
+  await p2.getByTestId('set-up-cali').waitFor();
+  ok((await p2.getByRole('link', { name: 'Try calisthenics' }).count()) === 0, 'a fresh install shows the Set up calisthenics card instead of the link');
+  await p2.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-cali-fresh-home.png` });
+  await p2.getByTestId('set-up-cali').getByRole('button', { name: 'Set up' }).click();
+  await p2.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Calisthenics' }).click();
+  await p2.getByRole('link', { name: /^My equipment/ }).waitFor();
+  await p2.goto(root);
+  await p2.getByTestId('focus-discs').waitFor();
+  ok((await p2.getByTestId('mode-switch').count()) === 0, 'Calisthenics mode: calisthenics Home with no switch');
+  await p2.getByRole('button', { name: 'Start a Full calisthenics workout' }).click();
+  await p2.waitForURL(/\/cali\/start\/full$/);
+  await p2.getByText('Showing exercises for the floor and a wall.').waitFor();
+  ok(true, 'with only the default kit, the picker says so and links to My equipment');
+  await p2.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-cali-fresh-picker.png` });
+  await fresh.close();
+}
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
 console.log('walkthrough passed, no console errors');

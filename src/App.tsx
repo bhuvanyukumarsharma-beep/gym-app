@@ -20,6 +20,11 @@ import { SessionScreen } from '@/screens/SessionScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { SummaryScreen } from '@/screens/SummaryScreen';
 import { CoachScreen } from '@/screens/CoachScreen';
+import { AddExercisesRoute } from '@/screens/AddExercisesRoute';
+import { CaliPickerScreen } from '@/screens/CaliPickerScreen';
+import { CaliSettingsScreen } from '@/screens/CaliSettingsScreen';
+import { GlossaryScreen } from '@/screens/GlossaryScreen';
+import { KitScreen } from '@/screens/KitScreen';
 
 // The chart screens load on demand, so the charting library does not slow down opening the app.
 const ExerciseDetailScreen = lazy(() => import('@/screens/ExerciseDetailScreen').then((m) => ({ default: m.ExerciseDetailScreen })));
@@ -55,6 +60,8 @@ export default function App() {
     useTheme.getState().start();
     repo
       .init()
+      // Works out the training mode on first open after the calisthenics update (spec 17.1) before Home draws.
+      .then(() => repo.cali.applyStartupMode())
       .then(() => {
         setReady(true);
         // Date-based rules look again, in the background: the app does not wait for them.
@@ -89,6 +96,9 @@ export default function App() {
             <Route path="settings/gym" element={<GymScreen />} />
             <Route path="settings/profile" element={<ProfileScreen />} />
             <Route path="settings/targets" element={<TargetsScreen />} />
+            <Route path="settings/kit" element={<KitScreen />} />
+            <Route path="settings/calisthenics" element={<CaliSettingsScreen />} />
+            <Route path="help/glossary" element={<GlossaryScreen />} />
           </Route>
           <Route path="progress/exercise/:id" element={<ExerciseDetailScreen />} />
           <Route path="muscle/:id" element={<MuscleScreen />} />
@@ -100,8 +110,9 @@ export default function App() {
           <Route path="exercise/new" element={<ExerciseFormScreen />} />
           <Route path="exercise/:id/edit" element={<ExerciseFormScreen />} />
           <Route path="start/:day" element={<PickerScreen mode="start" />} />
+          <Route path="cali/start/:focus" element={<CaliPickerScreen mode="start" />} />
           <Route path="session/:sessionId" element={<SessionScreen />} />
-          <Route path="session/:sessionId/add" element={<PickerScreen mode="add" />} />
+          <Route path="session/:sessionId/add" element={<AddExercisesRoute />} />
           <Route path="session/:sessionId/log/:entryId" element={<LoggerScreen />} />
           <Route path="session/:sessionId/summary" element={<SummaryScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -16,6 +16,7 @@ import { clampRest, REST_DEFAULT_SECONDS, REST_STEP_SECONDS } from '@/domain/pwa
 import { NumberStepper } from '@/components/ui/NumberStepper';
 import { Toggle } from '@/components/ui/Toggle';
 import { CoachSettings } from '@/components/coach/CoachSettings';
+import { TrainingModeSection } from '@/components/cali/TrainingModeSection';
 import { UpdateCard } from '@/components/PwaCards';
 import { PHOTO_INTERVAL_CHOICES, PHOTO_INTERVAL_DEFAULT } from '@/domain/photos';
 import { download, saveBackupFile, shareOrDownload } from '@/state/saveBackup';
@@ -142,6 +143,8 @@ export function SettingsScreen() {
           </div>
           <p className="mt-1.5 text-[13px] text-muted">Phone setting switches to dark in dim rooms and when your phone does.</p>
         </section>
+
+        <TrainingModeSection />
 
         <section>
           <h2 className="mb-2 font-display text-[20px] font-bold">Workout</h2>

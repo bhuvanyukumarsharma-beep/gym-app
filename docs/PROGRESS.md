@@ -30,7 +30,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | # | Milestone | Status | Date finished | Tests after |
 | --- | --- | --- | --- | --- |
 | C0 | Survey, foundations and data | Done | 2026-12-16 | 765 |
-| C1 | Mode switch, library, picker and logging | not started | | |
+| C1 | Mode switch, library, picker and logging | C1a done (mode, Home, equipment, picker, info sheet, custom form); C1b next (session, logger, hold timer, summary, History) | 2026-12-16 (C1a) | 806 |
 | C2 | Ladders, prescriptions and the skill tree | not started | | |
 | C3 | Level tests and placement | not started | | |
 | C4 | Plans and onboarding | not started | | |
@@ -155,6 +155,20 @@ M5b:
 - [x] All `CALI_*` constants; `dayScope` (colour from focus, SPEC 19)
 - [x] Fixture builders (Appendix C) and `saveFixture`
 - [x] Walkthrough in both themes: same 247 checks and 81 screenshots as before; screenshots match a pre-C0 run made the same day apart from the clock and existing tie-order flips
+
+### C1a — Calisthenics: mode switch, Home, equipment, picker
+- [x] Training mode on start (`applyStartupMode`): an owner with data gets Gym and the "New: calisthenics" card once; a fresh install keeps no mode and shows "Set up calisthenics" (until C4's onboarding)
+- [x] Settings → Training mode (Gym / Both / Calisthenics), links to My equipment and Calisthenics settings
+- [x] Gym Home: unchanged in Gym mode apart from the card or the "Try calisthenics · Hide" link; Gym · Calisthenics switch in Both
+- [x] Calisthenics Home: resume card, "Train freely with the discs below.", six focus discs with Last and Same as last time, suggestions, This week (per focus, plus gym count), last session, weigh-in
+- [x] `full` (green) and `skill` (violet) colours in both themes, contrast-checked; `DayDisc` takes a focus
+- [x] My equipment (`/settings/kit`): 14 items with drawings, bands (add, rename, reorder, delete with a confirm), weights you can add
+- [x] Calisthenics settings (`/settings/calisthenics`): advanced skills, hold timer count and count-in, sounds, vibration, pair rest, glossary link, the LOGIC 12.1 safety note word for word (tested against the doc)
+- [x] Glossary (`/help/glossary`): A to Z with search
+- [x] Calisthenics picker (`/cali/start/:focus`, and adding to a calisthenics workout): This focus / Everything, Only what I have, Your usual, families easiest first, last-time lines for reps and holds, greyed rows with "Needs …", search across the whole library with a Gym group; the gym picker is unchanged
+- [x] Info sheet: family and difficulty in words, coaching, common mistakes, needs with missing items marked, tempo, wrist note (only when calisthenics is on)
+- [x] Custom exercise from calisthenics: Kind (Calisthenics / Both / Gym only), family, reps or hold, one side, Can add weight, needs checklist; day from the family, pictures from the needs
+- [x] Walkthrough: 25 new checks and 14 screenshots (390 and 360 px, fresh profile), 272 checks and 95 screenshots in each theme; gym screens match the baseline apart from the new card, link and Settings section
 
 ## Decisions log
 
@@ -319,13 +333,23 @@ M5b:
 | 2026-12-16 | `stepAtLeast` in a ladder's placement rule names a step on the **test's** ladder (LOGIC 10.1), so the seed check checks it there | The first version of the check flagged 4 correct rules |
 | 2026-12-16 | Baseline screenshots are kept in `tests/baseline/gym/`, git-ignored (21 MB) | Approved in the C0 plan |
 | 2026-12-16 | `NewSet` (repo.logSet) passes `gtg`, `band` and `formBroke` through | The fixtures log calisthenics sets through the real repo path |
+| 2026-12-16 | C1 split into C1a (mode, Home, equipment, picker, info sheet, custom form) and C1b (session, logger, hold timer, Too easy / Too hard, swap, summary, History) | Approved in the C1 plan |
+| 2026-12-16 | The gym picker keeps hiding calisthenics-only exercises, search included. The calisthenics picker's search covers the whole library, hidden and advanced ones too, with gym-only exercises in a "Gym exercises" group | Gym side unchanged; calisthenics users can still reach anything |
+| 2026-12-16 | "Only what I have" is on at first and filters the lists only; a search always shows everything, greyed with "Needs …" | You can always find an exercise by name |
+| 2026-12-16 | The calisthenics part of the info sheet shows only when the training mode is Calisthenics or Both | Shared exercises (push-ups, pull-ups) keep their gym info sheet in Gym mode |
+| 2026-12-16 | No `/cali` route: Home shows the gym or calisthenics Home from `homeMode` | One Home URL; the switch decides |
+| 2026-12-16 | A custom calisthenics exercise gets difficulty 5 (Moderate), low wrist load, each ticked need as its own required item, its day from its family and its pictures from its needs. Editing keeps coaching and other fields the form does not show | Spec 6.5 lists no difficulty field; 5 keeps it visible with advanced hidden |
+| 2026-12-16 | "Take a look" and "Set up" open Settings → Training mode until C4 builds the short onboarding | SPEC 3.4 points at onboarding steps that come in C4 |
 
 ## Known issues
-- Calisthenics (C0): nothing is visible yet. The Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
-- Calisthenics (C0): the gym picker hides calisthenics-only exercises, even when you search. Shared ones (push-ups, pull-ups, planks …) still show. C1 decides whether search should find them.
+- Calisthenics: the Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
+- Calisthenics (C1a): starting a calisthenics workout opens the gym session screen and logger for now; C1b builds the calisthenics ones (hold timer, reps or seconds, bands).
+- Calisthenics (C1a): "Take a look" / "Set up" go to Settings → Training mode until C4's onboarding. The fresh-install "Set up calisthenics" card is temporary.
+- Calisthenics (C1a): the info sheet has no "On ladders" or "Standard to move up" yet, and the custom form has no "Put it on a ladder" (C2). The glossary "?" buttons next to words in the app come with C8.
+- Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, and to 1,041 KB (274 KB gzipped) with C1a's screens.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

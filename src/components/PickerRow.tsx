@@ -15,12 +15,17 @@ interface Props {
   showDay: boolean;
   onToggle: () => void;
   onInfo: () => void;
+  /** Calisthenics picker (C1): small tags after the name ("Gym", "Skill") instead of the day, and greyed when you lack the equipment. */
+  tags?: string[];
+  dimmed?: boolean;
+  /** Data-day for the row's tint; defaults to the exercise's day. */
+  scope?: string;
 }
 
 /** One exercise in the picker: picture, name, what you did last time, tick box, info button. */
-export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText, showDay, onToggle, onInfo }: Props) {
+export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText, showDay, onToggle, onInfo, tags, dimmed, scope }: Props) {
   return (
-    <li data-day={e.day} className={`flex items-center border-b border-line ${selected ? 'bg-day/10' : ''}`}>
+    <li data-day={scope ?? e.day} className={`flex items-center border-b border-line ${selected ? 'bg-day/10' : ''}${dimmed ? ' opacity-60' : ''}`}>
       <button
         onClick={() => !inWorkout && onToggle()}
         aria-pressed={selected}
@@ -33,6 +38,7 @@ export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText,
             {e.name}
             {e.hidden && <span className="ml-2 rounded-full border border-line px-2 py-px align-middle text-[11px] font-semibold text-muted">Hidden</span>}
             {showDay && <span className="ml-2 rounded-full bg-raised px-2 py-px align-middle text-[11px] font-semibold text-muted">{DAY_LABEL[e.day]}</span>}
+            {tags?.map((t) => <span key={t} className="ml-2 rounded-full bg-raised px-2 py-px align-middle text-[11px] font-semibold text-muted">{t}</span>)}
           </span>
           <span className="flex items-center gap-1 text-[13px] text-muted">
             <span className="truncate">{lastText}</span>

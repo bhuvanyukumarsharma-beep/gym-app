@@ -1,0 +1,113 @@
+import { Link } from 'react-router-dom';
+import { PageHeader } from '@/components/PageHeader';
+import { IconChevron } from '@/components/ui/Icons';
+import { Toggle } from '@/components/ui/Toggle';
+import { useSettings } from '@/data/hooks';
+import { DEFAULT_CALI_SETTINGS, repo } from '@/data/repo';
+import { CALI_SAFETY_TEXT } from '@/domain/cali/constants';
+import type { CaliSettings } from '@/types';
+
+function Choice<T extends string | number>({ label, hint, value, options, onChange }: {
+  label: string;
+  hint: string;
+  value: T;
+  options: { id: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="px-4 py-3">
+      <p className="font-semibold">{label}</p>
+      <p className="mb-2 text-[13px] text-muted">{hint}</p>
+      <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-raised p-1">
+        {options.map((o) => (
+          <button
+            key={String(o.id)}
+            role="radio"
+            aria-checked={value === o.id}
+            onClick={() => onChange(o.id)}
+            className={`h-11 rounded-lg text-[14px] font-semibold ${value === o.id ? 'bg-btn text-on-btn' : ''}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Settings → Calisthenics settings (spec 17.3): the options that exist so far, the glossary and the safety note. */
+export function CaliSettingsScreen() {
+  const settings = useSettings();
+  const cali: CaliSettings = { ...DEFAULT_CALI_SETTINGS, ...settings.cali };
+  const save = (patch: Partial<CaliSettings>) => void repo.saveSettings({ cali: { ...cali, ...patch } });
+
+  return (
+    <div className="pb-6">
+      <PageHeader title="Calisthenics settings" back="/settings" />
+      <div className="space-y-7 px-4 pt-5">
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Exercises</h2>
+          <div className="overflow-hidden rounded-2xl bg-surface">
+            <Toggle
+              label="Show advanced skills"
+              hint="Planche, front lever, one-arm work and other moves that take years. Off keeps the lists shorter."
+              on={cali.showAdvanced}
+              onChange={(showAdvanced) => save({ showAdvanced })}
+            />
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Hold timer</h2>
+          <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
+            <Choice
+              label="Count"
+              hint="Up shows how long you have held. Down starts at the target and stops by itself."
+              value={cali.holdCount}
+              options={[{ id: 'up', label: 'Up' }, { id: 'down', label: 'Down' }]}
+              onChange={(holdCount) => save({ holdCount })}
+            />
+            <Choice
+              label="Count-in"
+              hint="Seconds to get into position before the timer starts."
+              value={cali.countInS}
+              options={[{ id: 0, label: 'None' }, { id: 3, label: '3 s' }, { id: 5, label: '5 s' }]}
+              onChange={(countInS) => save({ countInS })}
+            />
+            <Toggle label="Sounds" hint="Beeps for the count-in and when a timer ends." on={cali.sounds} onChange={(sounds) => save({ sounds })} />
+            <Toggle label="Vibration" hint="A buzz when a timer ends, where your phone allows it." on={cali.vibration} onChange={(vibration) => save({ vibration })} />
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Pairs</h2>
+          <div className="overflow-hidden rounded-2xl bg-surface">
+            <Choice
+              label="Rest between the two exercises of a pair"
+              hint="Half rests half as long between them, then the full rest after the pair."
+              value={cali.pairRest}
+              options={[{ id: 'half', label: 'Half' }, { id: 'full', label: 'Full' }]}
+              onChange={(pairRest) => save({ pairRest })}
+            />
+          </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Help</h2>
+          <Link to="/help/glossary" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2">
+            <span>
+              <span className="block font-semibold">Glossary</span>
+              <span className="block text-[13px] text-muted">Tuck, straddle, GTG, EMOM and other words in plain English</span>
+            </span>
+            <IconChevron size={18} className="shrink-0 text-muted" />
+          </Link>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Safety</h2>
+          <p className="rounded-2xl bg-surface p-4 text-[14px]" data-testid="cali-safety">{CALI_SAFETY_TEXT}</p>
+        </section>
+      </div>
+    </div>
+  );
+}

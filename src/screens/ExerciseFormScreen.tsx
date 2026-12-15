@@ -8,12 +8,18 @@ import { useExercises } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { PatternPicker } from '@/components/movement/PatternPicker';
 import { SEED } from '@/data/seed';
+import { KIT, KIT_BY_ID } from '@/data/caliSeed';
+import { blankCaliForm, familyDay, isCaliForm, type CaliForm } from '@/domain/cali/custom';
+import { FAMILY_LABEL, FAMILY_ORDER } from '@/domain/cali/picker';
+import { Toggle } from '@/components/ui/Toggle';
 import { DAY_LABEL, EQUIPMENT_LABEL } from '@/domain/constants';
 import { defaultsForEquipment, formFromExercise, validateCustomExercise, type ExerciseForm } from '@/domain/exercises';
-import type { Equipment, Exercise, ExerciseDay, Measure } from '@/types';
+import type { Discipline, Equipment, Exercise, ExerciseDay, Measure } from '@/types';
 
 const DAY_CHOICES: ExerciseDay[] = ['push', 'pull', 'legs', 'core'];
 const MEASURES: { id: Measure; label: string }[] = [{ id: 'reps', label: 'Reps' }, { id: 'time_s', label: 'Time' }, { id: 'distance_m', label: 'Distance' }];
+const DISCIPLINES: { id: Discipline; label: string }[] = [{ id: 'cali', label: 'Calisthenics' }, { id: 'both', label: 'Both' }, { id: 'gym', label: 'Gym only' }];
+const NEED_CHOICES = KIT.filter((k) => k.id !== 'floor');
 
 const blank = (day?: ExerciseDay, name = ''): ExerciseForm => ({
   name, day, equipment: undefined, category: 'isolation', measure: 'reps', unilateral: false, apparatus: [],
@@ -29,6 +35,7 @@ export function ExerciseFormScreen() {
   const editing = id ? all.find((e) => e.id === id) : undefined;
 
   const [form, setForm] = useState<ExerciseForm>(() => {
+    if (search.get('mode') === 'cali') return blankCaliForm(search.get('name') ?? '');
     const d = search.get('day');
     return blank(DAY_CHOICES.includes(d as ExerciseDay) ? (d as ExerciseDay) : undefined, search.get('name') ?? '');
   });
@@ -47,6 +54,17 @@ export function ExerciseFormScreen() {
   }, [editing, loadedId]);
 
   const patch = (p: Partial<ExerciseForm>) => setForm((f) => ({ ...f, ...p }));
+  // Calisthenics fields (spec 6.5) appear when the form was opened from calisthenics or edits a calisthenics exercise.
+  const [caliFields] = useState(() => search.get('mode') === 'cali');
+  const showCali = caliFields || !!form.caliForm;
+  const isCali = isCaliForm(form);
+  const cf: CaliForm = form.caliForm ?? { family: undefined, addLoadOk: false, needs: [] };
+  const patchCali = (p: Partial<CaliForm>) => setForm((f) => ({ ...f, caliForm: { ...(f.caliForm ?? cf), ...p } }));
+  // The pictures follow what it needs: rings show rings. Nothing ticked = the floor.
+  const chooseNeeds = (needs: CaliForm['needs']) =>
+    setForm((f) => ({ ...f, caliForm: { ...(f.caliForm ?? cf), needs }, apparatus: [...new Set(needs.map((n) => KIT_BY_ID.get(n)?.apparatus).filter((a): a is string => !!a))] }));
+  const chooseDiscipline = (d: Discipline) => patch(d === 'gym' ? { discipline: undefined } : { discipline: d, equipment: form.equipment ?? 'bodyweight' });
+  const colourDay = isCali && cf.family ? familyDay(cf.family) : form.day;
   const otherNames = useMemo(() => all.filter((e) => e.id !== id).map((e) => e.name), [all, id]);
   const errors = useMemo(() => validateCustomExercise(form, otherNames), [form, otherNames]);
   const show = (k: keyof typeof errors) => (submitted ? errors[k] : undefined);
@@ -107,26 +125,51 @@ export function ExerciseFormScreen() {
   );
 
   return (
-    <div className="pb-32" data-day={form.day}>
+    <div className="pb-32" data-day={colourDay}>
       <PageHeader title={editing ? 'Edit exercise' : 'Add exercise'} back="/settings" subtitle="Your own exercise, kept on this phone" />
       <div className="space-y-6 px-4 pt-5">
         {label('Name', (
           <input value={form.name} onChange={(e) => patch({ name: e.target.value })} aria-label="Name" placeholder="e.g. Cable crossover press" className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-[16px] outline-none focus:border-ink" />
         ), show('name'))}
 
-        {label('Day', <div className="flex flex-wrap gap-2">{DAY_CHOICES.map((d) => chip(form.day === d, DAY_LABEL[d], () => patch({ day: d })))}</div>, show('day'))}
+        {showCali && label('Kind', <div className="flex flex-wrap gap-2" data-testid="discipline">{DISCIPLINES.map((d) => chip((form.discipline ?? 'gym') === d.id, d.label, () => chooseDiscipline(d.id)))}</div>)}
 
-        {label('Equipment', (
+        {isCali && (
+          <>
+            {label('Family', (
+              <div className="flex flex-wrap gap-2" data-testid="family">
+                {FAMILY_ORDER.map((f) => chip(cf.family === f, FAMILY_LABEL[f], () => patchCali({ family: f })))}
+              </div>
+            ), show('family'))}
+            {label('Counted in', <div className="flex gap-2">{chip(form.measure === 'reps', 'Reps', () => patch({ measure: 'reps' }))}{chip(form.measure === 'time_s', 'Hold (seconds)', () => patch({ measure: 'time_s' }))}</div>)}
+            {label('One arm or leg at a time', <div className="flex gap-2">{chip(!form.unilateral, 'No', () => patch({ unilateral: false }))}{chip(form.unilateral, 'Yes', () => patch({ unilateral: true }))}</div>)}
+            <div className="overflow-hidden rounded-2xl bg-surface">
+              <Toggle label="Can add weight" hint="A vest, a dip belt or a backpack, once it gets easy." on={cf.addLoadOk} onChange={(addLoadOk) => patchCali({ addLoadOk })} />
+            </div>
+            {label('Needs', (
+              <>
+                <p className="-mt-1 mb-2 text-[13px] text-muted">Tick everything it needs besides the floor. It only shows in your lists when you have all of it.</p>
+                <div className="flex flex-wrap gap-2" data-testid="needs">
+                  {NEED_CHOICES.map((k) => chip(cf.needs.includes(k.id), k.label, () => chooseNeeds(toggle(cf.needs, k.id))))}
+                </div>
+              </>
+            ))}
+          </>
+        )}
+
+        {!isCali && label('Day', <div className="flex flex-wrap gap-2">{DAY_CHOICES.map((d) => chip(form.day === d, DAY_LABEL[d], () => patch({ day: d })))}</div>, show('day'))}
+
+        {!isCali && label('Equipment', (
           <div className="flex flex-wrap gap-2">
             {(Object.keys(EQUIPMENT_LABEL) as Equipment[]).map((e) => chip(form.equipment === e, EQUIPMENT_LABEL[e], () => chooseEquipment(e)))}
           </div>
         ), show('equipment'))}
 
-        {label('Type of lift', <div className="flex gap-2">{chip(form.category === 'compound', 'Compound', () => chooseCategory('compound'))}{chip(form.category === 'isolation', 'Isolation', () => chooseCategory('isolation'))}</div>)}
+        {!isCali && label('Type of lift', <div className="flex gap-2">{chip(form.category === 'compound', 'Compound', () => chooseCategory('compound'))}{chip(form.category === 'isolation', 'Isolation', () => chooseCategory('isolation'))}</div>)}
 
-        {label('How it moves', <PatternPicker value={form.pattern ?? 'other'} onChange={(pattern) => patch({ pattern })} primary={form.primary} day={form.day} />)}
+        {label('How it moves', <PatternPicker value={form.pattern ?? 'other'} onChange={(pattern) => patch({ pattern })} primary={form.primary} day={colourDay} />)}
 
-        {(form.equipment || form.apparatus.length > 0) && label('Machine or station', <MachinePicker value={form.apparatus} onChange={(apparatus) => patch({ apparatus })} day={form.day} error={show('apparatus')} />)}
+        {!isCali && (form.equipment || form.apparatus.length > 0) && label('Machine or station', <MachinePicker value={form.apparatus} onChange={(apparatus) => patch({ apparatus })} day={form.day} error={show('apparatus')} />)}
 
         <section>
           <h2 className="font-display text-[22px] font-bold">Muscles</h2>
@@ -140,14 +183,14 @@ export function ExerciseFormScreen() {
           </button>
           {more && (
             <div className="mt-4 space-y-5">
-              {label('Counted in', <div className="flex gap-2">{MEASURES.map((m) => chip(form.measure === m.id, m.label, () => patch({ measure: m.id })))}</div>)}
-              {label('One side at a time', <div className="flex gap-2">{chip(!form.unilateral, 'No', () => patch({ unilateral: false }))}{chip(form.unilateral, 'Yes', () => patch({ unilateral: true }))}</div>)}
+              {!isCali && label('Counted in', <div className="flex gap-2">{MEASURES.map((m) => chip(form.measure === m.id, m.label, () => patch({ measure: m.id })))}</div>)}
+              {!isCali && label('One side at a time', <div className="flex gap-2">{chip(!form.unilateral, 'No', () => patch({ unilateral: false }))}{chip(form.unilateral, 'Yes', () => patch({ unilateral: true }))}</div>)}
               {label('Rep range', (
                 <div className="flex items-center gap-2">
                   {num(form.repMin, (n) => patch({ repMin: n ?? 0 }), 'Lowest reps')}<span className="text-muted">to</span>{num(form.repMax, (n) => patch({ repMax: n ?? 0 }), 'Highest reps')}
                 </div>
               ), show('reps'))}
-              {label('Weight step (kg)', num(form.incrementKg, (n) => patch({ incrementKg: n }), 'Weight step in kilograms'))}
+              {!isCali && label('Weight step (kg)', num(form.incrementKg, (n) => patch({ incrementKg: n }), 'Weight step in kilograms'))}
               {label('Joints it stresses', (
                 <div className="flex flex-wrap gap-2">
                   {SEED.joints.map((j) => chip(form.jointStress.includes(j.id), j.id.replace('_', ' '), () => patch({ jointStress: toggle(form.jointStress, j.id) })))}

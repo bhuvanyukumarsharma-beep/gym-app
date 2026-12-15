@@ -6,17 +6,22 @@ import { InstallCard, UpdateCard } from '@/components/PwaCards';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { WeighInSheet } from '@/components/WeighInSheet';
 import { CoachCard } from '@/components/coach/CoachCard';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { IconChevron } from '@/components/ui/Icons';
-import { useActiveSession, useBodyLogs, useExercises, useNow, useSettings, useSuggestions, useSessionEntries, useSessionRows } from '@/data/hooks';
+import { useBodyLogs, useExercises, useSettings, useSettingsState, useSuggestions, useSessionRows } from '@/data/hooks';
+import { useCaliHomeFlags } from '@/data/caliHooks';
+import { CaliHome } from '@/components/cali/CaliHome';
+import { ModeSwitch } from '@/components/cali/ModeSwitch';
+import { GymHomeCaliCard, TryCalisthenicsLink } from '@/components/cali/HomeExtras';
+import { OpenWorkoutDialogs, ResumeCard, useOpenWorkout } from '@/components/OpenWorkout';
+import { gymHomeExtras, homeKind, showModeSwitch, type GymHomeExtras } from '@/domain/cali/mode';
 import { MUSCLE_BY_ID } from '@/data/seed';
 import { dayHints } from '@/domain/weekly';
 import { repo } from '@/data/repo';
 import { DAYS, DAY_BLURB, DAY_LABEL } from '@/domain/constants';
-import { formatDateLong, formatDateShort, formatDateWeekday, formatKg, formatVolume, pluralize, resumeCardLine, staleDayWord, timeOf } from '@/domain/format';
+import { formatDateLong, formatDateShort, formatDateWeekday, formatKg, formatVolume, pluralize } from '@/domain/format';
 import { bodyweightOn } from '@/domain/body';
 import { homeSuggestions } from '@/domain/rules/engine';
-import { isDay, isStaleSession, suggestNextDay } from '@/domain/session';
+import { isDay, suggestNextDay } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
 import type { SessionDay } from '@/types';
 
@@ -25,14 +30,22 @@ interface LastDone {
   exercises: number;
 }
 
+/** Home: the gym Home, or the calisthenics Home (calisthenics spec 2.1). Waits for the settings so it never shows the wrong one first. */
 export function HomeScreen() {
+  const { settings, ready } = useSettingsState();
+  const flags = useCaliHomeFlags();
+  if (!ready) return <div className="min-h-dvh" />;
+  if (homeKind(settings) === 'cali') return <CaliHome both={showModeSwitch(settings)} />;
+  const extras = flags ? gymHomeExtras(settings, flags.whatsNew, flags.tryDismissed) : { whatsNew: false, setUp: false, tryLink: false };
+  return <GymHome both={showModeSwitch(settings)} extras={extras} />;
+}
+
+
+function GymHome({ both, extras }: { both: boolean; extras: GymHomeExtras }) {
   const nav = useNavigate();
-  const { session: active } = useActiveSession();
-  const { entries: activeEntries, ready: entriesReady } = useSessionEntries(active?.id);
+  const w = useOpenWorkout();
+  const { active, now, setBlocked } = w;
   const { rows } = useSessionRows();
-  const now = useNow(30_000);
-  const [blocked, setBlocked] = useState(false);
-  const [staleDismissed, setStaleDismissed] = useState(false);
   const [weighing, setWeighing] = useState(false);
   const { logs: bodyLogs, ready: logsReady } = useBodyLogs();
   const today = isoDateLocal(new Date());
@@ -54,14 +67,8 @@ export function HomeScreen() {
   const settings = useSettings();
   const hints = useMemo(() => dayHints(allSuggestions, (id) => byId.get(id)?.day, today), [allSuggestions, byId, today]);
   const avgWeight = logsReady ? bodyweightOn(today, bodyLogs) : null;
-  const finished = rows.filter((r) => r.session.status === 'finished').slice(0, 3);
-  const activeSets = activeEntries.reduce((n, e) => n + e.sets.length, 0);
-
-  const lastSetAt = useMemo(
-    () => activeEntries.flatMap((e) => e.sets).reduce<string | null>((m, s) => (m === null || Date.parse(s.completedAt) > Date.parse(m) ? s.completedAt : m), null),
-    [activeEntries],
-  );
-  const stale = !!active && entriesReady && !staleDismissed && isStaleSession(active.startedAt, lastSetAt, now);
+  // The gym Home lists gym workouts only; calisthenics ones are on the calisthenics Home (calisthenics spec 2.2).
+  const finished = rows.filter((r) => r.session.status === 'finished' && r.session.day !== 'cali').slice(0, 3);
 
   const start = (day: SessionDay) => (active ? setBlocked(true) : nav(`/start/${day}`));
   const sameAsLast = async (day: SessionDay) => {
@@ -79,24 +86,10 @@ export function HomeScreen() {
   return (
     <div className="px-4 pb-6 pt-[max(env(safe-area-inset-top),20px)]">
       <p className="text-sm text-muted">{formatDateLong(today)}</p>
-      <h1 className="font-display text-[40px] font-bold leading-none">What are you training?</h1>
+      {both && <ModeSwitch current="gym" />}
+      <h1 className={`font-display text-[40px] font-bold leading-none ${both ? 'mt-4' : ''}`}>What are you training?</h1>
 
-      {active && (
-        <Link
-          to={`/session/${active.id}`}
-          data-day={active.day}
-          className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-day bg-surface p-3"
-        >
-          {isDay(active.day) ? <DayDisc day={active.day} size="sm" /> : <span className="size-11 rounded-full bg-day" />}
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">Workout in progress</p>
-            <p className="text-sm text-muted">
-              {resumeCardLine(active.day, activeEntries.length, activeSets, now - Date.parse(active.startedAt))}
-            </p>
-          </div>
-          <span className="flex items-center gap-1 text-[15px] font-semibold">Resume<IconChevron size={18} /></span>
-        </Link>
-      )}
+      {active && <ResumeCard w={w} />}
 
       <div className="mt-7 grid grid-cols-3 gap-3">
         {DAYS.map((d) => {
@@ -134,6 +127,8 @@ export function HomeScreen() {
         </button>
         {lastByDay.has('other') && sameLink('other')}
       </div>
+
+      {(extras.whatsNew || extras.setUp) && <GymHomeCaliCard kind={extras.whatsNew ? 'whatsNew' : 'setUp'} />}
 
       {suggestions.length > 0 && (
         <section aria-label="Suggestions" className="mt-5 space-y-2" data-testid="home-suggestions">
@@ -190,51 +185,9 @@ export function HomeScreen() {
         </section>
       )}
 
-      <ConfirmDialog
-        open={blocked}
-        title="Finish your open workout first"
-        confirmLabel="Resume workout"
-        cancelLabel="Not now"
-        onCancel={() => setBlocked(false)}
-        onConfirm={() => {
-          setBlocked(false);
-          if (active) nav(`/session/${active.id}`);
-        }}
-      >
-        You have a {active ? DAY_LABEL[active.day].toLowerCase() : ''} workout open. Resume it, and tap Finish workout when you are done.
-      </ConfirmDialog>
+      {extras.tryLink && <TryCalisthenicsLink />}
 
-      {active && lastSetAt && (
-        <ConfirmDialog
-          open={stale}
-          title={`Finish ${staleDayWord(lastSetAt.slice(0, 10), today)} ${DAY_LABEL[active.day]} at ${timeOf(lastSetAt)}?`}
-          confirmLabel="Yes, finish"
-          cancelLabel="No, keep open"
-          onCancel={() => setStaleDismissed(true)}
-          onConfirm={async () => {
-            await repo.finishStale(active.id);
-            setStaleDismissed(true);
-          }}
-        >
-          That was your last set. Your workout will end at that time. Choose No to keep it open.
-        </ConfirmDialog>
-      )}
-      {active && !lastSetAt && (
-        <ConfirmDialog
-          open={stale}
-          danger
-          title={`Discard ${staleDayWord(active.startedAt.slice(0, 10), today)} ${DAY_LABEL[active.day]}?`}
-          confirmLabel="Discard"
-          cancelLabel="Keep open"
-          onCancel={() => setStaleDismissed(true)}
-          onConfirm={async () => {
-            await repo.finishStale(active.id);
-            setStaleDismissed(true);
-          }}
-        >
-          You never logged a set in it, so there is nothing to save. Discarding removes it.
-        </ConfirmDialog>
-      )}
+      <OpenWorkoutDialogs w={w} today={today} />
       <WeighInSheet open={weighing} onClose={() => setWeighing(false)} />
     </div>
   );

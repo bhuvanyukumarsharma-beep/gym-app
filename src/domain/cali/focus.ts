@@ -24,3 +24,41 @@ export function dayScope(day: SessionDay, caliFocus?: CaliFocus): DayScope {
   if (day !== 'cali') return day;
   return caliFocus ? CALI_FOCUS_SCOPE[caliFocus] : 'full';
 }
+
+/** Short names for a calisthenics focus: disc labels, headers, History. */
+export const CALI_FOCUS_LABEL: Readonly<Record<CaliFocus, string>> = {
+  full: 'Full',
+  upper: 'Upper',
+  lower: 'Lower',
+  push: 'Push',
+  pull: 'Pull',
+  legs: 'Legs',
+  core: 'Core',
+  skill: 'Skills',
+  conditioning: 'Conditioning',
+  test: 'Test',
+  gtg: 'GTG',
+  custom: 'Custom',
+};
+
+/** "Calisthenics · Pull" style title for a workout, or the gym day's label. */
+export function workoutLabel(day: SessionDay, caliFocus: CaliFocus | undefined, dayLabel: (d: SessionDay) => string): string {
+  if (day !== 'cali') return dayLabel(day);
+  return caliFocus ? `${CALI_FOCUS_LABEL[caliFocus]} · Calisthenics` : 'Calisthenics';
+}
+
+/** Four letters at most, for the small 44 px discs (resume card, last session, History). */
+export const CALI_FOCUS_SHORT: Readonly<Record<CaliFocus, string>> = {
+  full: 'Full',
+  upper: 'Up',
+  lower: 'Low',
+  push: 'Push',
+  pull: 'Pull',
+  legs: 'Legs',
+  core: 'Core',
+  skill: 'Skill',
+  conditioning: 'Cond',
+  test: 'Test',
+  gtg: 'GTG',
+  custom: 'Own',
+};
