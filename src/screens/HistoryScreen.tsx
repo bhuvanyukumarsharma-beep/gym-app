@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { IconChevron } from '@/components/ui/Icons';
 import { useSessionRows } from '@/data/hooks';
 import { DAY_LABEL, HISTORY_PAGE } from '@/domain/constants';
+import { isDay } from '@/domain/session';
 import { formatDateShort, formatMinutes, formatVolume, monthLabel, pluralize } from '@/domain/format';
 
 export function HistoryScreen() {
@@ -36,7 +37,7 @@ export function HistoryScreen() {
                   data-day={session.day}
                   className="flex items-center gap-3 rounded-2xl bg-surface p-3"
                 >
-                  {session.day !== 'other' ? <DayDisc day={session.day} size="sm" /> : <span className="size-11 rounded-full bg-day" />}
+                  {isDay(session.day) ? <DayDisc day={session.day} size="sm" /> : <span className="size-11 rounded-full bg-day" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">
                       {DAY_LABEL[session.day]} · {formatDateShort(session.startedAt.slice(0, 10))}

@@ -7,13 +7,20 @@ export const BACKUP_VERSION = 1;
 export const BACKUP_TABLES = ['exerciseNotes', 'sessions', 'entries', 'sets', 'felt', 'pain', 'bodyLogs', 'kv'] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
+/**
+ * Tables added after backupVersion 1 was fixed. Always exported; a file without one (made before it existed) imports as if the
+ * table were empty, so older backups keep working (calisthenics spec 18.6).
+ */
+export const OPTIONAL_BACKUP_TABLES = ['plans'] as const;
+export type OptionalBackupTable = (typeof OPTIONAL_BACKUP_TABLES)[number];
+
 export interface BackupFile {
   app: typeof BACKUP_APP;
   backupVersion: number;
   exportedAt: string;
   customExercises: Record<string, unknown>[];
   seedOverrides: { id: string; hidden?: boolean; repRangeOverride?: { min: number; max: number } }[];
-  tables: Record<BackupTable, Record<string, unknown>[]>;
+  tables: Record<BackupTable, Record<string, unknown>[]> & Partial<Record<OptionalBackupTable, Record<string, unknown>[]>>;
 }
 
 export type BackupCheck = { ok: true; data: BackupFile } | { ok: false; error: string };
@@ -29,6 +36,10 @@ export function validateBackup(raw: unknown): BackupCheck {
   for (const t of BACKUP_TABLES) {
     const rows = (r.tables as Record<string, unknown>)[t];
     if (!Array.isArray(rows)) return { ok: false, error: `The backup is missing the "${t}" table.` };
+  }
+  for (const t of OPTIONAL_BACKUP_TABLES) {
+    const rows = (r.tables as Record<string, unknown>)[t];
+    if (rows !== undefined && !Array.isArray(rows)) return { ok: false, error: `The "${t}" table in the backup is damaged.` };
   }
   const sessions = r.tables.sessions as { id?: unknown }[];
   if (sessions.some((s) => typeof s.id !== 'string')) return { ok: false, error: 'A workout in the backup has no id.' };

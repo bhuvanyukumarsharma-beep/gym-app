@@ -149,7 +149,7 @@ await page.getByText('What are you training?').waitFor();
 await page.getByRole('button', { name: 'Start Push day' }).click();
 await page.getByText('Tick what you are doing today').waitFor();
 ok((await page.getByText('Your usual').count()) === 0, 'Your usual is hidden until there are 2 Push sessions');
-ok((await page.getByText(/Last: [\d.]+ kg × \d+ · /).count()) >= 1, 'rows show what you did last time');
+await until(async () => (await page.getByText(/Last: [\d.]+ kg × \d+ · /).count()) >= 1, 'rows show what you did last time');
 ok((await page.getByText('Not done yet').count()) >= 1, 'rows show Not done yet for new exercises');
 ok((await page.locator('button[aria-expanded="false"]').count()) >= 1, 'long muscle groups start collapsed');
 await page.locator('button[aria-expanded="false"]').first().click();
@@ -908,7 +908,7 @@ ok(true, 'the restore can be cancelled and nothing changes');
 const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export sets as CSV' }).click()]);
 ok(/gym-sets-\d{4}-\d{2}-\d{2}\.csv/.test(csv.suggestedFilename()), 'Export sets as CSV downloads a dated .csv file');
 const csvText = readFileSync(await csv.path(), 'utf8');
-ok(csvText.startsWith('\uFEFFdate,day,exercise,set,type,side,weight_kg,reps,seconds,metres,rir,note\r\n') && csvText.includes('Lat Pulldown (Wide Grip)'), 'the CSV has the header and a row per set');
+ok(csvText.startsWith('\uFEFFdate,day,exercise,set,type,side,weight_kg,reps,seconds,metres,rir,note,mode,focus,ladder,added_kg,band,form_broke,gtg,format\r\n') && csvText.includes('Lat Pulldown (Wide Grip)'), 'the CSV has the header and a row per set');
 ok(csvText.split('\r\n').length > 5, 'with several sets in it');
 
 // Rep range override, from an exercise's info sheet

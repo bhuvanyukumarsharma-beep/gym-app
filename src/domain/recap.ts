@@ -79,7 +79,7 @@ export function buildMonthlyRecap(input: RecapInput, month: MonthKey): MonthlyRe
   const inMonth = (d: IsoDate) => d >= from && d <= to;
   const totals = totalsFor(input, from, to);
 
-  const byDay: Record<SessionDay, number> = { push: 0, pull: 0, legs: 0, other: 0 };
+  const byDay: Record<SessionDay, number> = { push: 0, pull: 0, legs: 0, other: 0, cali: 0 };
   for (const s of input.sessions) if (inMonth(s.date)) byDay[s.day]++;
 
   const newRecords = new Set(input.stats.filter((s) => inMonth(s.date) && s.prFlags.length > 0).map((s) => s.entryId)).size;

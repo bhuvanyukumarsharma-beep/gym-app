@@ -8,6 +8,7 @@ import { backupDue } from '@/domain/backup';
 import { weekStartMonday } from '@/domain/chart';
 import { saveBackupFile } from '@/state/saveBackup';
 import { DAY_LABEL } from '@/domain/constants';
+import { isDay } from '@/domain/session';
 import { formatDateWeekday, pluralize } from '@/domain/format';
 import { PHOTO_INTERVAL_DEFAULT, photoReminderDue } from '@/domain/photos';
 import { homeRecapMonth, monthLabel } from '@/domain/recap';
@@ -66,7 +67,7 @@ export function LastSessionCard() {
   const names = last.stats.map((x) => byId.get(x.exerciseId)?.name).filter((n): n is string => !!n);
   return (
     <Link to={`/session/${last.s.id}/summary`} data-testid="last-session" data-day={last.s.day} className="flex items-center gap-3 rounded-2xl bg-surface p-3">
-      {last.s.day !== 'other' ? <DayDisc day={last.s.day} size="sm" /> : <span className="size-11 shrink-0 rounded-full bg-day" />}
+      {isDay(last.s.day) ? <DayDisc day={last.s.day} size="sm" /> : <span className="size-11 shrink-0 rounded-full bg-day" />}
       <div className="min-w-0 flex-1">
         <p className="text-[13px] text-muted">Last session · {formatDateWeekday(last.s.date)}</p>
         <p className="font-semibold">{DAY_LABEL[last.s.day]} · {pluralize(names.length, 'exercise')}</p>

@@ -1,6 +1,12 @@
 // Your own exercises (docs/build-spec.md 1.3): id, defaults, validation. Pure; the repo stores the result.
 import type { ApparatusId, Equipment, Exercise, ExerciseDay, IsoDateTime, JointId, LoadType, Measure, MuscleId } from '@/types';
 
+/**
+ * Does the exercise belong on the gym side (gym or both)? Calisthenics-only exercises stay out of the gym picker, swap and
+ * suggestions (calisthenics spec 2.2). Exercises without `discipline` are gym exercises.
+ */
+export const isGymExercise = (e: Pick<Exercise, 'discipline'>): boolean => (e.discipline ?? 'gym') !== 'cali';
+
 /** What the "Add exercise" screen edits. `day` and `equipment` are empty until you choose them. */
 export interface ExerciseForm {
   name: string;

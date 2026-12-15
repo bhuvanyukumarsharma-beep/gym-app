@@ -87,12 +87,15 @@ export function autoWarmups(sets: readonly Pick<SetRow, 'id' | 'type' | 'typeSou
 
 const ROTATION: Day[] = ['push', 'pull', 'legs'];
 
+/** Push, Pull or Legs: a gym day with a plate disc. False for 'other', 'cali' and anything else. */
+export const isDay = (d: string | undefined): d is Day => ROTATION.includes(d as Day);
+
 /**
  * The day after your last finished Push, Pull or Legs workout (Push -> Pull -> Legs -> Push).
- * Other workouts do not move it. Null when there is no Push/Pull/Legs workout yet.
+ * Other and calisthenics workouts do not move it. Null when there is no Push/Pull/Legs workout yet.
  */
 export function suggestNextDay(finishedDaysNewestFirst: readonly SessionDay[]): Day | null {
-  const last = finishedDaysNewestFirst.find((d): d is Day => d !== 'other');
+  const last = finishedDaysNewestFirst.find(isDay);
   return last ? ROTATION[(ROTATION.indexOf(last) + 1) % ROTATION.length] : null;
 }
 

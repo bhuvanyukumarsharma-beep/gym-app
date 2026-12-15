@@ -1,4 +1,5 @@
 import { SWAP_RESULTS } from './constants';
+import { isGymExercise } from './exercises';
 import type { Exercise, JointId, MuscleId } from '@/types';
 
 export interface SwapContext {
@@ -24,6 +25,7 @@ export interface SwapOption {
  * - Must share a primary muscle with the current exercise.
  * - Must not use the same main machine (that is the one you cannot get).
  * - The top results are spread over different equipment types when possible.
+ * - Calisthenics-only exercises are never offered (the calisthenics swap is separate, calisthenics logic 3.6).
  */
 export function suggestSwaps(current: Exercise, all: readonly Exercise[], ctx: SwapContext): SwapOption[] {
   const limit = ctx.limit ?? SWAP_RESULTS;
@@ -31,7 +33,7 @@ export function suggestSwaps(current: Exercise, all: readonly Exercise[], ctx: S
 
   const options: SwapOption[] = [];
   for (const e of all) {
-    if (e.id === current.id || e.hidden || ctx.inSessionIds.has(e.id)) continue;
+    if (e.id === current.id || e.hidden || ctx.inSessionIds.has(e.id) || !isGymExercise(e)) continue;
     if (e.apparatus[0] === takenMachine) continue;
     if (ctx.avoidJoints?.some((j) => e.jointStress.includes(j))) continue;
     const sharedPrimary = e.primary.filter((m) => current.primary.includes(m));

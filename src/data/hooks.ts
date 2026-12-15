@@ -12,20 +12,26 @@ import type { Profile } from '@/domain/profile';
 import { personalMuscleWeights } from '@/domain/felt';
 import type { PersonalWeights } from '@/domain/heat';
 import { effectiveRegions } from '@/domain/targets';
+import { isGymExercise } from '@/domain/exercises';
 import { MUSCLES } from './seed';
 import { buildCoachPayload } from '@/domain/coach';
 import type { CoachPayload } from '@/domain/coachSchema';
 import { createWakeLock } from '@/state/wakeLock';
 import type { EntryStat, Exercise, FeltMark, MuscleRegion, ProgressPhoto, Session, SessionDay, Settings, Suggestion } from '@/types';
 
-/** The exercise library (visible exercises only) plus a lookup by id. */
+/**
+ * The exercise library plus a lookup by id. `visible` leaves out hidden exercises. `gymAll` and `gymVisible` also leave out
+ * calisthenics-only exercises: the gym picker and gym lists use those (calisthenics spec 2.2).
+ */
 export function useExercises() {
   const rows = useLiveQuery(() => db.exercises.toArray(), []);
   return useMemo(() => {
     const all = rows ?? [];
     const byId = new Map<string, Exercise>(all.map((e) => [e.id, e]));
     const visible = all.filter((e) => !e.hidden);
-    return { ready: rows !== undefined, all, visible, byId };
+    const gymAll = all.filter(isGymExercise);
+    const gymVisible = visible.filter(isGymExercise);
+    return { ready: rows !== undefined, all, visible, gymAll, gymVisible, byId };
   }, [rows]);
 }
 

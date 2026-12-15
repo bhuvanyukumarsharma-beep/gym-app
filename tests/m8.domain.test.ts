@@ -128,7 +128,7 @@ describe('monthly recap of the fixture month (worked out by hand)', () => {
     expect(nov.comparable).toBe(true);
   });
   it('workouts per day type and the records that were set', () => {
-    expect(nov.byDay).toEqual({ push: 2, pull: 2, legs: 1, other: 0 });
+    expect(nov.byDay).toEqual({ push: 2, pull: 2, legs: 1, other: 0, cali: 0 });
     expect(nov.newRecords).toBe(4); // bench and curl on both weeks
   });
   it('the lift with the biggest e1RM gain on its best before the month: bench, +4 kg', () => {

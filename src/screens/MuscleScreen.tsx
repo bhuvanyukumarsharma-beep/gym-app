@@ -23,7 +23,7 @@ export function MuscleScreen() {
   const { id } = useParams();
   const regions = useRegions();
   const region = id ? regions.find((r) => r.id === id) ?? MUSCLE_BY_ID.get(id) : undefined;
-  const { visible } = useExercises();
+  const { visible, gymVisible } = useExercises();
   const lifts = useLiveQuery(() => repo.liftSummaries(new Date()), []);
   const pain = usePainAt(id);
   const inputs = useProgressInputs();
@@ -31,7 +31,8 @@ export function MuscleScreen() {
   const [view, setView] = useState<BodyView>(region?.view === 'back' ? 'back' : 'front');
 
   const lastDone = useMemo(() => new Map((lifts ?? []).map((l) => [l.exerciseId, l.lastDate])), [lifts]);
-  const rows = useMemo(() => (region ? exercisesForMuscle(region.id, visible, lastDone) : []), [region, visible, lastDone]);
+  // The list of exercises is the gym library; weekly sets below count every exercise, calisthenics included.
+  const rows = useMemo(() => (region ? exercisesForMuscle(region.id, gymVisible, lastDone) : []), [region, gymVisible, lastDone]);
 
   const weekly = useMemo(() => {
     if (!inputs || !region) return null;

@@ -22,6 +22,9 @@ import { weightRate } from '../bodytrend';
 import { weeklySetsByMuscle, type Window } from '../heat';
 import { formatPct, GOAL_RATE, goalRangeText, rateStatus } from '../profile';
 import { groupShare } from '../balance';
+import { volumeSetsOf } from '../calc';
+import { isGymExercise } from '../exercises';
+import { isDay } from '../session';
 import type { Finding, Rule, RuleContext } from './engine';
 import type { Exercise, IsoDate, MuscleId } from '@/types';
 
@@ -57,23 +60,26 @@ function daysWithSets(ctx: RuleContext, w: Window, region: MuscleId): number {
     if (!ex) continue;
     const mine = ctx.personal?.get(s.exerciseId);
     const share = mine ? mine[region] ?? 0 : ex.primary.includes(region) ? 1 : ex.secondary.includes(region) ? 0.5 : 0;
-    if (share > 0) perDay.set(s.date, (perDay.get(s.date) ?? 0) + s.workingSets * share);
+    if (share > 0) perDay.set(s.date, (perDay.get(s.date) ?? 0) + volumeSetsOf(s) * share);
   }
   return [...perDay.values()].filter((v) => v >= 2).length;
 }
 
-/** The exercise to suggest for a region: the one you did most in the last 8 weeks, else the first compound for it in the library. */
+/**
+ * The exercise to suggest for a region: the one you did most in the last 8 weeks, else the first compound for it in the library.
+ * Gym exercises only: these messages name a gym day.
+ */
 function suggestFor(ctx: RuleContext, region: MuscleId): Exercise | undefined {
   const since = addDays(ctx.today, -56);
   const count = new Map<string, number>();
   for (const s of ctx.history.stats) {
     if (s.date < since) continue;
     const ex = ctx.exercises.get(s.exerciseId);
-    if (ex && !ex.hidden && ex.primary.includes(region)) count.set(ex.id, (count.get(ex.id) ?? 0) + 1);
+    if (ex && !ex.hidden && isGymExercise(ex) && ex.primary.includes(region)) count.set(ex.id, (count.get(ex.id) ?? 0) + 1);
   }
   const best = [...count.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   if (best) return ctx.exercises.get(best[0]);
-  const all = [...ctx.exercises.values()].filter((e) => !e.hidden && e.primary.includes(region));
+  const all = [...ctx.exercises.values()].filter((e) => !e.hidden && isGymExercise(e) && e.primary.includes(region));
   return all.find((e) => e.category === 'compound') ?? all[0];
 }
 
@@ -181,8 +187,8 @@ export const W3: Rule = {
         if (s.date < w.from || s.date > w.to) continue;
         const ex = ctx.exercises.get(s.exerciseId);
         if (!ex) continue;
-        push += s.workingSets * groupShare(ex, PUSH_MUSCLES);
-        pull += s.workingSets * groupShare(ex, PULL_MUSCLES);
+        push += volumeSetsOf(s) * groupShare(ex, PUSH_MUSCLES);
+        pull += volumeSetsOf(s) * groupShare(ex, PULL_MUSCLES);
       }
       return { w, push, pull, rear: perMuscle.delt_rear ?? 0, front: perMuscle.delt_front ?? 0, ham: perMuscle.hamstrings ?? 0, quad: perMuscle.quads ?? 0 };
     });
@@ -224,7 +230,7 @@ export const W3: Rule = {
     const from = fullWeek(ctx.today, DAY_BALANCE_WEEKS).from;
     const to = fullWeek(ctx.today, 1).to;
     const days = { push: 0, pull: 0, legs: 0 };
-    for (const s of ctx.history.sessions) if (s.date >= from && s.date <= to && s.day !== 'other') days[s.day]++;
+    for (const s of ctx.history.sessions) if (s.date >= from && s.date <= to && isDay(s.day)) days[s.day]++;
     const entries = (Object.entries(days) as ['push' | 'pull' | 'legs', number][]).sort((a, b) => a[1] - b[1]);
     const [low, , high] = entries;
     if (high[1] >= 2 && high[1] >= DAY_BALANCE_RATIO * low[1]) {

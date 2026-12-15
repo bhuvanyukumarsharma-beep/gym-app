@@ -34,9 +34,10 @@ describe('CSV', () => {
     expect(out.startsWith('﻿')).toBe(true);
     const lines = out.slice(1).split('\r\n');
     expect(lines[0]).toBe(CSV_HEADER.join(','));
-    expect(lines[0]).toBe('date,day,exercise,set,type,side,weight_kg,reps,seconds,metres,rir,note');
-    expect(lines[1]).toBe('2026-11-12,push,Bench Press,1,working,,60,10,,,,');
-    expect(lines[2]).toBe('2026-11-12,push,Bench Press,2,working,,62.5,8,,,1,');
+    // The calisthenics columns (calisthenics spec 18.7) are appended after note, so older spreadsheets still line up.
+    expect(lines[0]).toBe('date,day,exercise,set,type,side,weight_kg,reps,seconds,metres,rir,note,mode,focus,ladder,added_kg,band,form_broke,gtg,format');
+    expect(lines[1]).toBe('2026-11-12,push,Bench Press,1,working,,60,10,,,,,,,,,,,,');
+    expect(lines[2]).toBe('2026-11-12,push,Bench Press,2,working,,62.5,8,,,1,,,,,,,,,');
     expect(lines[3]).toBe('');
   });
   it('a note with a comma and a quote survives a round trip through a simple parser', () => {
@@ -56,15 +57,15 @@ describe('CSV', () => {
       else cur += c;
     }
     fields.push(cur);
-    expect(fields).toHaveLength(12);
+    expect(fields).toHaveLength(20);
     expect(fields[11]).toBe(note);
     expect(fields[2]).toBe('Bench Press');
   });
   it('left and right rows, seconds and metres are kept', () => {
     const out = setsCsv([row({ side: 'l', weightKg: null, reps: null, seconds: 40 }), row({ exercise: 'Farmer carry', metres: 30, reps: null })]);
     const lines = out.slice(1).split('\r\n');
-    expect(lines[1]).toBe('2026-11-12,push,Bench Press,1,working,l,,,40,,,');
-    expect(lines[2]).toBe('2026-11-12,push,Farmer carry,1,working,,60,,,30,,');
+    expect(lines[1]).toBe('2026-11-12,push,Bench Press,1,working,l,,,40,,,,,,,,,,,');
+    expect(lines[2]).toBe('2026-11-12,push,Farmer carry,1,working,,60,,,30,,,,,,,,,,');
   });
   it('no sets is just the header', () => {
     expect(setsCsv([])).toBe(`﻿${CSV_HEADER.join(',')}\r\n`);

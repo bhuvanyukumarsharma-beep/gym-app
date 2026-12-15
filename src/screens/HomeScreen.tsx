@@ -16,7 +16,7 @@ import { DAYS, DAY_BLURB, DAY_LABEL } from '@/domain/constants';
 import { formatDateLong, formatDateShort, formatDateWeekday, formatKg, formatVolume, pluralize, resumeCardLine, staleDayWord, timeOf } from '@/domain/format';
 import { bodyweightOn } from '@/domain/body';
 import { homeSuggestions } from '@/domain/rules/engine';
-import { isStaleSession, suggestNextDay } from '@/domain/session';
+import { isDay, isStaleSession, suggestNextDay } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
 import type { SessionDay } from '@/types';
 
@@ -87,7 +87,7 @@ export function HomeScreen() {
           data-day={active.day}
           className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-day bg-surface p-3"
         >
-          {active.day !== 'other' ? <DayDisc day={active.day} size="sm" /> : <span className="size-11 rounded-full bg-day" />}
+          {isDay(active.day) ? <DayDisc day={active.day} size="sm" /> : <span className="size-11 rounded-full bg-day" />}
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Workout in progress</p>
             <p className="text-sm text-muted">
@@ -177,7 +177,7 @@ export function HomeScreen() {
             {finished.map(({ session, stats }) => (
               <li key={session.id}>
                 <Link to={`/session/${session.id}/summary`} data-day={session.day} className="flex items-center gap-3 rounded-2xl bg-surface p-3">
-                  {session.day !== 'other' ? <DayDisc day={session.day} size="sm" /> : <span className="size-11 rounded-full bg-day" />}
+                  {isDay(session.day) ? <DayDisc day={session.day} size="sm" /> : <span className="size-11 rounded-full bg-day" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{DAY_LABEL[session.day]} · {formatDateShort(session.startedAt.slice(0, 10))}</p>
                     <p className="text-sm text-muted">{pluralize(stats.exercises, 'exercise')} · {pluralize(stats.totalSets, 'set')} · {formatVolume(stats.volumeKg)}</p>

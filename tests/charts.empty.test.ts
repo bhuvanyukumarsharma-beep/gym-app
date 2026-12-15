@@ -27,7 +27,7 @@ describe('every chart has an empty state instead of a blank area', () => {
     expect(html).toContain('<svg');
   });
   it('the workouts per week chart says what to do when there are none', () => {
-    const weeks = lastWeekStarts('2026-11-12').map((weekStart) => ({ weekStart, push: 0, pull: 0, legs: 0, other: 0 }));
+    const weeks = lastWeekStarts('2026-11-12').map((weekStart) => ({ weekStart, push: 0, pull: 0, legs: 0, other: 0, cali: 0 }));
     expect(renderToStaticMarkup(createElement(SessionsChart, { weeks }))).toContain('Finish a workout');
   });
   it('the push vs pull chart says what to do when there are none', () => {

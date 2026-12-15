@@ -10,7 +10,7 @@ import {
 import type { EntryStat, Exercise, IsoDate, MuscleId, PrFlag, SetRow } from '@/types';
 
 /** What the calculations read from a set. */
-export type CalcSet = Pick<SetRow, 'weightKg' | 'reps' | 'type'> & Partial<Pick<SetRow, 'seconds' | 'metres' | 'side' | 'rir'>>;
+export type CalcSet = Pick<SetRow, 'weightKg' | 'reps' | 'type'> & Partial<Pick<SetRow, 'seconds' | 'metres' | 'side' | 'rir' | 'gtg'>>;
 /** What they read from an exercise. Missing load type means total; missing bwFactor means unknown. */
 export type CalcExercise = Pick<Exercise, 'measure'> & Partial<Pick<Exercise, 'loadType' | 'bwFactor' | 'unilateral'>>;
 
@@ -113,6 +113,8 @@ const max = (xs: (number | null)[]): number | null => xs.reduce<number | null>((
 /**
  * The statistics for one exercise in one workout. `earlier` are the stats of that exercise's earlier workouts
  * (strictly earlier by date, then by session start); PR flags compare against them. The first workout of an exercise gets no flags.
+ * `volumeWeight` is how much one counted set is worth for muscle volume (calisthenics logic 7.1, see domain/cali/volume.ts); when it
+ * changes the count, the stat gets `volumeSets`. Without it (or for any gym workout) volume uses workingSets.
  */
 export function entryStat(
   entry: { id: string; exerciseId: string; date: IsoDate },
@@ -120,6 +122,7 @@ export function entryStat(
   ex: CalcExercise,
   bodyweightKg: number | null,
   earlier: readonly EntryStat[],
+  volumeWeight?: (set: CalcSet) => number,
 ): EntryStat {
   const progress = sets.filter(isProgressSet);
   const loads = progress.map((s) => effectiveLoadKg(s, ex, bodyweightKg));
@@ -149,6 +152,10 @@ export function entryStat(
     bestRepsByLoad,
     prFlags: [],
   };
+  if (volumeWeight) {
+    const weighted = sets.reduce((n, s) => n + countsAsSet(s) * volumeWeight(s), 0);
+    if (weighted !== stat.workingSets) stat.volumeSets = weighted;
+  }
   stat.prFlags = earlier.length === 0 ? [] : prFlags(stat, earlier);
   return stat;
 }
@@ -180,6 +187,9 @@ function prFlags(stat: EntryStat, earlier: readonly EntryStat[]): PrFlag[] {
 }
 
 // ---------- effective sets per muscle ----------
+
+/** How many sets a stored stat gives to muscle volume: the weighted count for calisthenics (logic 7.1), else the counted sets. */
+export const volumeSetsOf = (s: Pick<EntryStat, 'workingSets' | 'volumeSets'>): number => s.volumeSets ?? s.workingSets;
 
 /**
  * Fractional effective sets (logic 6): each counted set gives 1 to every primary muscle and 0.5 to every secondary one.

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { GymDB } from '@/data/db';
 import { createRepo, type Repo } from '@/data/repo';
 import { SEED } from '@/data/seed';
+import { CALI_SEED } from '@/data/caliSeed';
 import type { ExerciseForm } from '@/domain/exercises';
 import type { Day } from '@/types';
 
@@ -152,7 +153,7 @@ describe('your own exercises', () => {
     const e = await db.exercises.get(res.id);
     expect(e).toMatchObject({ source: 'custom', day: 'push', hidden: false, name: 'Cable Crossover Press' });
     expect(res.id).toMatch(/^custom_cable_crossover_press_[a-z0-9]{4}$/);
-    expect((await db.exercises.where('day').equals('push').toArray()).length).toBe(SEED.exercises.filter((x) => x.day === 'push').length + 1);
+    expect((await db.exercises.where('day').equals('push').toArray()).length).toBe([...SEED.exercises, ...CALI_SEED.exercises].filter((x) => x.day === 'push').length + 1);
   });
 
   it('refuses an invalid form and a duplicate name (including seed names)', async () => {
@@ -161,7 +162,7 @@ describe('your own exercises', () => {
     const dup = await repo.createCustomExercise(customForm({ name: 'barbell bench press' }));
     expect(dup.ok).toBe(false);
     if (!dup.ok) expect(dup.errors.name).toMatch(/already have/);
-    expect(await db.exercises.count()).toBe(SEED.exercises.length);
+    expect(await db.exercises.count()).toBe(SEED.exercises.length + CALI_SEED.exercises.length);
   });
 
   it('edits keep the id, and renaming to your own name is fine', async () => {

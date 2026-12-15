@@ -71,7 +71,7 @@ describe('database version 2', () => {
 
     const upgraded = new GymDB(name);
     await upgraded.open();
-    expect(upgraded.verno).toBe(2);
+    expect(upgraded.verno).toBe(3); // C0 added version 3 (plans) on top
     for (const [table, data] of Object.entries(rows)) expect(await upgraded.table(table).toArray(), table).toEqual(expect.arrayContaining(data as never[]));
     for (const [table, data] of Object.entries(rows)) expect(await upgraded.table(table).count(), table).toBe(data.length);
     expect(await upgraded.progressPhotos.count()).toBe(0);
@@ -85,8 +85,8 @@ describe('database version 2', () => {
     upgraded.close();
   });
 
-  it('a brand new database starts at version 2 with the photos table', () => {
-    expect(db.verno).toBe(2);
+  it('a brand new database starts at the latest version with the photos table', () => {
+    expect(db.verno).toBe(3);
     expect(db.progressPhotos.schema.primKey.name).toBe('id');
     expect(db.progressPhotos.schema.indexes.map((i) => i.name).sort()).toEqual(['date', 'pose']);
   });

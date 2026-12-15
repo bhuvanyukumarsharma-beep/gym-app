@@ -33,7 +33,8 @@ export function PickerScreen({ mode }: { mode: 'start' | 'add' }) {
   const { session } = useSession(sessionId);
   const { entries } = useSessionEntries(sessionId);
   const { session: active } = useActiveSession();
-  const { all, visible, byId, ready } = useExercises();
+  // The gym picker lists gym and shared exercises only; calisthenics-only ones arrive with the calisthenics picker (C1).
+  const { gymAll: all, gymVisible: visible, byId, ready } = useExercises();
   const stats = usePickerStats();
   const noteIds = useMachineNoteIds();
   const today = isoDateLocal(new Date());

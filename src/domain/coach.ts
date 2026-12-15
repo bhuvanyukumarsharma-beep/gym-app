@@ -37,6 +37,9 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`);
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** The Coach's day names. A calisthenics workout is sent as 'other' until the Coach learns calisthenics (C9). */
+const coachDay = (d: SessionDay): CoachDay => (d === 'cali' ? 'other' : d);
+
 export function weekdayOf(date: IsoDate): CoachWeekday {
   return WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
 }
@@ -105,7 +108,7 @@ export function buildCoachPayload(input: CoachInput, today: IsoDate): CoachPaylo
           .map((p) => ({ region: p.locationId, severity: p.severity, type: p.type ?? null })),
       });
     }
-    lastSession = { date: last.date, day: last.day as CoachDay, exercises };
+    lastSession = { date: last.date, day: coachDay(last.day), exercises };
   }
 
   // ---- last 14 days ----
@@ -115,7 +118,7 @@ export function buildCoachPayload(input: CoachInput, today: IsoDate): CoachPaylo
       const st = entries.filter((e) => e.sessionId === s.id).map((e) => statByEntry.get(e.id)).filter((x): x is EntryStat => !!x);
       return {
         date: s.date,
-        day: s.day as CoachDay,
+        day: coachDay(s.day),
         exercises: st.length,
         sets: st.reduce((n, x) => n + (x.totalSets ?? x.workingSets), 0),
         volumeKg: Math.round(st.reduce((n, x) => n + x.volumeKg, 0)),

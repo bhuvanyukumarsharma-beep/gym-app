@@ -23,6 +23,24 @@ Claude Code updates this file at the end of every session (see `docs/prompts/MAS
 | M10 | Polish, performance and release | Done | 2026-11-13 | 636 |
 | M11 | AI coach (Gemini): daily review | Done (real key untested) | 2026-11-18 | 720 |
 
+### Calisthenics
+
+Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calisthenics/`. Code map: `docs/calisthenics/CODE-MAP.md`.
+
+| # | Milestone | Status | Date finished | Tests after |
+| --- | --- | --- | --- | --- |
+| C0 | Survey, foundations and data | Done | 2026-12-16 | 765 |
+| C1 | Mode switch, library, picker and logging | not started | | |
+| C2 | Ladders, prescriptions and the skill tree | not started | | |
+| C3 | Level tests and placement | not started | | |
+| C4 | Plans and onboarding | not started | | |
+| C5 | Formats, timers, warm-ups and GTG | not started | | |
+| C6 | Progress, records, feed, weekly report and recap | not started | | |
+| C7 | Suggestion rules and safety | not started | | |
+| C8 | Drawings, info sheets and glossary | not started | | |
+| C9 | Coach for calisthenics and privacy for others | not started | | |
+| C10 | Polish, performance, docs and release | not started | | |
+
 ## Checklist
 
 ### M1.5a — Choosing and starting
@@ -120,6 +138,23 @@ M5b:
 - [x] `netlify.toml`, `.env.example`, `.gitignore` (`.env*`, `.netlify/`), `npm run check:secrets` (also in `/verify`)
 - [x] Walkthrough with a stubbed function, dark and light: Coach off sends nothing, turn on, What gets sent, wrong and right passcode, review, cache, Refresh, offline, pain first, turn off
 - [ ] Deploy to the existing site with the CLI and get a real review on the phone (the user does this with the real key)
+
+### C0 — Calisthenics: survey, foundations and data
+- [x] Code map of every concept in the brief, with the mismatches and how each is handled (`docs/calisthenics/CODE-MAP.md`)
+- [x] Gym regression test, with expected values captured on the pre-calisthenics code (commit 17a6fc9); passes with calisthenics workouts in the same database
+- [x] Baseline walkthrough screenshots of the gym side, both themes (`tests/baseline/gym/`, not in git)
+- [x] Types: `SessionDay` gains `'cali'`; calisthenics fields on Exercise, Session, Entry, SetRow, Settings; every place that reads a day handles `'cali'` (rotation days through `isDay`)
+- [x] Seed: `src/data/seed/calisthenics.json`, `caliSeed.ts` lookups, `ensureCaliSeed` (126 exercises, 30 overlays; keeps hidden and rep ranges; second run does nothing; a gym seed update keeps the overlays)
+- [x] `npm run check:cali-seed` (`caliSeedCheck.ts`), passes on the seed and fails clearly on broken copies
+- [x] 7 new equipment entries with borrowed drawings until C8; kept out of the gym machine picker
+- [x] Dexie version 3 (`plans`), migration test from a filled version 2 database
+- [x] `repo.cali` (`caliRepo.ts`): kit, plans (one active), step / prerequisite / ladder overrides, `startCaliSession`, `buildCaliHistory`; settings gain `homeMode` and the `cali` block
+- [x] Backup: `plans` and the `cali.*` keys round-trip; files without plans import; still `backupVersion: 1`
+- [x] CSV: 8 new columns (mode, focus, ladder, added_kg, band, form_broke, gtg, format)
+- [x] Volume weights (LOGIC 7.1) through `setWeightForVolume` and `EntryStat.volumeSets`; gym stats unchanged
+- [x] All `CALI_*` constants; `dayScope` (colour from focus, SPEC 19)
+- [x] Fixture builders (Appendix C) and `saveFixture`
+- [x] Walkthrough in both themes: same 247 checks and 81 screenshots as before; screenshots match a pre-C0 run made the same day apart from the clock and existing tie-order flips
 
 ## Decisions log
 
@@ -276,8 +311,22 @@ M5b:
 | 2026-11-18 | Main lifts: compound exercises first, then by workouts in the last 56 days, newest, name; at most 6 (the brief said 6, with a hard cap of 8) | Brief lists both numbers |
 | 2026-11-18 | A request started from Home or `/coach` is cancelled when you leave that screen; the automatic after-workout request runs in the background and is not tied to a screen | It has no screen to leave; it never blocks logging |
 | 2026-11-18 | The Coach reply's text is shown as plain text (React escapes it); a test proves HTML in a reply is not rendered | Prompt-injection safety |
+| 2026-12-16 | Calisthenics sessions are `day: 'cali'` with `caliFocus`; gym screens pick rotation days with `isDay(day)` (push, pull, legs), so a calisthenics workout never becomes a gym "last session" or suggested day | Brief 3.2: no separate mode field, gym side unchanged |
+| 2026-12-16 | Weighted volume is stored as an optional `EntryStat.volumeSets`, set only when it differs from `workingSets`; shared weekly sets read `volumeSets ?? workingSets`. Derived, never exported, rebuilt on import | Gym stats stay byte-for-byte the same; `workingSets` stays the honest count |
+| 2026-12-16 | `repo.cali` lives in `src/data/caliRepo.ts`; `createRepo` passes it its `startSession` | repo.ts is already 1,200 lines and is not split |
+| 2026-12-16 | Calisthenics-only exercises are kept out of the gym picker (search too), swap, W1 suggestions and the muscle page list; shared exercises (overlays) stay | No visible change in C0; C1 decides the picker |
+| 2026-12-16 | The 7 new apparatus items borrow drawings (wall, parallettes, slider → floor; low bar → squat rack; rings, pole → pull-up bar; vest → plates) through `APPARATUS_DRAWING_FALLBACK` until C8, and are left out of the gym machine picker (`GYM_APPARATUS_IDS`) | Catalogue test needs a drawing for every id; the gym form must not change |
+| 2026-12-16 | `stepAtLeast` in a ladder's placement rule names a step on the **test's** ladder (LOGIC 10.1), so the seed check checks it there | The first version of the check flagged 4 correct rules |
+| 2026-12-16 | Baseline screenshots are kept in `tests/baseline/gym/`, git-ignored (21 MB) | Approved in the C0 plan |
+| 2026-12-16 | `NewSet` (repo.logSet) passes `gtg`, `band` and `formBroke` through | The fixtures log calisthenics sets through the real repo path |
 
 ## Known issues
+- Calisthenics (C0): nothing is visible yet. The Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
+- Calisthenics (C0): the gym picker hides calisthenics-only exercises, even when you search. Shared ones (push-ups, pull-ups, planks …) still show. C1 decides whether search should find them.
+- Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
+- Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed.
+- Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.
 - `check:secrets` finds keys shaped `AIza…` and the real values only when they are in a local `.env` or the environment. Google's newer key types may not start with `AIza`.

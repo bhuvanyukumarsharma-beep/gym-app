@@ -1,0 +1,109 @@
+# Code map for the calisthenics brief
+
+Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 tests). Update whenever a referenced name changes. Where this map and the brief disagree on a name, this map wins.
+
+## Data and storage
+
+| Concept in the brief | Real file | Real export / type | Notes |
+| --- | --- | --- | --- |
+| Types: Exercise, Session, Entry, SetRow, Settings, SessionDay | src/types/index.ts | `Exercise`, `Session`, `Entry`, `SetRow`, `Settings`, `SessionDay = Day \| 'other'`, `Day = 'push'\|'pull'\|'legs'`, `ExerciseDay = Day \| 'core'` | One file, as the brief assumes. `Session` has `id, day, startedAt, endedAt, status, isDeload, notes?`; `Entry` has `swappedFromId?`, `doneAt?`; `SetRow` as the brief lists. |
+| Dexie class and highest version | src/data/db.ts | `GymDB`, `db`; **highest version = 2** (`progressPhotos`) | Calisthenics adds `version(3)` with `plans`. Tables: exercises, exerciseNotes, sessions (`id, startedAt, status, day`), entries, sets, felt, pain, bodyLogs, entryStats, suggestions, progressPhotos, kv. |
+| Repo factory | src/data/repo.ts | `createRepo(d: GymDB)`, `repo`, `Repo` | **Not split** (1,189 lines, one object). Calisthenics repo functions live in `src/data/caliRepo.ts` (`createCaliRepo(d, startSession)`, built in C0), exposed as `repo.cali.*`, so repo.ts doesn't grow further. `startSession` became a named function inside `createRepo` so both share it. |
+| Start / finish session, log / update / delete set | src/data/repo.ts | `startSession(day, exerciseIds, now)`, `finishSession(id, now, endedAt?)`, `logSet(entryId, NewSet, now)`, `logSides(...)`, `updateSet(id, patch)`, `deleteSet(id)` | `NewSet` is the draft shape; it gains `formBroke`, `band`, `gtg` in C1. |
+| Same as last time / usual | src/data/repo.ts + src/domain/session.ts | `startSessionLike(day)`, `lastSessionExercises(day)`, `usualFor(day)` → `usualExercises(sessions, entriesBySession, day)` | All query `where('day').equals(day)`, so `'cali'` sessions never leak into gym days. |
+| Suggested next day | src/domain/session.ts | `suggestNextDay(finishedDaysNewestFirst)` | Skips `'other'` only; must also skip `'cali'` (C0). |
+| Seed loader | src/data/seed.ts | `ensureSeed(db)`, `SEED`, `MUSCLES`, `MUSCLE_BY_ID`, `muscleLabel` | Runs when kv `seedVersion` changes; keeps `hidden`, `repRangeOverride`. Gym seed = 188 exercises, seedVersion 2. |
+| Calisthenics seed | src/data/caliSeed.ts (new, C0) | `CALI_SEED`, `LADDERS`, `LADDER_BY_ID`, `TESTS`, `GOALS`, `TEMPLATES`, `KIT`, `GLOSSARY`, `ladderOfExercise`, `stepIndex`, `ensureCaliSeed` | Reads `src/data/seed/calisthenics.json`. |
+| Settings read/merge | src/data/repo.ts | `DEFAULT_SETTINGS`, `getSettings()`, `saveSettings(patch)` | Shallow merge over defaults: the nested `cali` block needs its own merge. |
+| Gym profile | src/data/repo.ts, src/domain/loads.ts | `getGym()`, `saveGym()`; kv `gym`; `GymProfile`, `normaliseGym` | |
+| Backup export / import | src/data/repo.ts, src/domain/backup.ts | `exportBackup(now)`, `importBackup(raw)`, `wipe()`; `BACKUP_TABLES`, `BACKUP_VERSION = 1`, `validateBackup`, `backupCounts` | `validateBackup` **rejects a file missing any table in `BACKUP_TABLES`**, so `plans` must be optional on import, not added to the required list. Export strips kv `seedVersion`, `coach.passcode`, `coach.latest`. |
+| CSV export | src/domain/csv.ts, src/data/repo.ts | `CsvSet`, `CSV_HEADER`, `setsCsv(rows)`, `repo.setsCsvRows()` | |
+| Sample data (dev only) | src/dev/sampleHistory.ts, src/dev/loadSample.ts | `generateSample(exercises, today, weeks)`, `loadSampleData(db, repo, now, weeks)` | `npm run check:build` proves it's not in production. |
+
+## Domain (pure)
+
+| Concept in the brief | Real file | Real export / type | Notes |
+| --- | --- | --- | --- |
+| Time helpers | src/domain/time.ts, src/domain/chart.ts | `isoDateLocal`, `isoDateTimeLocal`, `newId`; `addDays`, `daysBetween`, `weekStartMonday` | Date maths lives in chart.ts. |
+| bodyweightOn | src/domain/body.ts | `bodyweightOn(date, logs)`, `latestBodyweight` | 7-day average. |
+| Stats: entryStat, EntryStat, recomputeStats, rebuildAllStats | src/domain/calc.ts; src/data/repo.ts (internal) | `entryStat(entry, sets, ex, bw, earlier)`, `EntryStat` (`workingSets, totalSets?, topLoadKg, bestE1rm, volumeKg, bestReps, repsBySet, bestRepsByLoad, prFlags`); `repo.recomputeStats`, `repo.rebuildAllStats`; `STATS_VERSION = 2` | `entryStat` doesn't see the session. |
+| effectiveSetsByMuscle | src/domain/calc.ts | `effectiveSetsByMuscle(entries)`, `countsAsSet(set)` | Used only on live sets (not by any screen's weekly numbers). **Weekly sets everywhere else come from stored stats** via `weeklySetsByMuscle` (below), which C0 made read `volumeSetsOf(stat)`. |
+| Weekly sets per muscle, heat levels | src/domain/heat.ts | `weeklySetsByMuscle(stats, exById, window, personal?)`, `heatLevels(mode, input)`, `weekWindow`, `volumeLevel` | Sums `EntryStat.workingSets`. Callers: heat map, Balance tab, muscle page, weekly report, recap, rules G1/W1/W2/W4, Coach. |
+| Balance | src/domain/balance.ts | `sessionsPerWeek(sessions, today)` (`WeekSessions` push/pull/legs/other), `pushPullPerWeek`, `groupShare` | `sessionsPerWeek` indexes by `s.day`, so it needs a `cali` count. |
+| trend | src/domain/calc.ts | `trend(points, today)`, `trendPoints(stats)` | |
+| Prefill | src/domain/prefill.ts | `draftFor(...)`, `Draft`, `startWeightKg`, `startReps` | |
+| Swap | src/domain/swap.ts | `suggestSwaps(current, all, ctx: SwapContext)` → `SwapOption[]` | Calisthenics swap goes in a separate `domain/cali/swap.ts` (C1). |
+| computeTarget, nextLoad, GymProfile | src/domain/rules/target.ts, src/domain/loads.ts | `computeTarget({ exercise, entries, gym, today })` → `TargetResult`, `applyPainCut`; `nextLoad`, `roundToAchievable`, `stepKg` | |
+| Rule engine | src/domain/rules/engine.ts, registry.ts, types.ts | `Rule`, `RuleContext`, `HistoryIndex`, `Finding`, `runRules`, `mergeSuggestions`, `snoozeUntil`, `homeSuggestions` (`HOME_RULES`, `MAX_HOME`), `exerciseSuggestions`; `ALL_RULES`, `RULES_BY_ID`, `WHEN` | `RuleId` union in types.ts; C rules get added there. |
+| Rules | src/domain/rules/safety.ts, progress.ts, weekly.ts | S1–S3; G1, G2, F1, I1, P1–P5; W1–W4, B1 | W3 "day balance" indexes `days[s.day]` (needs `'cali'` skipped). |
+| painSafetyMessage / S1 | src/domain/pain.ts, src/domain/rules/safety.ts | `painSafetyMessage(mark)`, `avoidJointsFrom(marks, today)`, `newPainMark` | |
+| Pain window constant | src/domain/constants.ts | **`PAIN_AVOID_DAYS = 14`**, `PAIN_AVOID_MIN_SEVERITY` | The brief's `PAIN_WINDOW_DAYS` is this constant. |
+| Swap results | src/domain/constants.ts | `SWAP_RESULTS = 3` | |
+| Day labels | src/domain/constants.ts | `DAYS`, `DAY_LABEL: Record<SessionDay \| ExerciseDay, string>`, `DAY_BLURB` | |
+| buildFeed | src/domain/feed.ts | `buildFeed(h: FeedHistory, today, labels)`, `filterFeed`, `groupFeedByWeek` | Sessions carry no `day`. |
+| buildWeeklyReport | src/domain/weekly.ts | `buildWeeklyReport(input: ReportInput, weekStart)`, `reportWeeks`, `dayHints` | |
+| Monthly recap | src/domain/recap.ts | `buildMonthlyRecap(input, month)` (`byDay: Record<SessionDay, number>`), `recapMonths`, `homeRecapMonth` | `byDay` needs `cali`. |
+| PR wall / records | src/domain/records.ts, src/domain/chart.ts | `buildRecordCards(stats, exercises, today)`, `NEW_RECORD_DAYS`; `records(stats)`, `repRecords(stats)` | |
+| Felt | src/domain/felt.ts | `defaultFelt`, `toFeltMarks`, `personalMuscleWeights` | |
+| Format | src/domain/format.ts | `formatSet`, `formatKg`, `pluralize`, `resumeCardLine(day, …)` | |
+| Constants | src/domain/constants.ts | every gym threshold | Calisthenics constants: `src/domain/cali/constants.ts`, re-exported. |
+
+## Screens and components
+
+| Concept in the brief | Real file | Real export / type | Notes |
+| --- | --- | --- | --- |
+| Routes | src/App.tsx | `<Routes>` under `Shell` / `Tabs` | `repo.init()` then `repo.openedApp()` at start. Picker route is `/start/:day`; an unknown `:day` becomes `'other'`. |
+| Home | src/screens/HomeScreen.tsx, src/components/HomeCards.tsx | `HomeScreen`; `lastByDay` map, `suggestNextDay` | Recent workouts and the Last session card list every finished session. |
+| Picker, Session, Logger, Summary, History | src/screens/PickerScreen.tsx, SessionScreen.tsx, LoggerScreen.tsx, SummaryScreen.tsx, HistoryScreen.tsx | — | Each does `session.day !== 'other' ? <DayDisc day={session.day}/> : …`; `'cali'` will need a branch. |
+| Day disc | src/components/DayDisc.tsx | `DayDisc({ day: Day, onClick?, size })` | Uses `data-day` and `DAY_LABEL`. |
+| Settings screen sections | src/screens/SettingsScreen.tsx | Appearance, Workout, Me, My gym, Muscle targets, Count volume by what I feel, Your data, Developer (dev only), Photos, Storage, About, Danger zone | Sub-routes: `/settings/gym`, `/settings/profile`, `/settings/targets`. |
+| Apparatus catalogue and drawings | src/data/apparatus.ts, src/components/equipment/drawings.tsx, EquipmentGraphic.tsx, ExerciseThumb.tsx | `Apparatus { id, name, aka?, spot, setup }`, `APPARATUS`, `APPARATUS_IDS`, `getApparatus`; `DRAWINGS: Record<string, Drawing>` | `tests/catalogue.test.ts` needs every catalogue id to have a drawing, and every drawing to have a catalogue entry. Already present: floor_mat, flat_bench, dip_station, band, pullup_bar, step_box, ab_wheel, plates, squat_rack. Missing: wall, low_bar, rings, parallettes, weight_vest, slider, vertical_pole. |
+| Movement pictograms | src/components/movement/ | `PATTERNS`, `PATTERN_IDS` (43 + `other`), `MovementPictogram`, `PatternPicker`, `figure.ts` | Unknown patterns draw the generic figure. The 12 new patterns are unknown until C8. |
+| Body map components and FeltMark / PainMark | src/components/bodymap/ | `BodyMap`, `BodyMapSheet`, `PainSheet`, `MuscleList`, `MuscleSelect`, `shapes.ts`; types `FeltMark`, `PainMark` | |
+| Chart wrappers (Recharts) | src/components/charts/ | `ProgressChart`, `Sparkline`, `WeightChart`, `BalanceCharts`, `chartModules.ts` (lazy loaders, `useChartModule`) | Screens never import Recharts. |
+| Rest timer, wake lock | src/components/RestClock.tsx; src/state/wakeLock.ts; src/data/hooks.ts | `RestClock({ sinceMs, restSeconds })`; `createWakeLock`; `useWakeLock`, `useNow` | Rest length = `Settings.restSeconds`. |
+| Hooks | src/data/hooks.ts | `useExercises`, `useSession`, `useSessionEntries`, `useSessionRows`, `useUsual`, `useSettings`, `useProgressInputs`, `useFeedHistory`, `useTarget`, `useSuggestions`, `useGym`, … | Not split. Calisthenics hooks go in `src/data/caliHooks.ts` (C1+). |
+
+## Coach
+
+| Concept in the brief | Real file | Real export / type | Notes |
+| --- | --- | --- | --- |
+| Coach payload builder | src/domain/coach.ts | `buildCoachPayload(input: CoachInput, today)`, `payloadHash`, `decideRequest`; `repo.coachPayloadInputs()` | Casts `s.day as CoachDay`. |
+| Payload / reply validator | src/domain/coachSchema.ts | `validatePayload`, `validateReply`, `CoachDay = 'push'\|'pull'\|'legs'\|'other'`, `PAYLOAD_CAPS` | Shared with the function. A `'cali'` day would fail validation, so until C9 the builder maps `'cali'` to `'other'`. |
+| Client | src/data/coachClient.ts | `requestReview`, `pingCoach` | The only Coach `fetch`. |
+| Function | netlify/functions/coach.mts, netlify/lib/coachHandler.ts, gemini.ts, limit.ts | `createCoachHandler`, `DAILY_LIMIT` | |
+
+## Scripts and tests
+
+| Concept in the brief | Real file | Real export / type | Notes |
+| --- | --- | --- | --- |
+| Walkthrough helpers | scripts/walkthrough.mjs | `shot(name)`, `ok(cond, msg)`, `until(fn, msg)`, `pick(name)`, `plant(rows)`, `hold(locator)`, `idbCount(store)`, `readStore(name)` | `node scripts/walkthrough.mjs [baseUrl] [shotDir]`; screenshots default to `<tmp>/gym-shots`; `SCHEME=light`. 81 screenshots per run. |
+| TS script runner | `tsx` (devDependency) | `npm run check:secrets` = `tsx scripts/check-secrets.ts` | `check:cali-seed` uses the same runner. |
+| DB tests | tests/*.data.test.ts | `import 'fake-indexeddb/auto'`, `createRepo(new GymDB('test-' + id))` | m8.data.test.ts has a migration test that builds an old-version DB by hand. |
+
+## What the brief assumes that doesn't exist or works differently
+
+| Brief says | Reality | Adjustment |
+| --- | --- | --- |
+| Weekly sets counted by `effectiveSetsByMuscle` | Counted from stored `EntryStat.workingSets` by `weeklySetsByMuscle` | Add optional `EntryStat.volumeSets` (set only when the calisthenics weights change the count); `weeklySetsByMuscle` and the push/pull share read `volumeSets ?? workingSets`. `workingSets` stays the honest count shown on the summary. |
+| `PAIN_WINDOW_DAYS` | `PAIN_AVOID_DAYS` | Use the existing name. |
+| repo / hooks split by area? | Neither is split | New `caliRepo.ts` / `caliHooks.ts`. |
+| Apparatus entry has "where" | `Apparatus` has `spot` (what it looks like) and `setup` | Add an optional `where` field; write a short `spot` line for the 7 new items. |
+| Backup import "treats a missing table as empty" | `validateBackup` refuses a file missing a required table | Keep `BACKUP_TABLES` as the required list; add `OPTIONAL_BACKUP_TABLES = ['plans']`. |
+| Gym seed bump re-applies overlays | `ensureSeed` overwrites rows with the gym seed (no `discipline` / `cali`) | `ensureSeed` keeps `discipline` and `cali` from the stored row, as it does `hidden`. |
+| `SessionDay` change is enough for the Coach | `CoachDay` excludes `'cali'`; the validator would reject it | Map `'cali'` to `'other'` in `buildCoachPayload` until C9. |
+
+## Built in C0 (2026-12-16)
+
+| What | Where |
+| --- | --- |
+| Calisthenics types | src/types/index.ts (`SessionDay` gains `'cali'`; new fields on `Exercise`, `Session`, `Entry`, `SetRow`, `Settings`, `EntryStat.volumeSets`) |
+| Seed and lookups | src/data/seed/calisthenics.json, src/data/caliSeed.ts (`ensureCaliSeed`, `LADDER_BY_ID`, `TEST_BY_ID`, `DEFAULT_KIT`, `laddersOfExercise` …) |
+| Seed check | src/data/caliSeedCheck.ts (`checkCaliSeed`), scripts/check-cali-seed.ts, `npm run check:cali-seed` |
+| Storage | src/data/db.ts version 3 (`plans`), src/data/caliRepo.ts (`repo.cali`: kit, plans, overrides, `startCaliSession`, `buildCaliHistory`) |
+| Domain | src/domain/cali/constants.ts, volume.ts (`setWeightForVolume`), history.ts (`CaliHistory`), focus.ts (`dayScope`) |
+| Equipment | 7 entries in src/data/apparatus.ts (`CALI_APPARATUS_IDS`, `APPARATUS_DRAWING_FALLBACK`, `GYM_APPARATUS_IDS` for the gym machine picker) |
+| Poses | src/components/movement/caliPoses.ts (`CALI_POSES`, drawn in C8) |
+| Fixtures | tests/fixtures/cali/builders.ts (Appendix C plus `saveFixture` and `rowsOf`), tests/fixtures/cali/gymRegressionCali.ts |
+| Tests | tests/cali/gymRegression.test.ts, c0.domain.test.ts, c0.data.test.ts |
+| Gym baseline screenshots | tests/baseline/gym/ (git-ignored; see its README) |

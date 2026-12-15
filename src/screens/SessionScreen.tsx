@@ -12,6 +12,7 @@ import { IconBack, IconPlus } from '@/components/ui/Icons';
 import { useExercises, useNow, useSession, useSessionEntries, useSettings, useWakeLock } from '@/data/hooks';
 import { repo, type EntryWithSets } from '@/data/repo';
 import { DAY_LABEL } from '@/domain/constants';
+import { isDay } from '@/domain/session';
 import { formatDuration, pluralize } from '@/domain/format';
 import { reviewAfterWorkout } from '@/state/coach';
 import type { Exercise } from '@/types';
@@ -64,7 +65,7 @@ export function SessionScreen() {
       <header className="safe-top sticky top-0 z-20 border-b border-line bg-bg/95 backdrop-blur">
         <div className="flex min-h-[60px] items-center gap-2 px-3">
           <button onClick={() => nav(active ? '/' : `/session/${session.id}/summary`)} aria-label="Back" className="grid size-11 place-items-center rounded-full"><IconBack /></button>
-          {session.day !== 'other' && <DayDisc day={session.day} size="sm" />}
+          {isDay(session.day) && <DayDisc day={session.day} size="sm" />}
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-[28px] font-bold leading-none">{DAY_LABEL[session.day]} day</h1>
             <p className="text-[13px] text-muted">{active ? 'In progress' : 'Editing a finished workout'} · {formatDuration(elapsed)} · {pluralize(totalSets, 'set')}</p>

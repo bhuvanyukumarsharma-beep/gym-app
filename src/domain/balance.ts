@@ -1,5 +1,6 @@
 import { BALANCE_WEEKS, PULL_MUSCLES, PUSH_MUSCLES } from './constants';
 import { addDays, weekStartMonday } from './chart';
+import { volumeSetsOf } from './calc';
 import type { EntryStat, Exercise, IsoDate, MuscleId, SessionDay } from '@/types';
 
 /** The Mondays of the last `weeks` weeks, oldest first, the newest being this week. */
@@ -14,12 +15,14 @@ export interface WeekSessions {
   pull: number;
   legs: number;
   other: number;
+  /** Calisthenics workouts (counted here; the Balance chart shows them from C1). */
+  cali: number;
 }
 
 /** Workouts per week and day type for the last 8 weeks. Pass only finished workouts that have sets. */
 export function sessionsPerWeek(sessions: readonly { date: IsoDate; day: SessionDay }[], today: IsoDate, weeks = BALANCE_WEEKS): WeekSessions[] {
   const starts = lastWeekStarts(today, weeks);
-  const out = new Map<IsoDate, WeekSessions>(starts.map((w) => [w, { weekStart: w, push: 0, pull: 0, legs: 0, other: 0 }]));
+  const out = new Map<IsoDate, WeekSessions>(starts.map((w) => [w, { weekStart: w, push: 0, pull: 0, legs: 0, other: 0, cali: 0 }]));
   for (const s of sessions) {
     const row = out.get(weekStartMonday(s.date));
     if (row) row[s.day] += 1;
@@ -47,7 +50,7 @@ export interface WeekPushPull {
 
 /** Weekly push sets and pull sets (logic 9 definitions) for the last 8 weeks. */
 export function pushPullPerWeek(
-  stats: readonly Pick<EntryStat, 'date' | 'exerciseId' | 'workingSets'>[],
+  stats: readonly Pick<EntryStat, 'date' | 'exerciseId' | 'workingSets' | 'volumeSets'>[],
   exById: ReadonlyMap<string, ExMuscles>,
   today: IsoDate,
   weeks = BALANCE_WEEKS,
@@ -58,8 +61,8 @@ export function pushPullPerWeek(
     const row = out.get(weekStartMonday(s.date));
     const ex = exById.get(s.exerciseId);
     if (!row || !ex) continue;
-    row.push += s.workingSets * groupShare(ex, PUSH_MUSCLES);
-    row.pull += s.workingSets * groupShare(ex, PULL_MUSCLES);
+    row.push += volumeSetsOf(s) * groupShare(ex, PUSH_MUSCLES);
+    row.pull += volumeSetsOf(s) * groupShare(ex, PULL_MUSCLES);
   }
   return starts.map((w) => out.get(w) as WeekPushPull);
 }

@@ -1,5 +1,7 @@
 import { db, type GymDB } from './db';
 import { MUSCLES, ensureSeed, muscleLabel } from './seed';
+import { ensureCaliSeed } from './caliSeed';
+import { createCaliRepo } from './caliRepo';
 import { bodyweightOn } from '@/domain/body';
 import { entryStat, topSet, trend, trendPoints, type Trend } from '@/domain/calc';
 import { autoWarmups, usualExercises, type PickerStat } from '@/domain/session';
@@ -8,13 +10,14 @@ import type { FeedHistory } from '@/domain/feed';
 import { moveItem } from '@/domain/reorder';
 import { isoDateLocal, isoDateTimeLocal, newId } from '@/domain/time';
 import { MEASUREMENTS, MEASUREMENT_MAX_CM, MEASUREMENT_MIN_CM, PICKER_RECENT_DAYS, STATS_VERSION, USUAL_LOOKBACK_SESSIONS } from '@/domain/constants';
-import { BACKUP_APP, BACKUP_TABLES, BACKUP_VERSION, validateBackup, type BackupFile } from '@/domain/backup';
+import { BACKUP_APP, BACKUP_TABLES, BACKUP_VERSION, OPTIONAL_BACKUP_TABLES, validateBackup, type BackupFile } from '@/domain/backup';
 import { buildCustomExercise, customExerciseId, validateCustomExercise, type ExerciseForm, type FormErrors } from '@/domain/exercises';
 import { DEFAULT_GYM, normaliseGym, type GymProfile } from '@/domain/loads';
 import { cleanProfileInput, GOALS, type Goal, type Profile } from '@/domain/profile';
 import type { CsvSet } from '@/domain/csv';
 import { POSES, type Pose } from '@/domain/photos';
 import { personalMuscleWeights } from '@/domain/felt';
+import { setWeightForVolume } from '@/domain/cali/volume';
 import { cleanOverrides, effectiveRegions, validateTarget } from '@/domain/targets';
 import { mergeSuggestions, runRules, snoozeUntil, type HistoryIndex, type RuleContext } from '@/domain/rules/engine';
 import { ALL_RULES, WHEN } from '@/domain/rules/registry';
@@ -27,7 +30,7 @@ import type { MeasurementKey } from '@/domain/bodytrend';
 import { nextLatest, pushHistory, type CoachHistoryItem, type CoachInput, type CoachLatest } from '@/domain/coach';
 import { validateReply, type CoachReply } from '@/domain/coachSchema';
 import type { MuscleId, ProgressPhoto } from '@/types';
-import type { BodyLog, Entry, EntryStat, Exercise, FeltMap, FeltMark, PainMark, IsoDate, IsoDateTime, Session, SessionDay, SetRow, Settings } from '@/types';
+import type { BodyLog, CaliSettings, Entry, EntryStat, Exercise, FeltMap, FeltMark, PainMark, IsoDate, IsoDateTime, Session, SessionDay, SetRow, Settings } from '@/types';
 
 /** The raw material for the Muscles, Balance and Body weight tabs. Sessions are finished workouts that have stats. */
 export interface ProgressInputs {
@@ -92,14 +95,33 @@ export interface NewSet {
   rir?: number;
   side?: SetRow['side'];
   note?: string;
+  /** Calisthenics only (C0): a grease-the-groove set, the band used, form broke down. */
+  gtg?: boolean;
+  band?: string;
+  formBroke?: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', rirEnabled: false, keepAwake: true };
+/** Calisthenics settings before you change any (calisthenics spec 17.3). */
+export const DEFAULT_CALI_SETTINGS: CaliSettings = { showAdvanced: false, holdCount: 'up', countInS: 3, sounds: true, vibration: true, pairRest: 'half', retest: 'block' };
+
+/** `trainingMode` is left unset: a fresh install has none until the welcome flow (C1/C4). */
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', rirEnabled: false, keepAwake: true, homeMode: 'gym', cali: DEFAULT_CALI_SETTINGS };
+
+/** Stored settings over the defaults. The calisthenics block is merged field by field, so a partly saved one keeps its defaults. */
+export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
+  const s = stored ?? {};
+  return { ...DEFAULT_SETTINGS, ...s, cali: { ...DEFAULT_CALI_SETTINGS, ...(s.cali ?? {}) } };
+}
+
+/** The calisthenics fields a new workout can start with. */
+export type CaliSessionFields = Partial<Pick<Session, 'caliFocus' | 'format' | 'planId' | 'planSessionKey' | 'blockNumber' | 'blockWeek'>>;
 
 /** The Coach's rows in `kv`. */
 const COACH_KEYS = ['coach.enabled', 'coach.passcode', 'coach.latest', 'coach.history'] as const;
 /** Kept out of backups: the passcode never leaves this phone, and today's cached review is already in the history. */
 const NOT_BACKED_UP: ReadonlySet<string> = new Set(['coach.passcode', 'coach.latest']);
+/** The library versions: they describe the app's seed on this phone, not your data. */
+const SEED_KEYS: ReadonlySet<string> = new Set(['seedVersion', 'caliSeedVersion']);
 
 export interface CoachState {
   enabled: boolean;
@@ -173,7 +195,7 @@ export function createRepo(d: GymDB) {
       logs,
       past,
     };
-    const settings = { ...DEFAULT_SETTINGS, ...((settingsRow?.value as Partial<Settings> | undefined) ?? {}) };
+    const settings = mergeSettings(settingsRow?.value as Partial<Settings> | undefined);
     return {
       today,
       exercises: new Map(exercises.map((e) => [e.id, e])),
@@ -312,7 +334,8 @@ export function createRepo(d: GymDB) {
           continue;
         }
         const rows = (byEntry.get(e.id) ?? []).sort((a, b) => a.order - b.order);
-        const stat = entryStat(e, rows, ex, bodyweightOn(e.date, logs), sofar);
+        const session = sessions.get(e.sessionId);
+        const stat = entryStat(e, rows, ex, bodyweightOn(e.date, logs), sofar, (s) => setWeightForVolume(s, session, ex));
         sofar.push(stat);
         writes.push(stat);
       }
@@ -349,11 +372,27 @@ export function createRepo(d: GymDB) {
     await Promise.all(rows.map((e, i) => (e.order === i ? null : d.entries.update(e.id, { order: i }))));
   }
 
+  /** A new open workout with these exercises in order. `extra` carries the calisthenics fields of a 'cali' workout (see repo.cali). */
+  async function startSession(day: SessionDay, exerciseIds: string[], now = new Date(), extra: CaliSessionFields = {}): Promise<string> {
+    const id = newId();
+    const date = isoDateLocal(now);
+    const until = ((await d.kv.get('settings'))?.value as Partial<Settings> | undefined)?.deloadUntil;
+    await d.transaction('rw', d.sessions, d.entries, async () => {
+      await d.sessions.add({ id, day, startedAt: isoDateTimeLocal(now), endedAt: null, status: 'active', isDeload: until != null && date <= until, ...extra });
+      await d.entries.bulkAdd(exerciseIds.map((exerciseId, order) => ({ id: newId(), sessionId: id, exerciseId, order, date })));
+    });
+    return id;
+  }
+
   return {
+    // ---------- calisthenics (C0: data only, no screens yet) ----------
+    cali: createCaliRepo(d, startSession),
+
     // ---------- setup ----------
     /** Loads the exercise library, and rebuilds the statistics once when the way they are calculated has changed. */
     async init(): Promise<void> {
       await ensureSeed(d);
+      await ensureCaliSeed(d);
       if ((await d.kv.get('statsVersion'))?.value !== STATS_VERSION) await rebuildAllStats();
     },
 
@@ -401,16 +440,7 @@ export function createRepo(d: GymDB) {
       return d.sessions.where('status').equals('active').first();
     },
 
-    async startSession(day: SessionDay, exerciseIds: string[], now = new Date()): Promise<string> {
-      const id = newId();
-      const date = isoDateLocal(now);
-      const until = ((await d.kv.get('settings'))?.value as Partial<Settings> | undefined)?.deloadUntil;
-      await d.transaction('rw', d.sessions, d.entries, async () => {
-        await d.sessions.add({ id, day, startedAt: isoDateTimeLocal(now), endedAt: null, status: 'active', isDeload: until != null && date <= until });
-        await d.entries.bulkAdd(exerciseIds.map((exerciseId, order) => ({ id: newId(), sessionId: id, exerciseId, order, date })));
-      });
-      return id;
-    },
+    startSession,
 
     async addExercises(sessionId: string, exerciseIds: string[]): Promise<void> {
       const session = await d.sessions.get(sessionId);
@@ -606,6 +636,7 @@ export function createRepo(d: GymDB) {
         id, entryId, order, type: s.type ?? 'working', typeSource: s.typeSource ?? 'auto',
         weightKg: s.weightKg, reps: s.reps ?? null, seconds: s.seconds, metres: s.metres, rir: s.rir,
         side: s.side, note: s.note,
+        ...(s.gtg ? { gtg: true } : {}), ...(s.band ? { band: s.band } : {}), ...(s.formBroke ? { formBroke: true } : {}),
         completedAt: isoDateTimeLocal(now),
       });
       await d.entries.update(entryId, { doneAt: undefined }); // another set means the exercise is not done any more
@@ -958,10 +989,12 @@ export function createRepo(d: GymDB) {
     },
     /** One row per logged set, oldest first, for the sets.csv export. */
     async setsCsvRows(): Promise<CsvSet[]> {
-      const [sessions, entries, sets, exercises] = await Promise.all([d.sessions.toArray(), d.entries.toArray(), d.sets.toArray(), d.exercises.toArray()]);
+      const [sessions, entries, sets, exercises, kitRow] = await Promise.all([d.sessions.toArray(), d.entries.toArray(), d.sets.toArray(), d.exercises.toArray(), d.kv.get('cali.kit')]);
       const session = new Map(sessions.map((s) => [s.id, s]));
       const entry = new Map(entries.map((e) => [e.id, e]));
       const name = new Map(exercises.map((e) => [e.id, e.name]));
+      const loadType = new Map(exercises.map((e) => [e.id, e.loadType]));
+      const bandName = new Map(((kitRow?.value as { bands?: { id: string; label: string }[] } | undefined)?.bands ?? []).map((b) => [b.id, b.label]));
       const rows: (CsvSet & { at: string })[] = [];
       for (const s of sets) {
         const e = entry.get(s.entryId);
@@ -981,6 +1014,14 @@ export function createRepo(d: GymDB) {
           metres: s.metres,
           rir: s.rir,
           note: s.note,
+          mode: ses.day === 'cali' ? 'cali' : 'gym',
+          focus: ses.caliFocus,
+          ladder: e.ladderId,
+          addedKg: ses.day === 'cali' && loadType.get(e.exerciseId) === 'bodyweight' ? s.weightKg : null,
+          band: s.band ? bandName.get(s.band) ?? s.band : undefined,
+          formBroke: s.formBroke,
+          gtg: s.gtg,
+          format: ses.day === 'cali' ? ses.format ?? 'straight' : undefined,
         });
       }
       return rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map(({ at: _at, ...r }) => r);
@@ -1054,7 +1095,7 @@ export function createRepo(d: GymDB) {
     // ---------- settings ----------
     async getSettings(): Promise<Settings> {
       const row = await d.kv.get('settings');
-      return { ...DEFAULT_SETTINGS, ...((row?.value as Partial<Settings>) ?? {}) };
+      return mergeSettings(row?.value as Partial<Settings> | undefined);
     },
     async saveSettings(patch: Partial<Settings>): Promise<Settings> {
       const next = { ...(await this.getSettings()), ...patch };
@@ -1134,10 +1175,10 @@ export function createRepo(d: GymDB) {
     // ---------- backup ----------
     async exportBackup(now = new Date()): Promise<BackupFile> {
       const tables = {} as BackupFile['tables'];
-      for (const name of BACKUP_TABLES) tables[name] = (await d[name].toArray()) as unknown as Record<string, unknown>[];
-      // Seed version and the exercise library belong to the app, not to you. The Coach passcode stays on this phone, and
+      for (const name of [...BACKUP_TABLES, ...OPTIONAL_BACKUP_TABLES]) tables[name] = (await d[name].toArray()) as unknown as Record<string, unknown>[];
+      // Seed versions and the exercise library belong to the app, not to you. The Coach passcode stays on this phone, and
       // today's cached review is already in the Coach history.
-      tables.kv = tables.kv.filter((r) => r.key !== 'seedVersion' && !NOT_BACKED_UP.has(r.key as string));
+      tables.kv = tables.kv.filter((r) => !SEED_KEYS.has(r.key as string) && !NOT_BACKED_UP.has(r.key as string));
       const all = await d.exercises.toArray();
       return {
         app: BACKUP_APP,
@@ -1163,10 +1204,13 @@ export function createRepo(d: GymDB) {
       await this.wipe({ keepPhotos: true });
       await d.transaction('rw', d.tables, async () => {
         for (const name of BACKUP_TABLES) await (d[name] as unknown as { bulkPut: (r: unknown[]) => Promise<unknown> }).bulkPut(tables[name]);
+        // Files made before calisthenics have no plans: that reads as no plans.
+        for (const name of OPTIONAL_BACKUP_TABLES) await (d[name] as unknown as { bulkPut: (r: unknown[]) => Promise<unknown> }).bulkPut(tables[name] ?? []);
         if (passcode) await d.kv.put(passcode);
         if (b.customExercises.length) await d.exercises.bulkPut(b.customExercises as unknown as Exercise[]);
       });
       await ensureSeed(d);
+      await ensureCaliSeed(d);
       for (const o of b.seedOverrides) {
         await d.exercises.update(o.id, { hidden: o.hidden ?? false, repRangeOverride: o.repRangeOverride });
       }
@@ -1181,6 +1225,7 @@ export function createRepo(d: GymDB) {
         for (const t of d.tables) if (!(opts.keepPhotos && t.name === 'progressPhotos')) await t.clear();
       });
       await ensureSeed(d);
+      await ensureCaliSeed(d);
     },
   };
 }

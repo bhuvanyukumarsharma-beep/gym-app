@@ -40,7 +40,7 @@ describe('the weekly report for a full week of the fixture month (worked out by 
   it('counts workouts by day type', () => {
     expect(r.weekEnd).toBe('2026-11-08');
     expect(r.isCurrent).toBe(false);
-    expect(r.sessions).toEqual({ push: 1, pull: 1, legs: 1, other: 0, total: 3, deload: 0 });
+    expect(r.sessions).toEqual({ push: 1, pull: 1, legs: 1, other: 0, cali: 0, total: 3, deload: 0 });
   });
   it('has the exact effective sets for every one of the 23 regions', () => {
     expect(r.regions).toHaveLength(23);

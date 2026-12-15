@@ -17,7 +17,7 @@ import { muscleLabel } from '@/data/seed';
 import type { JointId } from '@/types';
 import { bodyweightOn, latestBodyweight } from '@/domain/body';
 import { formatDateLong, formatDuration, formatSet, formatVolume, prBadge, timeOf } from '@/domain/format';
-import { sessionStats } from '@/domain/session';
+import { isDay, sessionStats } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
 
 /** After you finish, and when you open an old workout from History. */
@@ -70,7 +70,7 @@ export function SummaryScreen() {
 
       <section className="px-4 pt-4">
         <div className="flex items-center gap-3">
-          {session.day !== 'other' && <div className="w-16"><DayDisc day={session.day} /></div>}
+          {isDay(session.day) && <div className="w-16"><DayDisc day={session.day} /></div>}
           <div className="grid flex-1 grid-cols-2 gap-2">
             <Tile label="Time" value={duration} />
             <Tile label="Exercises" value={String(stats.exercises)} />

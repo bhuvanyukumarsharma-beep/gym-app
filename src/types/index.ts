@@ -16,7 +16,8 @@ export type LoadType = 'total' | 'per_hand' | 'bodyweight' | 'assisted' | 'band'
 export type Measure = 'reps' | 'time_s' | 'distance_m';
 export type Day = 'push' | 'pull' | 'legs';
 export type ExerciseDay = Day | 'core';
-export type SessionDay = Day | 'other';
+/** 'cali' = a calisthenics session (calisthenics spec 2.3); what kind it was is in `Session.caliFocus`. */
+export type SessionDay = Day | 'other' | 'cali';
 export type IsoDate = string; // '2026-11-11'
 export type IsoDateTime = string; // '2026-11-11T18:40:00+05:30'
 
@@ -47,6 +48,10 @@ export interface Exercise {
   hidden: boolean;
   repRangeOverride?: { min: number; max: number };
   updatedAt?: IsoDateTime;
+  /** Where the exercise appears: gym, calisthenics or both. Absent = gym. */
+  discipline?: Discipline;
+  /** Calisthenics details (family, difficulty, kit needed, cues). On calisthenics and shared exercises. */
+  cali?: CaliMeta;
 }
 
 export interface MuscleRegion {
@@ -97,6 +102,23 @@ export interface Settings {
   photoIntervalWeeks?: number;
   /** Coach (M11): ask for a review once, automatically, after you finish a workout. Off by default; needs the Coach on. */
   coachAfterWorkout?: boolean;
+  /** Gym, Calisthenics or Both (calisthenics spec 2.1). Unset on a fresh install until the welcome flow. */
+  trainingMode?: TrainingMode;
+  /** With Both: the side Home showed last. */
+  homeMode?: 'gym' | 'cali';
+  /** Calisthenics settings (calisthenics spec 17.3). Read through getSettings, which fills in missing fields. */
+  cali?: CaliSettings;
+}
+
+export interface CaliSettings {
+  showAdvanced: boolean;
+  holdCount: 'up' | 'down';
+  /** Count-in before a hold starts: 0, 3 or 5 seconds. */
+  countInS: number;
+  sounds: boolean;
+  vibration: boolean;
+  pairRest: 'half' | 'full';
+  retest: 'block' | '6w' | 'off';
 }
 
 /** A finding from the rule engine, kept so it can be shown, dismissed and snoozed. Derived: never exported in a backup. */
@@ -130,6 +152,21 @@ export interface Session {
   status: 'active' | 'finished';
   isDeload: boolean;
   notes?: string;
+  // ---- calisthenics (calisthenics spec 18.2); none of these is indexed ----
+  caliFocus?: CaliFocus;
+  /** Absent = 'straight'. */
+  format?: SessionFormat;
+  planId?: string;
+  /** The plan session this was: 'A', 'UB', … */
+  planSessionKey?: string;
+  blockNumber?: number;
+  /** 1–4. */
+  blockWeek?: number;
+  /** Exercise ids ticked in the warm-up card. */
+  warmupDone?: string[];
+  cooldownDone?: string[];
+  amrapRounds?: number;
+  amrapExtraReps?: number;
 }
 
 export interface Entry {
@@ -142,6 +179,17 @@ export interface Entry {
   swappedFromId?: string;
   /** When you tapped "Done · next exercise". Cleared if you log another set. Not indexed, so no migration. */
   doneAt?: IsoDateTime;
+  // ---- calisthenics (calisthenics spec 18.2) ----
+  /** The plan slot, for example 'A1'. */
+  slotKey?: string;
+  /** Pair letter, for example 'A'. */
+  group?: string;
+  ladderId?: string;
+  testId?: string;
+  /** What was asked for, frozen when the workout finishes (calisthenics spec 18.3). */
+  prescription?: PrescriptionSnapshot;
+  /** On the "finish with" part of a transition: the id of the main entry. */
+  transitionOf?: string;
 }
 
 export interface SetRow {
@@ -158,6 +206,13 @@ export interface SetRow {
   rir?: number;
   note?: string;
   completedAt: IsoDateTime;
+  // ---- calisthenics (calisthenics logic 6.1) ----
+  /** "Form broke down". Absent = clean. */
+  formBroke?: boolean;
+  /** Band id from the kit, for band-assisted sets. */
+  band?: string;
+  /** A greasing-the-groove practice set. */
+  gtg?: boolean;
 }
 
 export type FeltLevel = 1 | 2;
@@ -216,6 +271,11 @@ export interface EntryStat {
   /** Best reps at each load, keyed by the load in kg. Needed for the "most reps at this load" record. Our addition to the spec. */
   bestRepsByLoad: Record<string, number>;
   prFlags: PrFlag[];
+  /**
+   * Sets as they count for muscle volume, when that differs from workingSets: GTG sets 0, sets in a circuit, EMOM or AMRAP 0.5,
+   * mobility 0 (calisthenics logic 7.1). Absent = the same as workingSets, which is every gym workout.
+   */
+  volumeSets?: number;
 }
 
 /** One row per day. Weight is saved after a workout (M1.5b); the measurements arrive in M4. */
@@ -245,3 +305,248 @@ export interface KV {
   key: string;
   value: unknown;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Calisthenics (docs/calisthenics/SPEC.md 18). Ladders, tests, goals and templates are seed data, read at runtime
+// (src/data/caliSeed.ts); only plans and your own choices (kit, overrides) are stored.
+
+export type TrainingMode = 'gym' | 'cali' | 'both';
+export type Discipline = 'gym' | 'cali' | 'both';
+export type CaliFocus =
+  | 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs' | 'core' | 'skill'
+  | 'conditioning' | 'test' | 'gtg' | 'custom';
+export type CaliFamily =
+  | 'push_horizontal' | 'push_vertical' | 'dip'
+  | 'pull_vertical' | 'pull_horizontal' | 'muscle_up'
+  | 'squat' | 'hinge' | 'hamstring' | 'calf'
+  | 'core_anti_extension' | 'core_flexion' | 'core_lateral' | 'core_compression'
+  | 'skill_handstand' | 'skill_planche' | 'skill_front_lever' | 'skill_back_lever' | 'skill_flag'
+  | 'conditioning' | 'mobility';
+export type CaliArea = 'push' | 'pull' | 'legs' | 'core' | 'skill';
+export type KitItemId =
+  | 'floor' | 'wall' | 'raised_surface' | 'pullup_bar' | 'dip_bars' | 'low_bar' | 'rings'
+  | 'parallettes' | 'bands' | 'added_weight' | 'ab_wheel' | 'foot_anchor' | 'slider' | 'vertical_pole';
+export type SessionFormat = 'straight' | 'pairs' | 'circuit' | 'emom' | 'amrap' | 'tabata';
+export type TrainingLevel = 'beginner' | 'intermediate' | 'advanced';
+
+export interface KitState {
+  /** 'floor' is always treated as present. */
+  items: KitItemId[];
+  /** Ordered from most help to least help. */
+  bands: { id: string; label: string }[];
+  addedWeightsKg: number[];
+}
+
+export interface TestResult {
+  testId: string;
+  date: IsoDate;
+  sessionId: string;
+  /** Reps or seconds; for highest_step tests, the reps done on the reached step. */
+  value: number;
+  /** highest_step tests only. */
+  stepExerciseId?: string;
+}
+
+export interface CaliMeta {
+  family: CaliFamily;
+  /** 1 (easiest) to 10 (elite): sorting, swap distance and the advanced filter only. */
+  difficulty: number;
+  /** All-of groups, each an any-of list. */
+  needs: KitItemId[][];
+  wristLoad: 'low' | 'medium' | 'high';
+  addLoadOk: boolean;
+  gtgOk: boolean;
+  skill: boolean;
+  tempo?: string;
+  coaching: string[];
+  mistakes: string[];
+}
+
+export type StepStage = 'foundation' | 'beginner' | 'intermediate' | 'advanced' | 'elite';
+export interface LadderStep {
+  exerciseId: string;
+  stage: StepStage;
+  range: { min: number; max: number; unit: 'reps' | 's' };
+  standard: { sets: number; value: number; sessions: number; perSide?: boolean };
+  alts?: string[];
+  note?: string;
+}
+export interface Prerequisite {
+  label: string;
+  fromStep?: string;
+  anyOf: ({ test: string; min: number } | { step: string })[];
+}
+export type PlacementRule =
+  | { test: string; min: number; step: string }
+  | { test: string; max: number; step: string }
+  | { test: string; step: '@result' }
+  | { test: string; stepAtLeast: string; step: string }
+  | { test: string; step: string };
+export interface Ladder {
+  id: string;
+  name: string;
+  area: CaliArea;
+  family: CaliFamily;
+  kind: 'strength' | 'skill';
+  goal: string;
+  advanced: boolean;
+  afterTop: 'add_load' | 'more_reps' | 'more_time' | 'none';
+  prerequisites: Prerequisite[];
+  placement: PlacementRule[];
+  note?: string;
+  steps: LadderStep[];
+}
+export interface LevelTest {
+  id: string;
+  name: string;
+  area: CaliArea;
+  exerciseId: string | null;
+  kind: 'max_reps' | 'max_hold' | 'highest_step';
+  unit: 'reps' | 's' | 'step';
+  needs: KitItemId[][];
+  optional: boolean;
+  showIf?: string;
+  protocol: string[];
+  levels?: number[];
+  ladderId?: string;
+  stepLevels?: Record<string, number>;
+}
+export interface Goal {
+  id: string;
+  label: string;
+  blurb: string;
+  skillLadder: string | null;
+  emphasis: string[];
+  gtgExercise?: string;
+  rangeBias: 'low' | 'mid' | 'high';
+  templates: Record<'2' | '3' | '4' | '5' | '6', string>;
+}
+/** One place in a plan session (calisthenics logic 10.2). */
+export interface TemplateSlot {
+  key: string;
+  role: 'skill' | 'strength' | 'accessory' | 'core' | 'conditioning' | 'mobility';
+  /** First usable ladder wins. */
+  choose?: string[];
+  exercise?: string;
+  goalSkill?: boolean;
+  /** A step relative to the working step of a ladder ('@goalSkill' = the goal's skill ladder). */
+  support?: { ladder: string; offset: number };
+  fallback?: string[];
+  sets: Record<TrainingLevel, number>;
+  pair?: string;
+  restS: number;
+  optional?: boolean;
+  note?: string;
+}
+export interface TemplateSession {
+  key: string;
+  name: string;
+  focus: CaliFocus;
+  slots: TemplateSlot[];
+  format?: { type: SessionFormat; rounds?: Record<TrainingLevel, number>; minutes?: Record<TrainingLevel, number>; restBetweenRoundsS?: number };
+}
+export interface PlanTemplate {
+  id: string;
+  name: string;
+  blurb: string;
+  days: number[];
+  levels: TrainingLevel[];
+  rotation: string[];
+  sessions: TemplateSession[];
+  extends?: string;
+  addon?: boolean;
+  forMode?: 'both';
+  requiresNo?: KitItemId[];
+}
+export interface WarmupItem {
+  exerciseId: string;
+  amount: number;
+  unit: 'reps' | 's';
+  perSide?: boolean;
+  ifKit?: KitItemId;
+}
+export interface WarmupBlock {
+  id: string;
+  name: string;
+  /** Always included. */
+  always?: boolean;
+  /** When to include it: 'anyWristLoad:medium', 'anyFamily:dip,push_vertical,…' or 'anyArea:legs'. */
+  when?: string;
+  items: WarmupItem[];
+}
+export interface KitItem {
+  id: KitItemId;
+  label: string;
+  hint: string;
+  /** The equipment drawing to show. */
+  apparatus: string;
+  always: boolean;
+  defaultOn?: boolean;
+}
+export interface CaliSeed {
+  caliSeedVersion: number;
+  generatedOn: string;
+  newPatterns: string[];
+  newApparatus: { id: string; name: string; where: string; setup: string }[];
+  kit: KitItem[];
+  levelNames: string[];
+  exercises: Exercise[];
+  overlays: { id: string; discipline: Discipline; cali: CaliMeta }[];
+  ladders: Ladder[];
+  tests: LevelTest[];
+  goals: Goal[];
+  templates: PlanTemplate[];
+  warmups: WarmupBlock[];
+  cooldown: WarmupItem[];
+  glossary: { term: string; plain: string }[];
+}
+
+/** What a plan or free session asked for one exercise, kept on the entry so History shows it (calisthenics spec 18.3). */
+export interface PrescriptionSnapshot {
+  ruleId: string;
+  sets: number;
+  unit: 'reps' | 's';
+  range: { min: number; max: number };
+  targets: number[];
+  addedKg?: number;
+  band?: string;
+  tempo?: string;
+  restS: number;
+  why: string[];
+}
+
+/** A person's programme (calisthenics spec 18.4). Stored in the `plans` table; only one is active at a time. */
+export interface Plan {
+  id: string;
+  name: string;
+  goalId: string;
+  templateId: string;
+  daysPerWeek: number;
+  minutes: number;
+  /** 1 = Monday … 7 = Sunday. */
+  preferredDays: number[];
+  status: 'active' | 'archived';
+  createdAt: IsoDateTime;
+  updatedAt: IsoDateTime;
+  /** Starts at 1. */
+  blockNumber: number;
+  /** A Monday. */
+  blockStartedOn: IsoDate;
+  customSessions?: TemplateSession[];
+  customRotation?: string[];
+  /** Adds the skill_addon rotation. */
+  skillPractice: boolean;
+  archivedAt?: IsoDateTime;
+}
+
+/** kv `cali.stepOverrides`: "Set my step", per ladder. */
+export type StepOverrides = Record<string, { exerciseId: string; setAt: IsoDateTime }>;
+/** kv `cali.prereqOverrides`: per ladder, when you chose to unlock it anyway. */
+export type PrereqOverrides = Record<string, IsoDateTime>;
+/** kv `cali.ladderEdits`: your own steps inserted into a ladder, and steps you hid. */
+export type LadderEdits = Record<
+  string,
+  { insert: { exerciseId: string; afterStep: string; range: LadderStep['range']; standard: LadderStep['standard'] }[]; hide: string[] }
+>;
+/** kv `cali.gtg`. */
+export type GtgSetup = { exerciseId: string; setSize: number; dailySets: number; on: boolean } | null;

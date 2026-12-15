@@ -1,6 +1,9 @@
 // Every threshold and label lives here. Domain code imports from this file; nothing else hard-codes numbers.
 import type { Day, Equipment, SessionDay, ExerciseDay, MuscleId } from '@/types';
 
+// Calisthenics thresholds live in their own file; they are part of this one.
+export * from './cali/constants';
+
 /** Epley estimate is only trusted up to this many reps (reps + reps-in-reserve). Source: docs/logic.md section 3. */
 export const E1RM_MAX_REPS = 10;
 /** Does a drop set count as a set for effective sets and the set totals? Drop sets always add volume (docs/logic.md 6). */
@@ -56,6 +59,7 @@ export const DAY_LABEL: Record<SessionDay | ExerciseDay, string> = {
   legs: 'Legs',
   core: 'Core',
   other: 'Other',
+  cali: 'Calisthenics',
 };
 
 export const DAY_BLURB: Record<Day, string> = {

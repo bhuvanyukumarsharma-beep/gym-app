@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { GymDB } from '@/data/db';
 import { createRepo, type Repo } from '@/data/repo';
 import { SEED } from '@/data/seed';
+import { CALI_SEED } from '@/data/caliSeed';
 
 let n = 0;
 let db: GymDB;
@@ -18,14 +19,14 @@ const at = (h: number, m = 0, day = 11) => new Date(2026, 10, day, h, m);
 
 describe('library', () => {
   it('loads all exercises once and keeps your own choices on re-seed', async () => {
-    expect(await db.exercises.count()).toBe(SEED.exercises.length);
+    expect(await db.exercises.count()).toBe(SEED.exercises.length + CALI_SEED.exercises.length);
     await db.exercises.update('pec_deck', { hidden: true, repRangeOverride: { min: 10, max: 15 } });
     await db.kv.delete('seedVersion');
     await repo.init();
     const e = await db.exercises.get('pec_deck');
     expect(e?.hidden).toBe(true);
     expect(e?.repRangeOverride).toEqual({ min: 10, max: 15 });
-    expect(await db.exercises.count()).toBe(SEED.exercises.length);
+    expect(await db.exercises.count()).toBe(SEED.exercises.length + CALI_SEED.exercises.length);
   });
 });
 
@@ -185,7 +186,7 @@ describe('backup', () => {
     expect((await repo2.getNote('barbell_bench_press'))?.formNote).toBe('pause on chest');
     expect((await repo2.getSettings()).theme).toBe('light');
     expect((await db2.exercises.get('pec_deck'))?.hidden).toBe(true);
-    expect(await db2.exercises.count()).toBe(SEED.exercises.length);
+    expect(await db2.exercises.count()).toBe(SEED.exercises.length + CALI_SEED.exercises.length);
   });
 
   it('refuses a bad file and leaves your data alone', async () => {
@@ -201,6 +202,6 @@ describe('backup', () => {
     await repo.startSession('push', ['pec_deck'], at(9));
     await repo.wipe();
     expect(await db.sessions.count()).toBe(0);
-    expect(await db.exercises.count()).toBe(SEED.exercises.length);
+    expect(await db.exercises.count()).toBe(SEED.exercises.length + CALI_SEED.exercises.length);
   });
 });

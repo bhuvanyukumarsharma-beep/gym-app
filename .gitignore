@@ -13,3 +13,6 @@ test-results
 .env.*
 !.env.example
 .netlify/
+
+# Gym walkthrough baseline screenshots (calisthenics C0): kept locally, not committed
+tests/baseline/gym/

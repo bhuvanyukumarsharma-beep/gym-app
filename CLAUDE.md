@@ -27,20 +27,36 @@ A personal, phone-first gym progress tracker (Push / Pull / Legs, kg, one user, 
 - Done (M9): `components/movement/` (`figure.ts` geometry, `patterns.tsx` the 43 patterns + `other`, `pictograms.tsx` `MovementPictogram`, `PatternPicker`), a "How it moves" tile on the info sheet and in the logger, a movement picker on the custom exercise form (`iconKey` = `equipment.pattern`). Review all 44 with `npx tsx scripts/contact-sheet.tsx light movement`. 635 tests.
 - Done (M10): speed with 750 workouts (`scripts/perf-big.mjs`; stats version 2 with `totalSets`; shared `useProgressInputs`; History and Feed show the newest part first), accessibility (`scripts/a11y.mjs`, `scripts/check-contrast.mjs`), offline (`scripts/offline.mjs`), Lighthouse, sub-path build, version 1.0.0 in Settings → About, `docs/DEPLOY.md`. 636 tests.
 - Done (M11): optional AI Coach (Gemini), off by default. `domain/coach.ts` (`buildCoachPayload`, one-review-a-day rules, messages), `domain/coachSchema.ts` (payload and reply types, the validators and reply schema shared with the function), `domain/coachPrompt.ts`, `data/coachClient.ts` (the only Coach `fetch`), `state/coach.ts`, Settings → Coach, Home Coach card, `/coach`. Server: `netlify/functions/coach.mts` + `netlify/lib/` (passcode, 40 KB, validation, daily limit in Netlify Blobs failing closed, Interactions API with `store: false`). `netlify.toml`, `.env.example`, `npm run check:secrets`. Deploy with the Netlify CLI (`docs/DEPLOY.md`), details in `docs/COACH.md`. 720 tests.
-- Next: nothing planned. What is left are the phone-only checks in `docs/PROGRESS.md` Known issues, and the first real Coach review on the phone (the user tests the real key).
+- Calisthenics: brief in `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`, spec and logic in `docs/calisthenics/` (code map: `docs/calisthenics/CODE-MAP.md`). Slash command `/cmilestone C<n>`.
+- Done (C0): foundations, nothing visible. `SessionDay` gains `'cali'` (gym screens use `isDay`), calisthenics types, seed `src/data/seed/calisthenics.json` + `data/caliSeed.ts` (`ensureCaliSeed`), `npm run check:cali-seed` (`data/caliSeedCheck.ts`), Dexie version 3 (`plans`), `repo.cali` (`data/caliRepo.ts`), backup and CSV fields, volume weights (`domain/cali/volume.ts` → `EntryStat.volumeSets`), `domain/cali/constants.ts`, 7 apparatus entries with borrowed drawings, fixtures in `tests/fixtures/cali/`, gym regression test `tests/cali/gymRegression.test.ts`, gym screenshots in `tests/baseline/gym/` (not in git). 765 tests.
+- Next: calisthenics C1. Also still open: the phone-only checks in `docs/PROGRESS.md` Known issues, and the first real Coach review on the phone (the user tests the real key).
 - Update this section and `docs/PROGRESS.md` at the end of every milestone.
 
 ## Rules
 - Stack: React 19 + TypeScript + Vite + Tailwind CSS v4 + React Router + Dexie + Zustand + vite-plugin-pwa. Recharts is installed (M4); charts live in `src/components/charts/` and screens never import it directly. The body map shapes came from react-body-highlighter (MIT, licence in public/licenses/); it is not a dependency. Ask before adding any other library. `fflate` (photo zip) was approved in M8. `@netlify/blobs` (the Coach's daily counter, used by the server function only, never in the app bundle) was approved in M11.
 - Layers: `screens/` → `data/hooks.ts` and `state/` → `data/repo.ts` → Dexie. Any layer may import the pure `domain/`; `domain/` imports only `types/`.
   - `src/domain/` is pure TypeScript: no React, no Dexie, no `Date.now()` (pass the time in). Every function there has unit tests in `tests/`.
-  - `src/data/repo.ts` is the only place that talks to Dexie. Screens use `src/data/hooks.ts`.
+  - `src/data/repo.ts` is the only place that talks to Dexie (with `caliRepo.ts`, which it builds as `repo.cali`, and the seed loaders). Screens use `src/data/hooks.ts`.
 - Every threshold lives in `src/domain/constants.ts`.
 - All weights are kg numbers. Format numbers only in components or `domain/format.ts`.
 - Mobile first: design for 390 × 844, tap targets at least 48 px, main controls in the lower half of the screen.
 - Never delete user data without a confirmation dialog. Schema changes use a new Dexie version with an upgrade function; never edit version 1.
 - `crypto.randomUUID` is not available over plain http on a phone. Use `newId()` from `src/domain/time.ts`.
 - Only ticked sets are stored. A workout with no sets is discarded on Finish.
+
+## Calisthenics: rules that never bend (brief 3.2, short form)
+1. The gym side does not change unless a milestone says so; `tests/cali/gymRegression.test.ts` and the baseline screenshots enforce it.
+2. Calisthenics workouts are `day: 'cali'` (+ `caliFocus`). Handle `'cali'` deliberately wherever days are read or mapped. No separate mode field.
+3. Seed data (ladders, tests, goals, templates, warm-ups, kit) is read-only, from `data/caliSeed.ts` at runtime. Only your choices go in IndexedDB (`plans`, `kv` `cali.*`).
+4. Dexie version 3 (`plans`) was the one new version. Any other table or index: ask first.
+5. Backup stays `backupVersion: 1` and keeps importing older files.
+6. Prescription and ladder logic is pure (`src/domain/cali/`), takes `today`/`now`, and is tested with LOGIC 14's worked examples.
+7. Added load reuses `computeTarget` / `nextLoad`. No second load ladder.
+8. Shared analytics stay shared (heat map, weekly sets, pain, records), extended through LOGIC 7.1 and 8.
+9. The Coach stays owner-only; no calisthenics milestone adds a network request.
+10. Safety copy is used exactly as LOGIC 12.1 and SPEC 20.2 give it.
+11. No exercise outside the seed is added in code; propose missing ones in the report.
+12. Copy says "you", never the owner's name; a fresh install shows no owner data and production never seeds sample data.
 
 ## The Coach (M11): rules that never bend
 - **The Gemini key is never in the client.** Not in the repo, the bundle, `dist/`, `localStorage`, IndexedDB, backups or logs. Only the Netlify function reads it, from `process.env.GEMINI_API_KEY`. `npm run check:secrets` must pass on the repo and `dist/`. Tests never call Gemini and never need a key.

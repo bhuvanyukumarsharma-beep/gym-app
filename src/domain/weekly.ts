@@ -37,7 +37,8 @@ export interface WeeklyReport {
   weekEnd: IsoDate;
   /** The week still in progress. */
   isCurrent: boolean;
-  sessions: { push: number; pull: number; legs: number; other: number; total: number; deload: number };
+  /** `cali` = calisthenics workouts; `total` counts both kinds. */
+  sessions: { push: number; pull: number; legs: number; other: number; cali: number; total: number; deload: number };
   regions: ReportRegion[];
   levels: Record<MuscleId, HeatLevel>;
   /** Up to 3 exercises done this week whose estimated 1RM line is rising fastest. */
@@ -60,7 +61,7 @@ export function buildWeeklyReport(input: ReportInput, weekStart: IsoDate): Weekl
   const thisMonday = weekStartMonday(input.today);
   const inWeek = <T extends { date: IsoDate }>(x: T) => x.date >= weekStart && x.date <= weekEnd;
 
-  const sessions = { push: 0, pull: 0, legs: 0, other: 0, total: 0, deload: 0 };
+  const sessions = { push: 0, pull: 0, legs: 0, other: 0, cali: 0, total: 0, deload: 0 };
   for (const s of input.sessions.filter(inWeek)) {
     sessions[s.day]++;
     sessions.total++;

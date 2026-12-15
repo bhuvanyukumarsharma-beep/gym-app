@@ -14,9 +14,28 @@ export interface CsvSet {
   metres?: number | null;
   rir?: number | null;
   note?: string;
+  // ---- calisthenics columns (calisthenics spec 18.7), appended so older spreadsheets still line up ----
+  /** 'gym' or 'cali'. */
+  mode?: string;
+  /** The calisthenics focus: push, skill, test, gtg… */
+  focus?: string;
+  ladder?: string;
+  /** Added weight on a bodyweight calisthenics exercise. */
+  addedKg?: number | null;
+  /** The band's name. */
+  band?: string;
+  formBroke?: boolean;
+  gtg?: boolean;
+  /** straight, pairs, circuit, emom, amrap or tabata. */
+  format?: string;
 }
 
-export const CSV_HEADER = ['date', 'day', 'exercise', 'set', 'type', 'side', 'weight_kg', 'reps', 'seconds', 'metres', 'rir', 'note'] as const;
+export const CSV_HEADER = [
+  'date', 'day', 'exercise', 'set', 'type', 'side', 'weight_kg', 'reps', 'seconds', 'metres', 'rir', 'note',
+  'mode', 'focus', 'ladder', 'added_kg', 'band', 'form_broke', 'gtg', 'format',
+] as const;
+
+const yes = (b: boolean | undefined) => (b ? 'yes' : '');
 
 /**
  * One CSV field: quoted when it holds a comma, a quote, a line break or edge spaces (quotes doubled). Text that a spreadsheet
@@ -47,6 +66,14 @@ export function setsCsv(rows: readonly CsvSet[]): string {
         csvField(r.metres),
         csvField(r.rir),
         csvField(r.note, { text: true }),
+        csvField(r.mode, { text: true }),
+        csvField(r.focus, { text: true }),
+        csvField(r.ladder, { text: true }),
+        csvField(r.addedKg),
+        csvField(r.band, { text: true }),
+        csvField(yes(r.formBroke)),
+        csvField(yes(r.gtg)),
+        csvField(r.format, { text: true }),
       ].join(','),
     );
   }

@@ -9,6 +9,8 @@ export interface Apparatus {
   aka?: string;
   spot: string;
   setup: string;
+  /** Calisthenics equipment (C0): where you find it, from the calisthenics seed. */
+  where?: string;
 }
 
 const list: Apparatus[] = [
@@ -182,10 +184,53 @@ const list: Apparatus[] = [
   { id: 'wrist_roller', name: 'Wrist roller',
     spot: 'A short bar with a rope and a weight plate hanging from it. You twist the bar to wind the rope up.',
     setup: 'Hold it at arm length in front of you and roll the weight up, then down under control.' },
+  // ---- calisthenics (C0; drawings borrow a similar one until C8, see APPARATUS_DRAWING_FALLBACK) ----
+  { id: 'wall', name: 'Wall',
+    spot: 'A flat, solid wall with clear floor space in front of it.',
+    setup: 'Clear pictures, shelves and furniture. Put a folded mat or towel under your head for handstand work.',
+    where: 'Any solid wall with clear floor in front of it.' },
+  { id: 'low_bar', name: 'Low bar',
+    spot: 'A horizontal bar set about hip height, low enough to hang under it with your heels on the floor.',
+    setup: 'Set the bar at about hip height for rows. Lower is harder. Check it is locked before you hang from it.',
+    where: 'A Smith machine or rack at a gym, or a low bar at a park.' },
+  { id: 'rings', name: 'Gymnastic rings',
+    spot: 'Two wooden or plastic rings hanging side by side from adjustable straps.',
+    setup: 'Set both straps to the same length. For dips and support, rings sit at hip height; for hanging work, high enough that your feet clear the floor.',
+    where: 'Hung from a pull-up bar, a beam or a strong tree branch.' },
+  { id: 'parallettes', name: 'Parallettes',
+    spot: 'Two short, low bars standing on feet, like tiny parallel bars that sit on the floor.',
+    setup: 'Place them shoulder-width apart on a non-slip floor. Check they don\'t rock before putting weight on them.',
+    where: 'Home or gym. Push-up handles or two stable blocks also work.' },
+  { id: 'weight_vest', name: 'Weight vest, dip belt or backpack',
+    spot: 'A vest with weight pockets, a belt with a chain for plates, or a backpack loaded with books or bottles.',
+    setup: 'Pack the weight close to your back and strap it tight so it doesn\'t swing. Weigh it once and write the number down.',
+    where: 'Home or gym.' },
+  { id: 'slider', name: 'Sliders or towel',
+    spot: 'Flat discs that slide across the floor under your hands or feet. A folded towel does the same on a smooth floor.',
+    setup: 'Use furniture sliders on carpet, or a folded towel on a tiled or wooden floor.',
+    where: 'Any smooth floor.' },
+  { id: 'vertical_pole', name: 'Vertical pole or stall bars',
+    spot: 'An upright steel pole fixed at the floor and overhead, or a wall of wooden rungs (stall bars).',
+    setup: 'Use only a pole fixed at both ends. Grip with the top hand pulling and the bottom hand pushing.',
+    where: 'Outdoor workout parks, some gyms.' },
 ];
 
 export const APPARATUS: Record<string, Apparatus> = Object.fromEntries(list.map((a) => [a.id, a]));
 export const APPARATUS_IDS = list.map((a) => a.id);
+/** Equipment only calisthenics uses (C0). Kept out of the gym's machine picker. */
+export const CALI_APPARATUS_IDS: readonly string[] = ['wall', 'low_bar', 'rings', 'parallettes', 'weight_vest', 'slider', 'vertical_pole'];
+export const GYM_APPARATUS_IDS = APPARATUS_IDS.filter((id) => !CALI_APPARATUS_IDS.includes(id));
+
+/** Calisthenics equipment drawn with an existing drawing until its own drawing comes (C8). Key = new id, value = drawing to borrow. */
+export const APPARATUS_DRAWING_FALLBACK: Readonly<Record<string, string>> = {
+  wall: 'floor_mat',
+  low_bar: 'squat_rack',
+  rings: 'pullup_bar',
+  parallettes: 'floor_mat',
+  weight_vest: 'plates',
+  slider: 'floor_mat',
+  vertical_pole: 'pullup_bar',
+};
 
 export function getApparatus(id: string): Apparatus {
   return (

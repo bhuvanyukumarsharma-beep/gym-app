@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { EquipmentGraphic } from './equipment/EquipmentGraphic';
 import { IconClose, IconPlus } from './ui/Icons';
 import { Sheet } from './ui/Sheet';
-import { APPARATUS, APPARATUS_IDS, getApparatus } from '@/data/apparatus';
+import { APPARATUS, GYM_APPARATUS_IDS, getApparatus } from '@/data/apparatus';
 import type { ApparatusId, ExerciseDay } from '@/types';
 
 interface Props {
@@ -21,7 +21,7 @@ export function MachinePicker({ value, onChange, day, error }: Props) {
 
   const grid = (selected: (id: string) => boolean, onPick: (id: string) => void) => (
     <ul className="grid grid-cols-3 gap-2">
-      {APPARATUS_IDS.map((id) => (
+      {GYM_APPARATUS_IDS.map((id) => (
         <li key={id}>
           <button
             onClick={() => onPick(id)}

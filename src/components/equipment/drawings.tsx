@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { APPARATUS_DRAWING_FALLBACK } from '@/data/apparatus';
 
 // Original line drawings, 120 x 90 viewBox, side or front view, one per apparatus id.
 // Style grammar: .f = frame, .t = thin detail, .pad = padding, .wt = weights (tinted by the day colour),
@@ -669,3 +670,6 @@ export const DRAWINGS: Record<string, Drawing> = {
     ),
   },
 };
+
+// Calisthenics equipment borrows a similar drawing until its own comes in C8.
+for (const [id, from] of Object.entries(APPARATUS_DRAWING_FALLBACK)) DRAWINGS[id] ??= DRAWINGS[from];

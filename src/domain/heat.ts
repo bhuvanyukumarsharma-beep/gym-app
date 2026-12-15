@@ -1,5 +1,6 @@
 import { FELT_HIGH_PCT, FELT_LOW_PCT, HEAT_WINDOW_DAYS, PAIN_RECURRING_MARKS } from './constants';
 import { addDays, weekStartMonday } from './chart';
+import { volumeSetsOf } from './calc';
 import type { HeatLevel } from './bodymap';
 import type { EntryStat, Exercise, FeltMark, IsoDate, MuscleId, MuscleRegion, PainMark } from '@/types';
 
@@ -28,7 +29,7 @@ export function weekWindow(week: HeatWeek, today: IsoDate): Window {
 }
 
 type ExMuscles = Pick<Exercise, 'primary' | 'secondary'>;
-type StatLike = Pick<EntryStat, 'date' | 'exerciseId' | 'workingSets'>;
+type StatLike = Pick<EntryStat, 'date' | 'exerciseId' | 'workingSets' | 'volumeSets'>;
 
 /** Effective sets per muscle (primary 1, secondary 0.5) for stats dated within the window, divided by its divisor. */
 /** Per exercise: your own muscle split, from "Count volume by what I feel". Exercises not in the map use the database split. */
@@ -40,13 +41,14 @@ export function weeklySetsByMuscle(stats: readonly StatLike[], exById: ReadonlyM
     if (s.date < w.from || s.date > w.to) continue;
     const ex = exById.get(s.exerciseId);
     if (!ex) continue;
+    const n = volumeSetsOf(s);
     const mine = personal?.get(s.exerciseId);
     if (mine) {
-      for (const [m, share] of Object.entries(mine) as [MuscleId, number][]) out[m] = (out[m] ?? 0) + s.workingSets * share;
+      for (const [m, share] of Object.entries(mine) as [MuscleId, number][]) out[m] = (out[m] ?? 0) + n * share;
       continue;
     }
-    for (const m of ex.primary) out[m] = (out[m] ?? 0) + s.workingSets;
-    for (const m of ex.secondary) out[m] = (out[m] ?? 0) + s.workingSets * 0.5;
+    for (const m of ex.primary) out[m] = (out[m] ?? 0) + n;
+    for (const m of ex.secondary) out[m] = (out[m] ?? 0) + n * 0.5;
   }
   if (w.divisor !== 1) for (const m of Object.keys(out) as MuscleId[]) out[m] = (out[m] as number) / w.divisor;
   return out;

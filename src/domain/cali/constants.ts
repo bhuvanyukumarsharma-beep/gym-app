@@ -1,0 +1,63 @@
+// Every calisthenics threshold (docs/calisthenics/LOGIC.md 13), re-exported from domain/constants.ts.
+// The existing PAIN_AVOID_DAYS (14) and SWAP_RESULTS (3) are shared with the gym side and stay in constants.ts.
+
+/** A step becomes the working step once it has this many working sets in the window below (logic 4.1). */
+export const CALI_MIN_SETS_FOR_STEP = 2;
+export const CALI_CURRENT_STEP_WINDOW_DAYS = 28;
+/** Graduation looks at the last this-many sessions of a step (logic 4.2)... */
+export const CALI_GRAD_WINDOW_SESSIONS = 3;
+/** ...and needs this many to qualify, unless the seed step says otherwise. */
+export const CALI_GRAD_SESSIONS_DEFAULT = 2;
+/** A transition (old step finishing a new one) lasts at most this many sessions (logic 5.3 R3). */
+export const CALI_TRANSITION_MAX_SESSIONS = 4;
+/** Below the range this many sessions running: step down (logic 5.3 R5). */
+export const CALI_BELOW_RANGE_SESSIONS = 2;
+/** Form broke on at least this share of sets: hold the target (logic 5.3 R6). */
+export const CALI_FORM_BROKE_SHARE = 0.5;
+/** Progress steps (logic 5.4.1): one rep, or for holds 10 % of the time, between 2 and 5 seconds. */
+export const CALI_REP_STEP = 1;
+export const CALI_HOLD_STEP_S = 2;
+export const CALI_HOLD_STEP_PCT = 0.1;
+export const CALI_HOLD_STEP_MAX_S = 5;
+/** Past the top step (logic 5.4.2): the range grows by these factors. */
+export const CALI_AFTER_TOP_REPS_FACTOR = 1.5;
+export const CALI_AFTER_TOP_HOLD_FACTOR = 2;
+/** First added load: this share of body weight, rounded to what you have (logic 5.5). */
+export const CALI_ADDED_LOAD_START_PCT = 0.05;
+/** Sets for an exercise in a free workout (logic 5.7). */
+export const CALI_FREE_SETS = 3;
+/** Deload week: sets × this, rounded (logic 5.2). */
+export const CALI_DELOAD_SET_FACTOR = 0.6;
+/** Hold timer count-in, seconds (logic 6.3). */
+export const CALI_HOLD_COUNTDOWN_S = 3;
+/** How sets count for muscle volume (logic 7.1). */
+export const CALI_GTG_SET_WEIGHT = 0;
+export const CALI_CONDITIONING_SET_WEIGHT = 0.5;
+export const CALI_MOBILITY_SET_WEIGHT = 0;
+/** Rest between level test sets, seconds (logic 9.3). */
+export const CALI_TEST_REST_S = 180;
+/** A retest is due this many days after the last test (logic 9.7). */
+export const CALI_RETEST_DAYS = 28;
+/** Session estimates (logic 10.4). */
+export const CALI_SECONDS_PER_REP = 3;
+export const CALI_SETUP_S_PER_SLOT = 30;
+export const CALI_WARMUP_MIN = 6;
+export const CALI_SESSION_MINUTES = [20, 30, 45, 60, 75] as const;
+/** Blocks (logic 10.6): four weeks, the fourth a deload with a retest. */
+export const CALI_BLOCK_WEEKS = 4;
+export const CALI_DELOAD_WEEK = 4;
+/** Coming back (logic 10.7). */
+export const CALI_WELCOME_BACK_DAYS = 10;
+export const CALI_LONG_BREAK_DAYS = 28;
+/** Greasing the groove (logic 10.9). */
+export const CALI_GTG_FRACTION = 0.5;
+export const CALI_GTG_DEFAULT_SETS = 5;
+export const CALI_GTG_MIN_GAP_MIN = 60;
+/** Rules (logic 11). */
+export const CALI_STALL_SESSIONS = 4;
+export const CALI_STALL_MIN_DAYS = 14;
+export const CALI_SKILL_MIN_PER_WEEK = 2;
+export const CALI_SKILL_WEEKS = 2;
+export const CALI_VOLUME_JUMP_PCT = 0.3;
+export const CALI_VOLUME_JUMP_MIN_SETS = 20;
+export const CALI_MISSED_PLAN_SESSIONS = 2;
