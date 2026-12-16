@@ -7,6 +7,14 @@ import { MAX_METRES, MAX_REPS, MAX_SECONDS, MAX_WEIGHT_KG } from '@/domain/const
 import { nextSetType } from '@/domain/session';
 import type { Exercise, SetRow } from '@/types';
 import { loadLabels, repsLabel, repsStep, weightStep } from '@/domain/inputs';
+import { Toggle } from './ui/Toggle';
+
+/** Calisthenics fields (spec 10): added weight only where it is allowed, the bands you have, Form broke down. */
+export interface CaliEditFields {
+  addLoadOk: boolean;
+  /** Your bands, strongest first; empty when the exercise uses none. */
+  bands: { id: string; label: string }[];
+}
 
 interface Props {
   set: SetRow | undefined;
@@ -14,11 +22,14 @@ interface Props {
   /** Open with the note box ready to type in (a long-press on the set). */
   focusNote?: boolean;
   onClose: () => void;
+  cali?: CaliEditFields;
 }
 
 /** Fix a set you already logged: numbers, type, a note, or delete it. Works on finished workouts too. */
-export function SetEditSheet({ set, exercise, focusNote, onClose }: Props) {
+export function SetEditSheet({ set, exercise, focusNote, onClose, cali }: Props) {
   const [weight, setWeight] = useState(0);
+  const [band, setBand] = useState<string | undefined>();
+  const [formBroke, setFormBroke] = useState(false);
   const [reps, setReps] = useState(0);
   const [type, setType] = useState<SetRow['type']>('working');
   const [note, setNote] = useState('');
@@ -30,6 +41,8 @@ export function SetEditSheet({ set, exercise, focusNote, onClose }: Props) {
     setReps((exercise.measure === 'time_s' ? set.seconds : exercise.measure === 'distance_m' ? set.metres : set.reps) ?? 0);
     setType(set.type);
     setNote(set.note ?? '');
+    setBand(set.band);
+    setFormBroke(!!set.formBroke);
   }, [set, exercise.measure]);
 
   useEffect(() => {
@@ -49,6 +62,7 @@ export function SetEditSheet({ set, exercise, focusNote, onClose }: Props) {
       metres: exercise.measure === 'distance_m' ? reps : undefined,
       type,
       note: note.trim() === '' ? undefined : note.trim(),
+      ...(cali ? { band, formBroke: formBroke || undefined } : {}),
     });
     onClose();
   };
@@ -56,8 +70,27 @@ export function SetEditSheet({ set, exercise, focusNote, onClose }: Props) {
   return (
     <Sheet open onClose={onClose} title={`Edit set ${set.order + 1}${side}`} subtitle={exercise.name} day={exercise.day}>
       <div className="space-y-4">
-        {exercise.loadType !== 'band' && <NumberStepper label={labels.label} hint={labels.hint} value={weight} step={weightStep(exercise)} onChange={setWeight} unit="kg" max={MAX_WEIGHT_KG} />}
+        {cali ? (
+          cali.addLoadOk && <NumberStepper label="Added weight" hint="0 = your bodyweight only" value={weight} step={weightStep(exercise)} onChange={setWeight} unit="kg" max={MAX_WEIGHT_KG} />
+        ) : (
+          exercise.loadType !== 'band' && <NumberStepper label={labels.label} hint={labels.hint} value={weight} step={weightStep(exercise)} onChange={setWeight} unit="kg" max={MAX_WEIGHT_KG} />
+        )}
         <NumberStepper label={repsLabel(exercise)} value={reps} step={repsStep(exercise)} onChange={setReps} integer max={maxReps} />
+        {cali && cali.bands.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-[15px] font-semibold">Band</p>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Band">
+              {[{ id: undefined, label: 'No band' }, ...cali.bands].map((b) => (
+                <button key={b.id ?? 'none'} role="radio" aria-checked={band === b.id} onClick={() => setBand(b.id)} className={`h-11 rounded-full px-4 text-[14px] font-semibold ${band === b.id ? 'bg-btn text-on-btn' : 'border border-line'}`}>{b.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {cali && (
+          <div className="-mx-4 overflow-hidden rounded-2xl">
+            <Toggle label="Form broke down" hint="This set won't count towards moving up." on={formBroke} onChange={setFormBroke} />
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <span className="text-[15px] font-semibold">Set type</span>
           <SetTypeChip type={type} onCycle={() => setType((t) => nextSetType(t))} />

@@ -25,3 +25,17 @@ export function caliLastLine(sets: readonly SetLike[] | null, ex: Pick<Exercise,
   const text = caliSetsText(sets, ex);
   return text ? `Last: ${text} · ${relativeDay(date, today)}` : 'Not done yet';
 }
+
+/** "45 s", "1 min 15 s", "2 min" (logic 6.2). */
+export function formatHold(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s === 0 ? `${m} min` : `${m} min ${s} s`;
+}
+
+/** One set as the logger and summary show it: "8", "20 s", "1 min 15 s", "+10 kg × 8". The side and band go alongside. */
+export function caliSetText(s: Pick<SetRow, 'reps' | 'seconds' | 'weightKg'>, ex: Pick<Exercise, 'measure'>): string {
+  const amount = ex.measure === 'time_s' ? formatHold(s.seconds ?? 0) : String(s.reps ?? 0);
+  return s.weightKg && s.weightKg > 0 ? `+${formatKg(s.weightKg)} kg × ${amount}` : amount;
+}

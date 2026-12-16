@@ -13,7 +13,7 @@ import { TargetsScreen } from '@/screens/TargetsScreen';
 import { HistoryScreen } from '@/screens/HistoryScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { MuscleScreen } from '@/screens/MuscleScreen';
-import { LoggerScreen } from '@/screens/LoggerScreen';
+import { LogRoute } from '@/screens/LogRoute';
 import { PickerScreen } from '@/screens/PickerScreen';
 import { ProgressScreen } from '@/screens/ProgressScreen';
 import { SessionScreen } from '@/screens/SessionScreen';
@@ -113,7 +113,7 @@ export default function App() {
           <Route path="cali/start/:focus" element={<CaliPickerScreen mode="start" />} />
           <Route path="session/:sessionId" element={<SessionScreen />} />
           <Route path="session/:sessionId/add" element={<AddExercisesRoute />} />
-          <Route path="session/:sessionId/log/:entryId" element={<LoggerScreen />} />
+          <Route path="session/:sessionId/log/:entryId" element={<LogRoute />} />
           <Route path="session/:sessionId/summary" element={<SummaryScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

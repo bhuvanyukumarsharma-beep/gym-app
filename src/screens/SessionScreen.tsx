@@ -3,6 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BodyMapSheet } from '@/components/bodymap/BodyMapSheet';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DayDisc } from '@/components/DayDisc';
+import { SessionDisc } from '@/components/SessionDisc';
+import { StepSwitchSheet } from '@/components/cali/StepSwitchSheet';
+import { dayScope, workoutLabel } from '@/domain/cali/focus';
+import type { StepDirection } from '@/domain/cali/stepSwitch';
+import { caliSetText } from '@/domain/cali/format';
 import { EntryCard } from '@/components/EntryCard';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { SwapSheet } from '@/components/SwapSheet';
@@ -32,6 +37,7 @@ export function SessionScreen() {
   const [menuFor, setMenuFor] = useState<EntryWithSets | undefined>();
   const [discard, setDiscard] = useState(false);
   const [markPain, setMarkPain] = useState(false);
+  const [stepFor, setStepFor] = useState<{ entry: EntryWithSets; direction: StepDirection } | undefined>();
   const ids = entries.map((e) => e.id);
   const dnd = useDragReorder(ids, (next) => void repo.reorderEntries(sessionId ?? '', next));
   useWakeLock(settings.keepAwake && session?.status === 'active');
@@ -47,6 +53,7 @@ export function SessionScreen() {
   if (!session) return null;
 
   const active = session.status === 'active';
+  const isCali = session.day === 'cali';
   const totalSets = entries.reduce((n, e) => n + e.sets.length, 0);
   const elapsed = (session.endedAt ? Date.parse(session.endedAt) : now) - Date.parse(session.startedAt);
   const menuIndex = menuFor ? ids.indexOf(menuFor.id) : -1;
@@ -61,13 +68,14 @@ export function SessionScreen() {
   const remove = (entry: EntryWithSets) => (entry.sets.length === 0 ? void repo.removeEntry(entry.id) : setRemoving(entry));
 
   return (
-    <div className="pb-44" data-day={session.day}>
+    <div className="pb-44" data-day={dayScope(session.day, session.caliFocus)}>
       <header className="safe-top sticky top-0 z-20 border-b border-line bg-bg/95 backdrop-blur">
         <div className="flex min-h-[60px] items-center gap-2 px-3">
           <button onClick={() => nav(active ? '/' : `/session/${session.id}/summary`)} aria-label="Back" className="grid size-11 place-items-center rounded-full"><IconBack /></button>
           {isDay(session.day) && <DayDisc day={session.day} size="sm" />}
+          {isCali && <SessionDisc session={session} />}
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[28px] font-bold leading-none">{DAY_LABEL[session.day]} day</h1>
+            <h1 className="font-display text-[28px] font-bold leading-none">{isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`}</h1>
             <p className="text-[13px] text-muted">{active ? 'In progress' : 'Editing a finished workout'} · {formatDuration(elapsed)} · {pluralize(totalSets, 'set')}</p>
           </div>
         </div>
@@ -93,6 +101,11 @@ export function SessionScreen() {
               onInfo={() => setInfo(ex)}
               onMenu={() => setMenuFor(entry)}
               onRemove={() => remove(entry)}
+              cali={isCali && ex.cali ? {
+                setsText: entry.sets.filter((s) => s.type !== 'warmup').map((s) => `${s.side ? `${s.side.toUpperCase()} ` : ''}${caliSetText(s, ex)}`).join(' · ') || 'Warm-up only',
+                onEasier: () => setStepFor({ entry, direction: 'easier' }),
+                onHarder: () => setStepFor({ entry, direction: 'harder' }),
+              } : undefined}
             />
           );
         })}
@@ -120,7 +133,8 @@ export function SessionScreen() {
       </div>
 
       <BodyMapSheet open={markPain} onClose={() => setMarkPain(false)} sessionId={session.id} />
-      <SwapSheet open={!!swapFor} onClose={() => setSwapFor(undefined)} entry={swapFor} sessionEntries={entries} onSwapped={() => setSwapFor(undefined)} />
+      <SwapSheet cali={isCali} open={!!swapFor} onClose={() => setSwapFor(undefined)} entry={swapFor} sessionEntries={entries} onSwapped={() => setSwapFor(undefined)} />
+      {isCali && <StepSwitchSheet request={stepFor} sessionEntries={entries} onClose={() => setStepFor(undefined)} onSwitched={() => setStepFor(undefined)} />}
       <ExerciseInfoSheet exercise={info} open={!!info} onClose={() => setInfo(undefined)} />
 
       <Sheet open={!!menuFor} onClose={() => setMenuFor(undefined)} title="Move exercise" subtitle={menuFor ? byId.get(menuFor.exerciseId)?.name : undefined}>

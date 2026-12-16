@@ -19,6 +19,11 @@ import { bodyweightOn, latestBodyweight } from '@/domain/body';
 import { formatDateLong, formatDuration, formatSet, formatVolume, prBadge, timeOf } from '@/domain/format';
 import { isDay, sessionStats } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
+import { SessionDisc } from '@/components/SessionDisc';
+import { useKit } from '@/data/caliHooks';
+import { dayScope, workoutLabel } from '@/domain/cali/focus';
+import { caliSetText, formatHold } from '@/domain/cali/format';
+import { caliTotals } from '@/domain/cali/summary';
 
 /** After you finish, and when you open an old workout from History. */
 export function SummaryScreen() {
@@ -35,6 +40,7 @@ export function SummaryScreen() {
   const [bm, setBm] = useState<{ entryId?: string; mode: 'felt' | 'pain' } | null>(null);
   const painMarks = usePainMarks(sessionId);
   const suggestions = useSuggestions();
+  const { kit } = useKit();
 
   const entryStats = useEntryStats(entries.map((e) => e.id));
   const sessionDate = session?.startedAt.slice(0, 10);
@@ -63,19 +69,26 @@ export function SummaryScreen() {
   const start = Date.parse(session.startedAt);
   const duration = session.endedAt ? formatDuration(Date.parse(session.endedAt) - start) : 'Open';
   const withSets = entries.filter((e) => e.sets.length > 0);
+  // Calisthenics (spec 10): total hold time, and volume only when sets carried added weight.
+  const isCali = session.day === 'cali';
+  const caliT = isCali ? caliTotals(entries, byId) : null;
+  const bandLabel = (id: string) => kit.bands.find((b) => b.id === id)?.label ?? 'Band';
 
   return (
-    <div className="pb-32" data-day={session.day}>
-      <PageHeader title={fromFinish ? 'Workout saved' : `${DAY_LABEL[session.day]} day`} back={fromFinish ? '/' : '/history'} subtitle={`${formatDateLong(session.startedAt.slice(0, 10))} · ${timeOf(session.startedAt)}`} />
+    <div className="pb-32" data-day={dayScope(session.day, session.caliFocus)}>
+      <PageHeader title={fromFinish ? 'Workout saved' : isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`} back={fromFinish ? '/' : '/history'} subtitle={`${formatDateLong(session.startedAt.slice(0, 10))} · ${timeOf(session.startedAt)}`} />
 
       <section className="px-4 pt-4">
         <div className="flex items-center gap-3">
           {isDay(session.day) && <div className="w-16"><DayDisc day={session.day} /></div>}
-          <div className="grid flex-1 grid-cols-2 gap-2">
+          {isCali && <SessionDisc session={session} />}
+          <div className="grid flex-1 grid-cols-2 gap-2" data-testid="summary-tiles">
             <Tile label="Time" value={duration} />
             <Tile label="Exercises" value={String(stats.exercises)} />
             <Tile label="Sets" value={String(stats.workingSets)} />
-            <Tile label="Volume" value={formatVolume(stats.volumeKg)} />
+            {!caliT && <Tile label="Volume" value={formatVolume(stats.volumeKg)} />}
+            {caliT && caliT.holdSeconds > 0 && <Tile label="Hold time" value={formatHold(caliT.holdSeconds)} />}
+            {caliT && caliT.addedVolumeKg != null && <Tile label="Added-weight volume" value={formatVolume(caliT.addedVolumeKg)} />}
           </div>
         </div>
       </section>
@@ -100,12 +113,14 @@ export function SummaryScreen() {
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   {e.sets.map((s) => (
                     <span key={s.id} className={`num rounded-lg px-2.5 py-1 text-[18px] font-bold ${s.type === 'warmup' ? 'border border-line text-muted' : 'bg-raised'}`}>
-                      {s.side ? `${s.side === 'l' ? 'L' : 'R'} ` : ''}{formatSet(s, ex)}
+                      {s.side ? `${s.side === 'l' ? 'L' : 'R'} ` : ''}{isCali && ex.cali ? caliSetText(s, ex) : formatSet(s, ex)}
+                      {isCali && s.band && <span className="ml-1.5 font-sans text-[12px] font-semibold text-muted">{bandLabel(s.band)}</span>}
+                      {isCali && s.formBroke && <span className="ml-1.5 font-sans text-[12px] font-semibold text-muted">form broke</span>}
                     </span>
                   ))}
                   <button onClick={() => setBm({ entryId: e.id, mode: 'felt' })} className="ml-auto h-12 rounded-xl border border-line px-4 text-[14px] font-semibold">Felt</button>
                 </div>
-                {session.status === 'finished' && e.sets.length > 0 && <NextTarget exercise={ex} />}
+                {session.status === 'finished' && e.sets.length > 0 && !isCali && <NextTarget exercise={ex} />}
               </li>
             );
           })}

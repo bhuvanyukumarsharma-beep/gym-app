@@ -24,10 +24,12 @@ interface Props {
   onInfo: () => void;
   onMenu: () => void;
   onRemove: () => void;
+  /** Calisthenics workout (spec 7.3): sets as "10 · 9 · 9", "Swap" without the machine, and Too easy / Too hard. */
+  cali?: { setsText: string; onEasier: () => void; onHarder: () => void };
 }
 
 /** One exercise in the open workout: picture, name, status, sets so far, and the card's actions. */
-export function EntryCard({ sessionId, entry, exercise: ex, swappedFrom, liRef, dragDy, dropHere, handleProps, onSwap, onInfo, onMenu, onRemove }: Props) {
+export function EntryCard({ sessionId, entry, exercise: ex, swappedFrom, liRef, dragDy, dropHere, handleProps, onSwap, onInfo, onMenu, onRemove, cali }: Props) {
   const status = entryStatus(entry);
   const shown = entry.sets.slice(0, 4).map((s) => formatSet(s, ex));
   const dragging = dragDy !== undefined;
@@ -50,7 +52,7 @@ export function EntryCard({ sessionId, entry, exercise: ex, swappedFrom, liRef, 
             {STATUS_LABEL[status]}
           </p>
           <p className="truncate text-[13px] text-muted">
-            {entry.sets.length === 0 ? 'No sets yet' : shown.join(' · ') + (entry.sets.length > 4 ? ` · +${entry.sets.length - 4}` : '')}
+            {entry.sets.length === 0 ? 'No sets yet' : cali ? cali.setsText : shown.join(' · ') + (entry.sets.length > 4 ? ` · +${entry.sets.length - 4}` : '')}
           </p>
         </div>
         <div className="text-center">
@@ -59,12 +61,18 @@ export function EntryCard({ sessionId, entry, exercise: ex, swappedFrom, liRef, 
         </div>
         <IconChevron size={18} className="text-muted" />
       </Link>
+      {cali && (
+        <div className="grid grid-cols-2 border-t border-line text-[14px] font-semibold">
+          <button onClick={cali.onHarder} className="h-11 border-r border-line">Too easy</button>
+          <button onClick={cali.onEasier} className="h-11">Too hard</button>
+        </div>
+      )}
       <div className="flex border-t border-line text-[14px]">
         <button {...handleProps} aria-label={`Drag to reorder ${ex.name}`} className="grid h-12 w-12 shrink-0 cursor-grab touch-none place-items-center border-r border-line text-muted">
           <IconGrip size={22} />
         </button>
         <button onClick={onSwap} className="flex h-12 flex-1 items-center justify-center gap-2 font-semibold">
-          <IconSwap size={18} /> Machine taken? Swap
+          <IconSwap size={18} /> {cali ? 'Swap' : 'Machine taken? Swap'}
         </button>
         <button onClick={onInfo} aria-label={`About ${ex.name}`} className="grid w-12 place-items-center border-l border-line text-muted"><IconInfo size={20} /></button>
         <button onClick={onMenu} aria-label={`More for ${ex.name}`} className="grid w-12 place-items-center border-l border-line text-muted"><IconMore size={20} /></button>

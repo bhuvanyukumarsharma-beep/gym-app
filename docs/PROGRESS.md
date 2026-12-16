@@ -30,7 +30,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | # | Milestone | Status | Date finished | Tests after |
 | --- | --- | --- | --- | --- |
 | C0 | Survey, foundations and data | Done | 2026-12-16 | 765 |
-| C1 | Mode switch, library, picker and logging | C1a done (mode, Home, equipment, picker, info sheet, custom form); C1b next (session, logger, hold timer, summary, History) | 2026-12-16 (C1a) | 806 |
+| C1 | Mode switch, library, picker and logging | Done (C1a and C1b) | 2026-12-16 | 827 |
 | C2 | Ladders, prescriptions and the skill tree | not started | | |
 | C3 | Level tests and placement | not started | | |
 | C4 | Plans and onboarding | not started | | |
@@ -169,6 +169,18 @@ M5b:
 - [x] Info sheet: family and difficulty in words, coaching, common mistakes, needs with missing items marked, tempo, wrist note (only when calisthenics is on)
 - [x] Custom exercise from calisthenics: Kind (Calisthenics / Both / Gym only), family, reps or hold, one side, Can add weight, needs checklist; day from the family, pictures from the needs
 - [x] Walkthrough: 25 new checks and 14 screenshots (390 and 360 px, fresh profile), 272 checks and 95 screenshots in each theme; gym screens match the baseline apart from the new card, link and Settings section
+
+### C1b — Calisthenics: workout, logger, hold timer, summary, History
+- [x] Logger for calisthenics exercises in a calisthenics workout (`CaliLoggerScreen`, chosen by `LogRoute`): reps or seconds, Hold timer, left and right, + Add weight (through `nextLoad`, with your weights as chips), band chips strongest first, Form broke down (turns off after each set), warm-up chip, RIR; last time as "3, 3, 3"; the gym logger is untouched
+- [x] Hold timer (`domain/cali/holdTimer.ts` reducer, `HoldTimerSheet`): count-in, count up or down, beeps from Web Audio (`state/beeps.ts`, no files), vibration, wake lock; Stop puts the seconds in the draft, Log logs; leaving or hiding the app stops it and keeps the time
+- [x] Too easy / Too hard (`domain/cali/stepSwitch.ts`, `StepSwitchSheet`): next or previous step on the seed ladder that you have the kit for and isn't already in the workout; replace with no sets, add after with sets (CA-9); says why when there is none
+- [x] Calisthenics swap (`domain/cali/swap.ts` `suggestCaliSwaps`, a branch of `SwapSheet` titled "Swap"): same family, kit, ±1 then ±2 difficulty, painful joints left out, same ladder first, then difficulty, then most logged (CA-10)
+- [x] Workout screen: focus disc and "Pull · Calisthenics", sets as "3 · 3 · 3" / "20 s", Too easy / Too hard / Swap on each card
+- [x] Summary: Time, Exercises, Sets, Hold time; added-weight volume only when weight was added; band and "form broke" on the sets; no "Next time" until C2
+- [x] Set edit sheet: added weight, band, Form broke down for calisthenics sets
+- [x] History: focus disc and label, no "0 kg" on calisthenics rows, All · Gym · Calisthenics chips when you have both
+- [x] `logSides` keeps band and form broke; round trip through backup and CSV tested
+- [x] Walkthrough: 17 new checks and 8 screenshots (a full Pull workout: three taps for three sets, hold timer Stop and Log, swap, Too hard, summary, History, 360 px); 289 checks and 103 screenshots in each theme; gym screens unchanged since C1a
 
 ## Decisions log
 
@@ -340,16 +352,20 @@ M5b:
 | 2026-12-16 | No `/cali` route: Home shows the gym or calisthenics Home from `homeMode` | One Home URL; the switch decides |
 | 2026-12-16 | A custom calisthenics exercise gets difficulty 5 (Moderate), low wrist load, each ticked need as its own required item, its day from its family and its pictures from its needs. Editing keeps coaching and other fields the form does not show | Spec 6.5 lists no difficulty field; 5 keeps it visible with advanced hidden |
 | 2026-12-16 | "Take a look" and "Set up" open Settings → Training mode until C4 builds the short onboarding | SPEC 3.4 points at onboarding steps that come in C4 |
+| 2026-12-16 | The calisthenics logger is its own screen (`CaliLoggerScreen`) picked by `LogRoute`, rather than branches inside `LoggerScreen` | The gym logger stays byte-for-byte as it was |
+| 2026-12-16 | Until C2, the hold timer's target is the draft's seconds (last time's hold, or the starting value) | Prescriptions come in C2 |
+| 2026-12-16 | Too easy / Too hard skip steps already in today's workout and walk on to the next available one; an alternative of a step counts as that step | Otherwise "Too hard" could add an exercise you already have open |
+| 2026-12-16 | Added weight on calisthenics exercises steps with `nextLoad` (2.5 kg, the bodyweight grid), and your weights from My equipment are one-tap chips | Brief rule 7: no second load ladder |
 
 ## Known issues
 - Calisthenics: the Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
-- Calisthenics (C1a): starting a calisthenics workout opens the gym session screen and logger for now; C1b builds the calisthenics ones (hold timer, reps or seconds, bands).
+- Calisthenics (C1b): no warm-up or cool-down card, pairs, timed formats or step badges yet (C2, C4, C5). Too hard ignores prerequisites until C7.
 - Calisthenics (C1a): "Take a look" / "Set up" go to Settings → Training mode until C4's onboarding. The fresh-install "Set up calisthenics" card is temporary.
 - Calisthenics (C1a): the info sheet has no "On ladders" or "Standard to move up" yet, and the custom form has no "Put it on a ladder" (C2). The glossary "?" buttons next to words in the app come with C8.
 - Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, and to 1,041 KB (274 KB gzipped) with C1a's screens.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, and to 1,067 KB with C1b's.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

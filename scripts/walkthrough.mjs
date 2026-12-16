@@ -1354,6 +1354,114 @@ for (const [path, name] of [['/', 'cali-home-360'], ['/cali/start/pull', 'cali-p
 }
 await page.setViewportSize({ width: 390, height: 844 });
 
+// ---- C1b: a calisthenics workout — logger, form broke, hold timer, swap, Too hard, summary, History ----
+await page.goto(root);
+await page.getByTestId('focus-discs').waitFor();
+await page.getByRole('button', { name: 'Start a Pull calisthenics workout' }).click();
+await page.waitForURL(/\/cali\/start\/pull$/);
+const tick = async (query, name) => {
+  await page.getByLabel('Search exercises').fill(query);
+  const row = page.locator('li button[aria-pressed]', { hasText: name }).first();
+  await row.click();
+  await until(async () => (await row.getAttribute('aria-pressed')) === 'true', `ticked ${query}`);
+};
+await tick('Pull-Up', /^Pull-Up(?!s)/);
+await tick('Negative', /^Negative Pull-Up/);
+await tick('hollow', /^Hollow Body Hold/);
+await page.getByRole('button', { name: 'Start workout · 3 exercises' }).click();
+await page.waitForURL(/\/session\/[^/]+$/);
+await page.getByRole('heading', { name: 'Pull · Calisthenics' }).waitFor();
+ok((await page.getByRole('button', { name: 'Too easy' }).count()) === 3 && (await page.getByRole('button', { name: 'Machine taken? Swap' }).count()) === 0, 'calisthenics workout: Pull · Calisthenics, Too easy / Too hard / Swap on each card');
+await shot('cali-session');
+
+// Negative pull-ups: 3 sets, the second with Form broke down (CA-7: one tap per set)
+await page.getByRole('link', { name: /Negative Pull-Up/ }).click();
+await page.getByTestId('cali-step-buttons').waitFor();
+await until(async () => page.getByRole('button', { name: /Log set 1/ }).isEnabled(), 'the calisthenics logger is ready to log at once');
+await page.getByRole('button', { name: /Log set 1/ }).click();
+await page.getByRole('button', { name: /Log set 2/ }).waitFor();
+await page.getByRole('switch', { name: /Form broke down/ }).click();
+await page.getByText("This set won't count towards moving up.").waitFor();
+await page.getByRole('button', { name: /Log set 2/ }).click();
+await page.getByRole('button', { name: /Log set 3/ }).click();
+await page.getByRole('button', { name: /Log set 4/ }).waitFor();
+await until(async () => (await page.getByText('form broke', { exact: true }).count()) === 1, 'three sets logged with three taps, one marked "form broke"');
+ok((await page.getByRole('switch', { name: /Form broke down/ }).getAttribute('aria-checked')) === 'false', 'Form broke down turns itself off after the set');
+await shot('cali-logger');
+await page.getByRole('button', { name: 'Done · next exercise' }).click();
+await page.getByRole('dialog', { name: 'Where did you feel it?' }).waitFor();
+await page.getByRole('button', { name: 'Looks right' }).click();
+
+// Hollow hold with the hold timer (CA-8): count-in, Stop keeps the seconds, then Log logs straight away
+await page.getByTestId('open-hold-timer').waitFor();
+await page.getByTestId('open-hold-timer').click();
+await page.getByTestId('hold-timer').getByRole('button', { name: 'Start' }).click();
+await page.getByTestId('hold-timer').getByText('Get ready').waitFor();
+ok(true, 'the hold timer counts in first');
+await page.getByTestId('hold-timer').getByText('Holding').waitFor({ timeout: 6000 });
+await page.waitForTimeout(2300);
+await shot('cali-hold-timer');
+await page.getByTestId('hold-timer').getByRole('button', { name: 'Stop' }).click();
+await page.getByTestId('hold-timer').waitFor({ state: 'detached' });
+let held = 0;
+await until(async () => { held = Number(await page.getByLabel('Seconds', { exact: true }).inputValue()); return held >= 2 && held <= 4; }, 'Stop puts the seconds held into the draft');
+await page.getByRole('button', { name: /Log set 1/ }).click();
+await page.getByRole('button', { name: /Log set 2/ }).waitFor();
+await page.getByTestId('open-hold-timer').click();
+await page.getByTestId('hold-timer').getByRole('button', { name: 'Start' }).click();
+await page.getByTestId('hold-timer').getByText('Holding').waitFor({ timeout: 6000 });
+await page.waitForTimeout(1200);
+await page.getByTestId('hold-timer').getByRole('button', { name: 'Log' }).click();
+await page.getByRole('button', { name: /Log set 3/ }).waitFor();
+ok(true, 'Log in the hold timer logs the set in one tap');
+
+// Swap on the hollow hold (sets logged: the swap goes in after it)
+await page.getByTestId('cali-step-buttons').getByRole('button', { name: 'Swap' }).click();
+await page.getByRole('dialog', { name: 'Swap' }).waitFor();
+const swapCount = await page.getByRole('dialog').locator('li').count();
+ok(swapCount >= 1 && swapCount <= 3, `the calisthenics swap offers ${swapCount} exercises from the same family`);
+await page.waitForTimeout(300);
+await shot('cali-swap');
+await page.getByRole('dialog').locator('li button').first().click();
+await page.getByRole('dialog').waitFor({ state: 'detached' });
+await page.getByRole('button', { name: /Log set 1/ }).waitFor();
+ok(true, 'swapping opens the new exercise');
+
+// Too hard on pull-ups (no sets yet: replaced in place)
+await page.getByRole('button', { name: 'Back' }).click();
+await page.getByRole('heading', { name: 'Pull · Calisthenics' }).waitFor();
+const pullCard = page.locator('li', { has: page.getByRole('link', { name: /^Pull-Up/ }) });
+await pullCard.getByRole('button', { name: 'Too hard' }).click();
+await page.getByTestId('step-switch').waitFor();
+await page.waitForTimeout(300);
+await shot('cali-too-hard');
+const easierName = (await page.getByTestId('step-switch').locator('p.font-semibold').nth(1).textContent())?.trim();
+await page.getByRole('button', { name: 'Switch' }).click();
+await page.getByTestId('step-switch').waitFor({ state: 'detached' });
+await until(async () => (await page.getByRole('link', { name: /^Pull-Up/ }).count()) === 0 && (await page.getByRole('link', { name: new RegExp(`^${easierName}`) }).count()) === 1, `Too hard replaced pull-ups with ${easierName}`);
+
+await page.getByRole('button', { name: 'Finish workout' }).click();
+await page.getByRole('heading', { name: 'Workout saved' }).waitFor();
+await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click();
+await page.getByRole('dialog').waitFor({ state: 'detached' });
+const tiles = (await page.getByTestId('summary-tiles').textContent()) ?? '';
+ok(/Hold time/.test(tiles) && !/Volume/.test(tiles), 'calisthenics summary: hold time tile, no bodyweight volume');
+ok((await page.getByText('form broke').count()) === 1, 'the summary shows the set where form broke');
+await shot('cali-summary');
+
+await page.goto(base + '/history');
+await page.getByTestId('history-chips').waitFor();
+const allRows = await page.locator('main li, ul li').count();
+await page.getByTestId('history-chips').getByRole('radio', { name: 'Calisthenics' }).click();
+await until(async () => (await page.getByText(/Pull · Calisthenics ·/).count()) === 1 && (await page.locator('ul li').count()) < allRows, 'History: All · Gym · Calisthenics chips, Calisthenics shows only calisthenics');
+await shot('cali-history');
+await page.setViewportSize({ width: 360, height: 780 });
+await page.getByText(/Pull · Calisthenics ·/).click();
+await page.getByRole('heading', { name: 'Pull · Calisthenics' }).waitFor();
+ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), 'the calisthenics summary fits 360 px');
+await shot('cali-summary-360');
+await page.setViewportSize({ width: 390, height: 844 });
+
 // A fresh install: Set up calisthenics → Calisthenics → Full disc
 {
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });

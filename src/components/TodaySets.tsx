@@ -13,10 +13,13 @@ interface Props {
   /** Tap opens the edit sheet; hold opens it on the note. */
   onEdit: (set: SetRow, focusNote: boolean) => void;
   onRir: (setIds: string[], rir: number) => void;
+  /** Calisthenics: how a set reads ("8", "20 s", "+5 kg × 8") and small tags ("Red band", "form broke"). */
+  format?: (s: SetRow) => string;
+  tags?: (s: SetRow) => string[];
 }
 
 /** The sets logged so far in this exercise. A left/right pair shares one number. */
-export function TodaySets({ sets, exercise, showRir, onEdit, onRir }: Props) {
+export function TodaySets({ sets, exercise, showRir, onEdit, onRir, format, tags }: Props) {
   let number = 0;
   const numbered = sets.map((s) => {
     if (s.side !== 'r') number++;
@@ -30,7 +33,7 @@ export function TodaySets({ sets, exercise, showRir, onEdit, onRir }: Props) {
     <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
       {numbered.map(({ s, number: n }) => (
         <li key={s.id}>
-          <Row set={s} n={n} exercise={exercise} onEdit={onEdit} />
+          <Row set={s} n={n} exercise={exercise} onEdit={onEdit} format={format} tags={tags} />
           {showRir && s.id === last.id && <RirChips value={s.rir} onPick={(rir) => onRir(newestIds, rir)} />}
         </li>
       ))}
@@ -38,7 +41,7 @@ export function TodaySets({ sets, exercise, showRir, onEdit, onRir }: Props) {
   );
 }
 
-function Row({ set: s, n, exercise, onEdit }: { set: SetRow; n: number; exercise: Exercise; onEdit: Props['onEdit'] }) {
+function Row({ set: s, n, exercise, onEdit, format, tags }: { set: SetRow; n: number; exercise: Exercise; onEdit: Props['onEdit']; format?: Props['format']; tags?: Props['tags'] }) {
   const long = useLongPress(() => onEdit(s, true));
   return (
     <button
@@ -49,7 +52,8 @@ function Row({ set: s, n, exercise, onEdit }: { set: SetRow; n: number; exercise
     >
       <span className="num w-6 text-[22px] font-bold text-muted">{s.side === 'r' ? '' : n}</span>
       {s.side && <span className="grid size-6 place-items-center rounded-md bg-raised text-[12px] font-bold">{s.side === 'l' ? 'L' : 'R'}</span>}
-      <span className="num flex-1 text-[28px] font-bold leading-none">{formatSet(s, exercise)}</span>
+      <span className="num flex-1 text-[28px] font-bold leading-none">{format ? format(s) : formatSet(s, exercise)}</span>
+      {tags?.(s).map((t) => <span key={t} className="rounded-full border border-line px-2 py-0.5 text-[12px] text-muted">{t}</span>)}
       {s.note && (
         <>
           <IconNote size={16} className="text-muted" />

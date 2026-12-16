@@ -654,6 +654,7 @@ export function createRepo(d: GymDB) {
         seconds: field === 'seconds' ? (side === 'l' ? left : right) : undefined,
         metres: field === 'metres' ? (side === 'l' ? left : right) : undefined,
         side, completedAt,
+        ...(base.band ? { band: base.band } : {}), ...(base.formBroke ? { formBroke: true } : {}),
       }));
       await d.sets.bulkAdd(rows);
       await d.entries.update(entryId, { doneAt: undefined });

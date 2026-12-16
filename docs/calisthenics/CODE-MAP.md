@@ -122,3 +122,14 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Custom exercises | src/domain/cali/custom.ts (`familyDay`, `blankCaliForm`, `buildCaliMeta`); ExerciseForm gains `discipline` and `caliForm`; `/exercise/new?mode=cali` |
 | Labels and colours | domain/cali/focus.ts (`CALI_FOCUS_LABEL`, `workoutLabel`), domain/cali/format.ts (`caliSetsText`, `caliLastLine`); `--full`, `--skill` in index.css; DayDisc, SessionDisc |
 | Tests | tests/cali/c1a.domain.test.ts, c1a.data.test.ts, c1a.custom.test.ts, c1a.copy.test.ts; C1a steps at the end of scripts/walkthrough.mjs |
+
+## Built in C1b (2026-12-16)
+
+| What | Where |
+| --- | --- |
+| Logger | src/screens/CaliLoggerScreen.tsx, picked by src/screens/LogRoute.tsx for a calisthenics exercise in a calisthenics workout; TodaySets `format`/`tags`; SetEditSheet `cali` |
+| Hold timer | src/domain/cali/holdTimer.ts (`holdTimerReducer`, `holdTimerView`, `holdTimerCues`); src/components/cali/HoldTimerSheet.tsx; src/state/beeps.ts (Web Audio, vibration) |
+| Too easy / Too hard | src/domain/cali/stepSwitch.ts (`stepSwitch`, `ladderStepOf`, `stepSwitchMode`); src/components/cali/StepSwitchSheet.tsx; uses `repo.swapEntry` |
+| Swap | src/domain/cali/swap.ts (`suggestCaliSwaps`); SwapSheet `cali` prop |
+| Workout, summary, History | EntryCard `cali` prop, SessionScreen, SummaryScreen, HistoryScreen; src/domain/cali/summary.ts (`caliTotals`, `showHistoryChips`, `matchesHistoryKind`); `caliSetText`, `formatHold` in domain/cali/format.ts |
+| Tests | tests/cali/c1b.domain.test.ts, c1b.data.test.ts; C1b steps in scripts/walkthrough.mjs |
