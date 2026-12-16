@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BodyMapSheet } from '@/components/bodymap/BodyMapSheet';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DayDisc } from '@/components/DayDisc';
@@ -7,7 +7,10 @@ import { SessionDisc } from '@/components/SessionDisc';
 import { StepSwitchSheet } from '@/components/cali/StepSwitchSheet';
 import { dayScope, workoutLabel } from '@/domain/cali/focus';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
-import { caliSetText } from '@/domain/cali/format';
+import { caliSetText, exercisePhrase } from '@/domain/cali/format';
+import { placeOf } from '@/domain/cali/ladderEdits';
+import { cardTargetLine } from '@/domain/cali/prescribe';
+import { useLadderStatuses, useRefreshSessionRx } from '@/data/caliHooks';
 import { EntryCard } from '@/components/EntryCard';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { SwapSheet } from '@/components/SwapSheet';
@@ -41,6 +44,11 @@ export function SessionScreen() {
   const ids = entries.map((e) => e.id);
   const dnd = useDragReorder(ids, (next) => void repo.reorderEntries(sessionId ?? '', next));
   useWakeLock(settings.keepAwake && session?.status === 'active');
+  const isCaliSession = session?.day === 'cali';
+  const ladderData = useLadderStatuses();
+  useRefreshSessionRx(isCaliSession ? sessionId : undefined, session?.status === 'active', entries.map((e) => `${e.id}:${e.exerciseId}`).join(','));
+  const location = useLocation();
+  const [note, setNote] = useState<string | null>(((location.state as { note?: string } | null)?.note) ?? null);
 
   if (ready && !session) {
     return (
@@ -65,6 +73,24 @@ export function SessionScreen() {
     // "Review after each workout": one request in the background. It never holds up the summary.
     if (kept) void reviewAfterWorkout();
   };
+  /** Step badge, target line and the transition line of a calisthenics card (spec 7.3). */
+  const caliCardExtras = (entry: EntryWithSets) => {
+    const place = ladderData ? placeOf(entry.exerciseId, ladderData.ladders) : null;
+    const status = place ? ladderData?.statuses.get(place.ladder.id) : undefined;
+    const main = entry.transitionOf ? entries.find((e) => e.id === entry.transitionOf) : undefined;
+    const linked = entries.find((e) => e.transitionOf === entry.id);
+    const phrase = (id: string) => {
+      const ex = byId.get(id);
+      return ex ? exercisePhrase(ex) : id;
+    };
+    const lp = linked?.prescription;
+    return {
+      ...(place ? { step: { ladder: place.ladder, idx: place.index, ready: !!status?.readyToMoveUp && status.workingIdx === place.index } } : {}),
+      ...(entry.prescription ? { target: cardTargetLine(entry.prescription, entry.exerciseId, phrase) } : {}),
+      ...(linked && lp ? { transition: `Finish with: ${phrase(linked.exerciseId)} × ${lp.targets[0]}${lp.unit === 's' ? ' s' : ''}` } : {}),
+      ...(main ? { transition: `Finishes ${phrase(main.exerciseId)}` } : {}),
+    };
+  };
   const remove = (entry: EntryWithSets) => (entry.sets.length === 0 ? void repo.removeEntry(entry.id) : setRemoving(entry));
 
   return (
@@ -80,6 +106,13 @@ export function SessionScreen() {
           </div>
         </div>
       </header>
+
+      {note && (
+        <div className="mx-4 mt-4 flex items-start gap-3 rounded-2xl bg-raised p-3" role="status" data-testid="moved-up-note">
+          <p className="flex-1 text-[15px]">{note}</p>
+          <button onClick={() => setNote(null)} className="h-10 shrink-0 rounded-xl border border-line px-3 text-[14px] font-semibold">OK</button>
+        </div>
+      )}
 
       <ul className="space-y-3 px-4 pt-4">
         {entries.map((entry, i) => {
@@ -105,6 +138,7 @@ export function SessionScreen() {
                 setsText: entry.sets.filter((s) => s.type !== 'warmup').map((s) => `${s.side ? `${s.side.toUpperCase()} ` : ''}${caliSetText(s, ex)}`).join(' · ') || 'Warm-up only',
                 onEasier: () => setStepFor({ entry, direction: 'easier' }),
                 onHarder: () => setStepFor({ entry, direction: 'harder' }),
+                ...caliCardExtras(entry),
               } : undefined}
             />
           );

@@ -133,3 +133,17 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Swap | src/domain/cali/swap.ts (`suggestCaliSwaps`); SwapSheet `cali` prop |
 | Workout, summary, History | EntryCard `cali` prop, SessionScreen, SummaryScreen, HistoryScreen; src/domain/cali/summary.ts (`caliTotals`, `showHistoryChips`, `matchesHistoryKind`); `caliSetText`, `formatHold` in domain/cali/format.ts |
 | Tests | tests/cali/c1b.domain.test.ts, c1b.data.test.ts; C1b steps in scripts/walkthrough.mjs |
+
+## Built in C2a (2026-12-17)
+
+| What | Where |
+| --- | --- |
+| Ladder edits | src/domain/cali/ladderEdits.ts (`effectiveLadder`, `effectiveLadders`, `placeOf`) |
+| Ladders | src/domain/cali/ladders.ts (`stepSessions`, `sessionScore`, `graduated`, `workingStep`, `progressWithinStep`, `ladderStatus`, `ladderStatuses`, `stepBadge`); `indexHistory`, `historyAround` in domain/cali/history.ts |
+| Prescriptions | src/domain/cali/prescribe.ts (`prescribe` = rows R0–R7 of LOGIC 5, `afterTop`, `addedLoad` through `computeTarget`, `targetSentence`, `targetLine`, `cardTargetLine`, `nextLine`, `toSnapshot`, `draftFromPrescription`, `RX_LABEL`, `RX_EXPLAIN`) |
+| Snapshots and transition entries | src/domain/cali/sessionRx.ts (`planSessionRx`, `fromSnapshot`); `repo.cali.refreshSessionRx`, `prescriptionFor`, `ladderStatuses`, `sessionSummary`, `startLikeWithSteps`; `rxFor` in data/caliRepo.ts |
+| Records | src/domain/cali/records.ts (`caliStat`, `caliBadges`) → `EntryStat.cali` (STATS_VERSION 3); `refreshNewSteps` in data/repo.ts |
+| Summary lines | `ladderProgressLines` in domain/cali/summary.ts; `exercisePhrase` in domain/cali/format.ts |
+| Hooks | `useLadderStatuses`, `useEntryRx`, `useRefreshSessionRx`, `useCaliSummary` in data/caliHooks.ts |
+| UI | src/components/cali/CaliTargetCard.tsx, StepBadge.tsx, CaliLoggerHeader.tsx, CaliSetExtras.tsx, useCaliDraft.ts; EntryCard `cali.step/target/transition`; SessionScreen `caliCardExtras`; SummaryScreen Ladders, records and Next |
+| Tests | tests/cali/c2.domain.test.ts, c2.data.test.ts; C2a steps in scripts/walkthrough.mjs |

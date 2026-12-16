@@ -276,6 +276,24 @@ export interface EntryStat {
    * mobility 0 (calisthenics logic 7.1). Absent = the same as workingSets, which is every gym workout.
    */
   volumeSets?: number;
+  /** Calisthenics numbers and record flags, on exercises with calisthenics details (calisthenics logic 8). Stats version 3. */
+  cali?: CaliStat;
+}
+
+/** Calisthenics record kinds (calisthenics logic 8). The new-step record is `CaliStat.newStep`. */
+export type CaliRecordFlag = 'reps' | 'hold' | 'added';
+export interface CaliStat {
+  /** Most clean reps in one working set, keyed by added kg and band ("0|", "10|", "0|red"). */
+  repsBest: Record<string, number>;
+  /** Longest clean hold, seconds. */
+  holdBestS: number | null;
+  /** Heaviest added weight for at least the bottom of the step's range in clean reps. */
+  addedTop: { kg: number; reps: number } | null;
+  flags: CaliRecordFlag[];
+  /** The reps of the "Most reps" record, when there is one. */
+  repsRecord?: number;
+  /** This workout completed a ladder step's standard for the first time (the step's exercise id). */
+  newStep?: { ladderId: string; stepExerciseId: string };
 }
 
 /** One row per day. Weight is saved after a workout (M1.5b); the measurements arrive in M4. */
@@ -504,6 +522,8 @@ export interface CaliSeed {
 /** What a plan or free session asked for one exercise, kept on the entry so History shows it (calisthenics spec 18.3). */
 export interface PrescriptionSnapshot {
   ruleId: string;
+  /** The exercise the target is for. Differs from the entry's own when the rule moves you up or steps you down (C1, C4). Missing on entries saved before C2a. */
+  exerciseId?: string;
   sets: number;
   unit: 'reps' | 's';
   range: { min: number; max: number };

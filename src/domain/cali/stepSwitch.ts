@@ -1,5 +1,5 @@
 // Too easy / Too hard (calisthenics logic 4.7): today's entry moves to the next or previous step you can do on the same ladder.
-// Until C2 tracks ladder position, this walks the seed ladder order; prerequisites come in C7.
+// C2: walks your effective ladder (with your own steps) and says why the next step is locked; prerequisites come in C7.
 import type { Exercise, Ladder, LadderStep } from '@/types';
 
 export type StepDirection = 'easier' | 'harder';
@@ -17,6 +17,8 @@ export interface StepSwitchInput {
   available: (ex: Exercise) => boolean;
   /** Already in today's workout: skipped, the next one along is offered. */
   inSessionIds: ReadonlySet<string>;
+  /** Why a step is locked ("Needs rings"), from the ladder status; named when the next step along cannot be done. */
+  lockedReason?: (ladder: Ladder, stepIndex: number) => string | null;
 }
 
 /** The ladder this exercise is a step of (the first, if several), and where. */
@@ -45,9 +47,13 @@ export function stepSwitch(input: StepSwitchInput): StepSwitch {
     return { kind: 'found', ladder: place.ladder, step, exercise: ex };
   }
   const atEnd = direction === 'harder' ? place.index === place.ladder.steps.length - 1 : place.index === 0;
+  const nextIdx = place.index + delta;
+  const nextEx = place.ladder.steps[nextIdx] ? byId.get(place.ladder.steps[nextIdx].exerciseId) : undefined;
+  const why = !atEnd && nextEx && input.lockedReason?.(place.ladder, nextIdx);
+  const lockedLine = why ? ` ${nextEx.name}: ${why.charAt(0).toLowerCase()}${why.slice(1)}.` : '';
   if (direction === 'harder') {
     const more = current.cali?.addLoadOk ? ' Add weight instead?' : ' Add a rep or a few seconds instead.';
-    return { kind: 'none', message: (atEnd ? `${current.name} is the hardest step of the ${place.ladder.name.toLowerCase()}.` : 'No harder step with your equipment.') + more };
+    return { kind: 'none', message: (atEnd ? `${current.name} is the hardest step of the ${place.ladder.name.toLowerCase()}.` : `No harder step with your equipment.${lockedLine}`) + more };
   }
   return { kind: 'none', message: atEnd ? `${current.name} is the easiest step of the ${place.ladder.name.toLowerCase()}.` : 'No easier step with your equipment. Try fewer reps or a shorter hold.' };
 }

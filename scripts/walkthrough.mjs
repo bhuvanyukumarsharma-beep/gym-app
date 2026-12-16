@@ -1462,6 +1462,97 @@ ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), 'the 
 await shot('cali-summary-360');
 await page.setViewportSize({ width: 390, height: 844 });
 
+// ---- C2a: ladders and prescriptions — new step, move up, Why?, switch, transition ----
+try {
+  const daysAgo = (n) => new Date(Date.now() - n * 86_400_000);
+  const day = (d) => d.toISOString().slice(0, 10);
+  const d3 = daysAgo(3);
+  await plant({
+    sessions: [{ id: 'c2-s1', day: 'cali', caliFocus: 'push', startedAt: d3.toISOString(), endedAt: new Date(d3.getTime() + 1_800_000).toISOString(), status: 'finished', isDeload: false }],
+    entries: [{ id: 'c2-e1', sessionId: 'c2-s1', exerciseId: 'push_up', order: 0, date: day(d3) }],
+    sets: [0, 1, 2].map((i) => ({ id: `c2-p${i}`, entryId: 'c2-e1', order: i, type: 'working', typeSource: 'auto', weightKg: null, reps: 15, completedAt: new Date(d3.getTime() + (i + 1) * 120_000).toISOString() })),
+  });
+  const startPush = async (query, name) => {
+    await page.goto(root);
+    await page.getByTestId('focus-discs').waitFor();
+    await page.getByRole('button', { name: 'Start a Push calisthenics workout' }).click();
+    await page.waitForURL(/\/cali\/start\/push$/);
+    await tick(query, name);
+    await page.getByRole('button', { name: 'Start workout · 1 exercise' }).click();
+    await page.waitForURL(/\/session\/[^/]+$/);
+    await page.getByRole('heading', { name: 'Push · Calisthenics' }).waitFor();
+  };
+  const logSets = async (values) => {
+    for (const [i, v] of values.entries()) {
+      await page.getByLabel('Reps', { exact: true }).fill(String(v));
+      await page.getByLabel('Reps', { exact: true }).blur();
+      await page.getByRole('button', { name: new RegExp(`Log set ${i + 1}`) }).click();
+      await page.getByRole('button', { name: new RegExp(`Log set ${i + 2}`) }).waitFor();
+    }
+  };
+  const finish = async () => {
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('heading', { name: 'Push · Calisthenics' }).waitFor();
+    // Wait for the sets to show: a Finish tapped before they load counts 0 sets (known issue, PROGRESS.md).
+    await page.getByText(/In progress · .* · [1-9]\d* sets?$/).waitFor();
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await page.getByRole('heading', { name: 'Workout saved' }).waitFor();
+    await page.getByRole('dialog').getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+  };
+
+  // 1. The second clean 3 × 15 graduates push-ups: the summary says New step and the ladder line says step done.
+  await startPush('Push-Up', /^Push-Up(?!s)/);
+  await until(async () => (await page.getByTestId('card-target').count()) === 1, 'the workout card shows the step badge and today\'s target');
+  ok(/Step \d+ of \d+/.test((await page.locator('li', { has: page.getByRole('link', { name: /^Push-Up/ }) }).textContent()) ?? ''), 'the card shows "Step N of M"');
+  await page.getByRole('link', { name: /^Push-Up/ }).click();
+  await page.getByTestId('cali-target-card').waitFor();
+  ok(true, 'the logger shows the target card in place of last time');
+  await shot('c2-logger-target');
+  await logSets([15, 15, 15]);
+  await finish();
+  await until(async () => /New step: /.test((await page.getByTestId('record-badges').textContent().catch(() => '')) ?? ''), 'the summary shows a New step record when push-ups graduate');
+  ok(/Push-up ladder: .*(step done|step \d+ done)/i.test((await page.getByTestId('ladder-progress').textContent()) ?? ''), 'the Ladders section says the step is done');
+  ok((await page.getByTestId('next-line').count()) >= 1, 'the summary says what next time looks like');
+  await shot('c2-summary-new-step');
+
+  // 2. Next push workout: the target says move up, Why? explains, and Switch puts diamond push-ups in today.
+  await startPush('Push-Up', /^Push-Up(?!s)/);
+  await until(async () => /^Next step: /.test((await page.getByTestId('card-target').textContent()) ?? ''), 'the card names the next step: "Next step: close-grip (diamond) push-ups · …"');
+  await shot('c2-session-move-up');
+  await page.getByRole('link', { name: /^Push-Up/ }).click();
+  await until(async () => (await page.getByTestId('cali-target-card').getAttribute('data-rule')) === 'C1', 'after graduating, the target card says you are ready to move up');
+  await page.getByTestId('cali-target-card').getByRole('button', { name: 'Why?' }).click();
+  await page.getByTestId('why-lines').waitFor();
+  ok((await page.getByTestId('why-lines').locator('li').count()) >= 1, 'Why? lists the reasons');
+  await page.waitForTimeout(300);
+  await shot('c2-why');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('why-lines').waitFor({ state: 'detached' });
+  await page.getByTestId('target-switch').click();
+  await until(async () => (await page.getByRole('heading', { name: /Diamond\) Push-Up/ }).count()) >= 1, 'Switch opens the harder step in the logger');
+  await until(async () => (await page.getByTestId('cali-target-card').getAttribute('data-rule')) === 'CALIBRATE', 'a new step starts with a first-time target');
+  await shot('c2-logger-new-step');
+  await logSets([3, 3]);
+  await finish();
+  await page.getByTestId('started-step').waitFor();
+  ok(true, 'the summary says you started a new step');
+
+  // 3. Below the range on the new step: the next workout mixes old and new (logic 14.2).
+  await startPush('Diamond', /^Close-Grip \(Diamond\) Push-Up/);
+  await until(async () => (await page.getByTestId('card-transition').count()) === 2, 'diamond push-ups below range bring a linked "Finish with" push-ups entry');
+  ok(/Finish with: push-ups × 15/.test((await page.getByTestId('card-transition').first().textContent()) ?? ''), 'the card reads "Finish with: push-ups × 15"');
+  await shot('c2-session-transition');
+  await page.setViewportSize({ width: 360, height: 780 });
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), 'the transition workout fits 360 px');
+  await page.getByRole('link', { name: /^Close-Grip \(Diamond\) Push-Up/ }).click();
+  await page.getByTestId('cali-target-card').waitFor();
+  ok((await page.getByTestId('cali-target-card').getAttribute('data-rule')) === 'TRANSITION', 'the diamond push-up target is the transition one');
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), 'the logger with a target fits 360 px');
+  await shot('c2-logger-transition-360');
+  await page.setViewportSize({ width: 390, height: 844 });
+} catch (e) { await shot('FAIL'); console.log('FAILPAGE', page.url(), (await page.locator('body').innerText()).slice(0, 1200)); throw e; }
+
 // A fresh install: Set up calisthenics → Calisthenics → Full disc
 {
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });

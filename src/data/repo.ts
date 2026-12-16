@@ -1,6 +1,7 @@
 import { db, type GymDB } from './db';
 import { MUSCLES, ensureSeed, muscleLabel } from './seed';
-import { ensureCaliSeed } from './caliSeed';
+import { ensureCaliSeed, LADDERS, TEST_BY_ID } from './caliSeed';
+import { CALI_KV, normaliseKit } from './caliRepo';
 import { createCaliRepo } from './caliRepo';
 import { bodyweightOn } from '@/domain/body';
 import { entryStat, topSet, trend, trendPoints, type Trend } from '@/domain/calc';
@@ -18,6 +19,10 @@ import type { CsvSet } from '@/domain/csv';
 import { POSES, type Pose } from '@/domain/photos';
 import { personalMuscleWeights } from '@/domain/felt';
 import { setWeightForVolume } from '@/domain/cali/volume';
+import { caliStat } from '@/domain/cali/records';
+import { effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
+import { graduated, stepIds } from '@/domain/cali/ladders';
+import { indexHistory } from '@/domain/cali/history';
 import { cleanOverrides, effectiveRegions, validateTarget } from '@/domain/targets';
 import { mergeSuggestions, runRules, snoozeUntil, type HistoryIndex, type RuleContext } from '@/domain/rules/engine';
 import { ALL_RULES, WHEN } from '@/domain/rules/registry';
@@ -29,7 +34,7 @@ import { avoidJointsFrom, newPainMark, type AvoidJoint, type NewPainInput } from
 import type { MeasurementKey } from '@/domain/bodytrend';
 import { nextLatest, pushHistory, type CoachHistoryItem, type CoachInput, type CoachLatest } from '@/domain/coach';
 import { validateReply, type CoachReply } from '@/domain/coachSchema';
-import type { MuscleId, ProgressPhoto } from '@/types';
+import type { KitState, LadderEdits, MuscleId, ProgressPhoto, StepOverrides } from '@/types';
 import type { BodyLog, CaliFocus, CaliSettings, Entry, EntryStat, Exercise, FeltMap, FeltMark, PainMark, IsoDate, IsoDateTime, Session, SessionDay, SetRow, Settings } from '@/types';
 
 /** The raw material for the Muscles, Balance and Body weight tabs. Sessions are finished workouts that have stats. */
@@ -336,12 +341,57 @@ export function createRepo(d: GymDB) {
         const rows = (byEntry.get(e.id) ?? []).sort((a, b) => a.order - b.order);
         const session = sessions.get(e.sessionId);
         const stat = entryStat(e, rows, ex, bodyweightOn(e.date, logs), sofar, (s) => setWeightForVolume(s, session, ex));
+        if (ex.cali) {
+          const minReps = placeOf(ex.id, LADDERS)?.ladder.steps[placeOf(ex.id, LADDERS)!.index].range.min ?? ex.repMin;
+          const kept = storedById.get(e.id)?.cali?.newStep;
+          stat.cali = { ...caliStat(rows, ex, minReps, sofar.map((x) => x.cali)), ...(kept ? { newStep: kept } : {}) };
+        }
         sofar.push(stat);
         writes.push(stat);
       }
       await d.entryStats.bulkDelete(gone);
       await d.entryStats.bulkPut(writes);
     }
+    await refreshNewSteps(unique);
+  }
+
+  /**
+   * The "new step" record (calisthenics logic 8): for every ladder step these exercises sit on (as the step or an alt), the
+   * workout that first met its standard carries `cali.newStep` on its stat; any other stat of that step loses it. Rebuildable.
+   */
+  async function refreshNewSteps(exerciseIds: string[]): Promise<void> {
+    const kv = async <T>(key: string) => (await d.kv.get(key))?.value as T | undefined;
+    const ladders = effectiveLadders(LADDERS, await kv<LadderEdits>(CALI_KV.ladderEdits));
+    const steps = ladders.flatMap((ladder) => ladder.steps.map((step, index) => ({ ladder, index, step }))).filter(({ step }) => stepIds(step).some((id) => exerciseIds.includes(id)));
+    if (steps.length === 0) return;
+    const ids = [...new Set(steps.flatMap(({ step }) => stepIds(step)))];
+    const entries = await d.entries.where('exerciseId').anyOf(ids).toArray();
+    const sessions = (await d.sessions.bulkGet([...new Set(entries.map((e) => e.sessionId))])).filter((x): x is Session => !!x);
+    const sets = await d.sets.where('entryId').anyOf(entries.map((e) => e.id)).toArray();
+    const exercises = new Map((await d.exercises.bulkGet(ids)).filter((x): x is Exercise => !!x).map((x) => [x.id, x]));
+    const kit: KitState = normaliseKit(await kv<Partial<KitState>>(CALI_KV.kit));
+    const history = indexHistory({ sessions, entries, sets, caliIds: new Set(ids), stepOverrides: (await kv<StepOverrides>(CALI_KV.stepOverrides)) ?? {}, today: '9999-12-31', testById: TEST_BY_ID });
+    const stats = new Map((await d.entryStats.where('exerciseId').anyOf(ids).toArray()).map((s) => [s.entryId, s]));
+    const changed = new Map<string, EntryStat>();
+    for (const { ladder, index, step } of steps) {
+      const g = graduated(ladder, index, { history, exercises, kit });
+      const mine = new Set(stepIds(step));
+      const winner = g.done
+        ? entries.filter((e) => e.sessionId === g.sessionId && mine.has(e.exerciseId) && stats.has(e.id)).sort((a, b) => a.order - b.order)[0]?.id
+        : undefined;
+      for (const e of entries) {
+        if (!mine.has(e.exerciseId)) continue;
+        const st = changed.get(e.id) ?? stats.get(e.id);
+        if (!st?.cali) continue;
+        const has = st.cali.newStep?.ladderId === ladder.id && st.cali.newStep.stepExerciseId === step.exerciseId;
+        if (e.id === winner && !has) changed.set(e.id, { ...st, cali: { ...st.cali, newStep: { ladderId: ladder.id, stepExerciseId: step.exerciseId } } });
+        else if (e.id !== winner && has) {
+          const { newStep: _n, ...rest } = st.cali;
+          changed.set(e.id, { ...st, cali: rest });
+        }
+      }
+    }
+    if (changed.size > 0) await d.entryStats.bulkPut([...changed.values()]);
   }
 
   /** Clears and recomputes every stat from the raw log. Returns how many stats there are. */

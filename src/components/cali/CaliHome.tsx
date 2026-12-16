@@ -45,8 +45,8 @@ export function CaliHome({ both }: { both: boolean }) {
   const start = (focus: HomeFocus) => (w.active ? w.setBlocked(true) : nav(`/cali/start/${focus}`));
   const sameAsLast = async (focus: HomeFocus) => {
     if (w.active) return w.setBlocked(true);
-    const id = await repo.cali.startLike(focus);
-    if (id) nav(`/session/${id}`);
+    const r = await repo.cali.startLikeWithSteps(focus);
+    if (r) nav(`/session/${r.id}`, { state: r.note ? { note: r.note } : null });
   };
 
   return (

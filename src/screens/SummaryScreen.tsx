@@ -20,9 +20,12 @@ import { formatDateLong, formatDuration, formatSet, formatVolume, prBadge, timeO
 import { isDay, sessionStats } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
 import { SessionDisc } from '@/components/SessionDisc';
-import { useKit } from '@/data/caliHooks';
+import { useCaliSummary, useKit } from '@/data/caliHooks';
+import { caliBadges } from '@/domain/cali/records';
+import { nextLine } from '@/domain/cali/prescribe';
+import type { Exercise, Ladder } from '@/types';
 import { dayScope, workoutLabel } from '@/domain/cali/focus';
-import { caliSetText, formatHold } from '@/domain/cali/format';
+import { caliSetText, exercisePhrase, formatHold } from '@/domain/cali/format';
 import { caliTotals } from '@/domain/cali/summary';
 
 /** After you finish, and when you open an old workout from History. */
@@ -41,6 +44,7 @@ export function SummaryScreen() {
   const painMarks = usePainMarks(sessionId);
   const suggestions = useSuggestions();
   const { kit } = useKit();
+  const caliSum = useCaliSummary(sessionId, session?.day === 'cali' && session.status === 'finished');
 
   const entryStats = useEntryStats(entries.map((e) => e.id));
   const sessionDate = session?.startedAt.slice(0, 10);
@@ -93,13 +97,27 @@ export function SummaryScreen() {
         </div>
       </section>
 
+      {caliSum && caliSum.progress.length > 0 && (
+        <section className="mt-6 px-4" data-testid="ladder-progress">
+          <h2 className="mb-2 font-display text-[22px] font-bold">Ladders</h2>
+          <ul className="space-y-1.5">
+            {caliSum.progress.map((l) => (
+              <li key={l.ladderId} className={`rounded-xl px-3 py-2 text-[15px] ${l.newStep ? 'bg-ok/15 font-semibold' : 'bg-surface'}`}>{l.text}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="mt-6 px-4">
         <h2 className="mb-2 font-display text-[22px] font-bold">What you did</h2>
         <ul className="space-y-2">
           {withSets.map((e) => {
             const ex = byId.get(e.exerciseId);
             if (!ex) return null;
-            const badge = entryStats.get(e.id) ? prBadge(entryStats.get(e.id)!) : null;
+            const stat = entryStats.get(e.id);
+            // Calisthenics workouts show the calisthenics records (logic 8); gym workouts keep the gym badge.
+            const badges = isCali && ex.cali ? caliBadges(stat?.cali, newStepName(stat?.cali?.newStep, caliSum?.ladders, byId)) : stat && prBadge(stat) ? [prBadge(stat)!] : [];
+            const next = caliSum?.next.get(e.id);
             return (
               <li key={e.id} data-day={ex.day} className="rounded-2xl bg-surface p-3">
                 <div className="flex items-start gap-3">
@@ -107,7 +125,12 @@ export function SummaryScreen() {
                   <div className="min-w-0 flex-1">
                     <Link to={`/progress/exercise/${ex.id}`} className="inline-flex min-h-11 items-center font-semibold leading-snug underline-offset-2 hover:underline">{ex.name}</Link>
                     {e.swappedFromId && <p className="text-[12px] text-muted">Swapped in for {byId.get(e.swappedFromId)?.name ?? 'another exercise'}</p>}
-                    {badge && <p className="mt-1"><Link to={`/progress/exercise/${ex.id}`} className="inline-flex min-h-11 items-center rounded-full bg-ok px-3 text-[12px] font-bold text-on-ok">{badge}</Link></p>}
+                    {caliSum?.startedStep.has(e.id) && <p className="text-[13px] font-semibold text-day" data-testid="started-step">Started a new step: {exercisePhrase(ex)}</p>}
+                    {badges.length > 0 && (
+                      <p className="mt-1 flex flex-wrap gap-1.5" data-testid="record-badges">
+                        {badges.map((b) => <Link key={b} to={`/progress/exercise/${ex.id}`} className="inline-flex min-h-11 items-center rounded-full bg-ok px-3 text-[12px] font-bold text-on-ok">{b}</Link>)}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -121,6 +144,11 @@ export function SummaryScreen() {
                   <button onClick={() => setBm({ entryId: e.id, mode: 'felt' })} className="ml-auto h-12 rounded-xl border border-line px-4 text-[14px] font-semibold">Felt</button>
                 </div>
                 {session.status === 'finished' && e.sets.length > 0 && !isCali && <NextTarget exercise={ex} />}
+                {next && (
+                  <p className="num mt-2 text-[14px] font-semibold" data-testid="next-line">
+                    {nextLine(next, next.exerciseId !== ex.id ? exercisePhrase(byId.get(next.exerciseId) ?? ex) : null)}
+                  </p>
+                )}
               </li>
             );
           })}
@@ -206,6 +234,18 @@ export function SummaryScreen() {
       </ConfirmDialog>
     </div>
   );
+}
+
+/** The step a "New step" record unlocks: the next step's name, or the step itself when it was the top one. */
+function newStepName(rec: { ladderId: string; stepExerciseId: string } | undefined, ladders: readonly Ladder[] | undefined, byId: ReadonlyMap<string, Exercise>): string | null {
+  if (!rec || !ladders) return null;
+  const ladder = ladders.find((l) => l.id === rec.ladderId);
+  const idx = ladder ? ladder.steps.findIndex((s) => s.exerciseId === rec.stepExerciseId) : -1;
+  if (!ladder || idx < 0) return null;
+  const next = ladder.steps[idx + 1];
+  const ex = byId.get(next ? next.exerciseId : rec.stepExerciseId);
+  if (!ex) return null;
+  return next ? exercisePhrase(ex) : `${exercisePhrase(ex)} (top step done)`;
 }
 
 function Tile({ label, value }: { label: string; value: string }) {

@@ -5,7 +5,8 @@ import { IconCheck, IconChevron, IconGrip, IconInfo, IconMore, IconSwap, IconTra
 import type { EntryWithSets } from '@/data/repo';
 import { formatSet } from '@/domain/format';
 import { entryStatus, type EntryStatus } from '@/domain/session';
-import type { Exercise } from '@/types';
+import { StepBadge } from './cali/StepBadge';
+import type { Exercise, Ladder } from '@/types';
 
 const STATUS_LABEL: Record<EntryStatus, string> = { not_started: 'Not started', in_progress: 'In progress', done: 'Done' };
 
@@ -25,7 +26,17 @@ interface Props {
   onMenu: () => void;
   onRemove: () => void;
   /** Calisthenics workout (spec 7.3): sets as "10 · 9 · 9", "Swap" without the machine, and Too easy / Too hard. */
-  cali?: { setsText: string; onEasier: () => void; onHarder: () => void };
+  cali?: {
+    setsText: string;
+    onEasier: () => void;
+    onHarder: () => void;
+    /** "Step 4 of 9", and "Ready to move up" (C2). */
+    step?: { ladder: Pick<Ladder, 'steps' | 'name'>; idx: number; ready: boolean };
+    /** "Target 3 × 8–12 · aim 10, 9, 9". */
+    target?: string;
+    /** On the main card of a transition: "Finish with: push-ups × 15". On the linked card: what it finishes. */
+    transition?: string;
+  };
 }
 
 /** One exercise in the open workout: picture, name, status, sets so far, and the card's actions. */
@@ -47,6 +58,9 @@ export function EntryCard({ sessionId, entry, exercise: ex, swappedFrom, liRef, 
         <div className="min-w-0 flex-1">
           <p className="font-semibold leading-snug">{ex.name}</p>
           {swappedFrom && <p className="text-[12px] font-semibold text-day">Swapped in for {swappedFrom.name}</p>}
+          {cali?.step && <StepBadge ladder={cali.step.ladder} idx={cali.step.idx} ready={cali.step.ready} />}
+          {cali?.target && <p className="num text-[13px] font-semibold" data-testid="card-target">{cali.target}</p>}
+          {cali?.transition && <p className="text-[13px] font-semibold text-day" data-testid="card-transition">{cali.transition}</p>}
           <p className={`mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold ${status === 'done' ? 'text-ok' : status === 'in_progress' ? 'text-ink' : 'text-muted'}`}>
             {status === 'done' && <IconCheck size={14} />}
             {STATUS_LABEL[status]}

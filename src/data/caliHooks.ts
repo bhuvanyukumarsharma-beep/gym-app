@@ -1,5 +1,5 @@
 // Hooks for the calisthenics screens (C1). Like hooks.ts, they read through the repo and update live.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DEFAULT_KIT, LADDERS } from './caliSeed';
 import { repo } from './repo';
@@ -30,4 +30,30 @@ export function useAdvancedSkillIds(): ReadonlySet<string> {
 export function useCaliLastSets() {
   const rows = useLiveQuery(() => repo.cali.lastSets(), []);
   return useMemo(() => rows ?? new Map(), [rows]);
+}
+
+/** Every ladder's status today, with the effective ladders (spec 12). Undefined until loaded. Updates when you log. */
+export function useLadderStatuses() {
+  return useLiveQuery(() => repo.cali.ladderStatuses(new Date()), []);
+}
+
+/** The live prescription of one entry, with its ladder and status (spec 8.1, 18.3). Undefined until loaded. */
+export function useEntryRx(entryId: string | undefined) {
+  return useLiveQuery(async () => (entryId ? repo.cali.prescriptionFor(entryId, new Date()) : null), [entryId]);
+}
+
+/**
+ * Brings an open calisthenics workout's snapshots and "finish with" entries up to date when the screen opens and when its
+ * exercises change (spec 18.3). Does nothing for a finished workout.
+ */
+export function useRefreshSessionRx(sessionId: string | undefined, active: boolean, entryKey: string) {
+  useEffect(() => {
+    if (!sessionId || !active) return;
+    void repo.cali.refreshSessionRx(sessionId).catch((e) => console.error('prescriptions: could not refresh', e));
+  }, [sessionId, active, entryKey]);
+}
+
+/** The summary's ladder progress, next prescriptions and first-time steps (spec 10). Undefined until loaded. */
+export function useCaliSummary(sessionId: string | undefined, enabled: boolean) {
+  return useLiveQuery(async () => (sessionId && enabled ? repo.cali.sessionSummary(sessionId, new Date()) : null), [sessionId, enabled]);
 }

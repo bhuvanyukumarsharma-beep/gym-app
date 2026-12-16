@@ -31,7 +31,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | --- | --- | --- | --- | --- |
 | C0 | Survey, foundations and data | Done | 2026-12-16 | 765 |
 | C1 | Mode switch, library, picker and logging | Done (C1a and C1b) | 2026-12-16 | 827 |
-| C2 | Ladders, prescriptions and the skill tree | not started | | |
+| C2 | Ladders, prescriptions and the skill tree | C2a done (engine and workout); C2b next (skill tree, ladder pages) | | 885 after C2a |
 | C3 | Level tests and placement | not started | | |
 | C4 | Plans and onboarding | not started | | |
 | C5 | Formats, timers, warm-ups and GTG | not started | | |
@@ -181,6 +181,19 @@ M5b:
 - [x] History: focus disc and label, no "0 kg" on calisthenics rows, All · Gym · Calisthenics chips when you have both
 - [x] `logSides` keeps band and form broke; round trip through backup and CSV tested
 - [x] Walkthrough: 17 new checks and 8 screenshots (a full Pull workout: three taps for three sets, hold timer Stop and Log, swap, Too hard, summary, History, 360 px); 289 checks and 103 screenshots in each theme; gym screens unchanged since C1a
+
+### C2a — Calisthenics: ladders engine, prescriptions and the workout
+- [x] Ladders (`domain/cali/ladders.ts`): working step (newer Set my step beats an older log; else the hardest step logged in 28 days with 2+ sets; else ever), session score, graduation in 2 of the last 3 sessions (clean sets only; per-side steps need both sides; band sets count only on a band step with your lightest band), progress within a step, locked reasons, ready to move up, stalled
+- [x] Your ladder edits (inserted and hidden steps) are applied everywhere through `effectiveLadder`
+- [x] Prescriptions (`domain/cali/prescribe.ts`): one test per row R0–R7 and per LOGIC 14.1–14.5 worked example; range bias low, mid and high; after the top step; band moves both ways; added load through `computeTarget` (property test: every target is a weight you can make)
+- [x] Snapshots on entries, refreshed while the workout is open and frozen after Finish; the 14.2 "Finish with" entry, linked through `transitionOf`, removed when it is no longer wanted and kept as a normal entry once it has sets
+- [x] Records in `EntryStat.cali` (most reps by added weight and band, longest hold, heaviest added, new step); STATS_VERSION 3 rebuilds once; deleting a workout moves "new step" to the right one
+- [x] Logger: step badge and ladder, target card with Why? and "Switch to … for today", the draft filled per set from the target, rest from the prescription. Split into `useCaliDraft`, `CaliLoggerHeader` and `CaliSetExtras` (263 lines)
+- [x] Workout cards: "Step N of M", "Ready to move up", the target line ("Next step: diamond push-ups · 3 × 5–12 · aim 5, 5, 5" when the rule names another exercise), "Finish with: push-ups × 15" / "Finishes …"
+- [x] Summary: a Ladders section ("40% → 60%", "step 2 → step 3", "step 3 done"), records ("New step: …", "Most reps: 15", "Longest hold: 30 s", "Heaviest: +10 kg × 5"), "Started a new step", "Next …" per exercise
+- [x] Same as last time uses your current step and says "Using X instead of Y: you moved up."; Too easy says why the next step is locked ("Ab Wheel Rollout: needs an ab wheel")
+- [x] Speed: all 19 ladders on 750 + 250 workouts in about 15–20 ms (test limit 50 ms)
+- [x] Walkthrough: 20 new checks and 7 screenshots (graduation with New step, move up with Why? and Switch, a new step, the 14.2 transition workout, 360 px); 309 checks and 110 screenshots in each theme; gym screens unchanged against the baseline (only dates, scroll and tie order differ)
 
 ## Decisions log
 
@@ -356,16 +369,29 @@ M5b:
 | 2026-12-16 | Until C2, the hold timer's target is the draft's seconds (last time's hold, or the starting value) | Prescriptions come in C2 |
 | 2026-12-16 | Too easy / Too hard skip steps already in today's workout and walk on to the next available one; an alternative of a step counts as that step | Otherwise "Too hard" could add an exercise you already have open |
 | 2026-12-16 | Added weight on calisthenics exercises steps with `nextLoad` (2.5 kg, the bodyweight grid), and your weights from My equipment are one-tap chips | Brief rule 7: no second load ladder |
+| 2026-12-17 | C2 split into C2a (ladder engine, prescriptions, records, logger, workout and summary) and C2b (skill tree, ladder detail and chart, Home strip, picker Ladders scope, info sheet ladder section, "Put it on a ladder") | Approved in the C2 plan |
+| 2026-12-17 | Band rule: a band set counts toward graduation only on a band-assisted step and only with your lightest band; band sets never move you onto the unassisted exercise | Approved in the C2 plan (CA-13) |
+| 2026-12-17 | Calisthenics records live in `EntryStat.cali`; the gym `prFlags` are untouched. STATS_VERSION 2 → 3, so stats rebuild once on first open (about a second on the phone) | Rule 8: shared analytics stay shared; the gym records must not change |
+| 2026-12-17 | Prerequisites don't lock steps until C7; with no history, the ladder has no working step until C3's placement | C7 and C3 own those |
+| 2026-12-17 | Row R5 (step down) and "below range" use all working sets, including ones where form broke | With clean sets only, a session of all form-broke sets scored 0 and R5 fired before R6 (form) could |
+| 2026-12-17 | The "Finish with" entry is created when the workout starts or opens and removed when no longer wanted, unless it has sets | Spec 18.3; never delete a logged set |
+| 2026-12-17 | The snapshot stores `exerciseId` (optional), so a move-up or step-down target names its exercise on the card and in a finished workout | Without it the card showed the harder step's numbers under the easier step's name |
+| 2026-12-17 | The "you moved up" note from Same as last time travels in navigation state, not storage | It is a one-time message |
+| 2026-12-17 | Free workouts (no plan) use 3 sets, the middle of the range and no deload until C4 | LOGIC 5.7; plans come in C4 |
 
 ## Known issues
 - Calisthenics: the Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
-- Calisthenics (C1b): no warm-up or cool-down card, pairs, timed formats or step badges yet (C2, C4, C5). Too hard ignores prerequisites until C7.
+- Calisthenics (C2a): no skill tree, ladder pages, Home ladder strip, Ladders scope in the picker or info sheet ladder section yet (C2b). Pain (R0) cautions and keeps last time's numbers; the C5 suggestion card comes with C7.
+- Calisthenics (C2a): if you step down (R5) and then log the easier step, that becomes your working step; the next workout prescribes it until you meet its standard again. That follows LOGIC 4.1, but it can feel slow; review in C7.
+- Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
+- Walkthrough (since M7): "a dismissed install card stays away after a reload" fails now and then (once in four dark runs today), as the reload can come before the dismissal is saved.
+- Calisthenics (C1b): no warm-up or cool-down card, pairs or timed formats yet (C4, C5). Too hard ignores prerequisites until C7.
 - Calisthenics (C1a): "Take a look" / "Set up" go to Settings → Training mode until C4's onboarding. The fresh-install "Set up calisthenics" card is temporary.
 - Calisthenics (C1a): the info sheet has no "On ladders" or "Standard to move up" yet, and the custom form has no "Put it on a ladder" (C2). The glossary "?" buttons next to words in the app come with C8.
 - Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, and to 1,067 KB with C1b's.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, and to 1,102 KB (293 KB gzipped) with C2a's.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

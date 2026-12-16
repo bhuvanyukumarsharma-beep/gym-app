@@ -26,6 +26,28 @@ export function caliLastLine(sets: readonly SetLike[] | null, ex: Pick<Exercise,
   return text ? `Last: ${text} · ${relativeDay(date, today)}` : 'Not done yet';
 }
 
+/**
+ * An exercise's name inside a sentence (spec 20.2: "Switch to archer push-ups for today?"): lower case, single letters kept
+ * ("tuck L-sit"), and plural for reps exercises ("pull-ups", "split squats"). Holds stay singular ("dead hang").
+ */
+export function exercisePhrase(ex: Pick<Exercise, 'name' | 'measure'>): string {
+  const lower = ex.name
+    .split(/([\s\-()/]+)/)
+    .map((part) => (/^[A-Z]$/.test(part) || PROPER.has(part) ? part : part.toLowerCase()))
+    .join('');
+  if (ex.measure !== 'reps') return lower;
+  // "incline push-up (hands elevated)": the plural goes on the word before a trailing bracket.
+  const tail = lower.match(/^(.*?)(\s*\([^)]*\))$/);
+  const [head, after] = tail ? [tail[1], tail[2]] : [lower, ''];
+  // Names that read as a phrase ("toes-to-bar", "skin the cat") stay as they are.
+  if (/-to-|\sthe\s/.test(head)) return lower;
+  const m = head.match(/^(.*?)([a-z]+)$/);
+  if (!m || /s$/.test(m[2])) return lower;
+  return `${m[1]}${m[2]}${/(ch|sh|x)$/.test(m[2]) ? 'es' : 's'}${after}`;
+}
+/** Words named after places or people keep their capital ("Bulgarian split squats", "Nordic curls"). */
+const PROPER = new Set(['Bulgarian', 'Romanian', 'Copenhagen', 'Nordic', 'German']);
+
 /** "45 s", "1 min 15 s", "2 min" (logic 6.2). */
 export function formatHold(seconds: number): string {
   if (seconds < 60) return `${seconds} s`;

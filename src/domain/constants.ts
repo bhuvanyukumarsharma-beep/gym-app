@@ -15,7 +15,7 @@ export const TREND_MIN_POINTS = 3;
 /** Above +this % a week an exercise is improving, below minus this it is dropping, in between it is flat. */
 export const IMPROVING_PCT_PER_WEEK = 0.25;
 /** Bump this when the way stats are calculated changes: the app then rebuilds every stat once on opening. */
-export const STATS_VERSION = 2;
+export const STATS_VERSION = 3;
 /** Body weight is the average of the weigh-ins in the 7 days ending on the date. */
 export const BODYWEIGHT_WINDOW_DAYS = 7;
 /** How many alternatives the "Machine taken? Swap" sheet shows. */

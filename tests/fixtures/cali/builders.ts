@@ -213,7 +213,8 @@ export async function saveFixture(db: GymDB, repo: Repo, ...sessions: FixtureSes
     const start = localDate(f.startedAt);
     const extra = { ...(f.format ? { format: f.format } : {}), ...(f.plan ?? {}) };
     const id = await repo.cali.startCaliSession(f.focus, f.entries.map((e) => e.exerciseId), start, extra);
-    const entries = await db.entries.where('sessionId').equals(id).sortBy('order');
+    // A transition's "finish with" entry may be added at start (C2); fixtures log only the entries they list.
+    const entries = (await db.entries.where('sessionId').equals(id).sortBy('order')).filter((e) => !e.transitionOf);
     for (const [i, spec] of f.entries.entries()) {
       const fields = { ...(spec.testId ? { testId: spec.testId } : {}), ...(spec.ladderId ? { ladderId: spec.ladderId } : {}), ...(spec.group ? { group: spec.group } : {}) };
       if (Object.keys(fields).length > 0) await db.entries.update(entries[i].id, fields);

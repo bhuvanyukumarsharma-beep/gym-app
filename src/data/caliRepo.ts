@@ -1,15 +1,29 @@
 // Calisthenics storage (calisthenics brief 4.2). Reached through `repo.cali`; like repo.ts, the only code here that
 // touches Dexie is through the database handle it is given. C0 builds the data side only: no screen uses it yet.
 import type { GymDB } from './db';
-import { DEFAULT_KIT, KIT_BY_ID, TEST_BY_ID } from './caliSeed';
-import { compareEntries, testResultOf, type CaliEntry, type CaliHistory } from '@/domain/cali/history';
-import { isoDateTimeLocal } from '@/domain/time';
+import { DEFAULT_KIT, KIT_BY_ID, LADDERS, TEST_BY_ID, kitLabel } from './caliSeed';
+import { muscleLabel } from './seed';
+import { historyAround, indexHistory, type CaliHistory } from '@/domain/cali/history';
+import { ladderProgressLines, type LadderProgressLine } from '@/domain/cali/summary';
+import { isoDateLocal, isoDateTimeLocal, newId } from '@/domain/time';
+import { bodyweightOn } from '@/domain/body';
+import { normaliseGym, type GymProfile } from '@/domain/loads';
+import { effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
+import { availableExerciseOf, ladderStatuses, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
+import { prescribe, type Prescription } from '@/domain/cali/prescribe';
+import { fromSnapshot, planSessionRx, type RxEntry } from '@/domain/cali/sessionRx';
+import { exercisePhrase } from '@/domain/cali/format';
 import { startupMode, type WhatsNewState } from '@/domain/cali/mode';
 import { usualExercises } from '@/domain/session';
 import { USUAL_LOOKBACK_SESSIONS } from '@/domain/constants';
 import type {
   CaliFocus,
+  Entry,
+  Exercise,
   IsoDate,
+  Ladder,
+  MuscleId,
+  PainMark,
   KitItemId,
   KitState,
   LadderEdits,
@@ -20,7 +34,6 @@ import type {
   SetRow,
   Settings,
   StepOverrides,
-  TestResult,
 } from '@/types';
 
 /** The calisthenics fields a 'cali' workout may carry (a subset of Session). */
@@ -81,6 +94,65 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     return [];
   }
 
+  /** Everything prescriptions and ladder statuses read, gathered once (spec 18.3, brief 4.3). */
+  async function ladderEnv(now: Date): Promise<LadderEnv> {
+    const today = isoDateLocal(now);
+    const [history, kitRaw, edits, exercises, gymRow, pain, logs] = await Promise.all([
+      buildCaliHistory(today),
+      kvGet<Partial<KitState>>(CALI_KV.kit),
+      kvGet<LadderEdits>(CALI_KV.ladderEdits),
+      d.exercises.toArray(),
+      d.kv.get('gym'),
+      d.pain.toArray(),
+      d.bodyLogs.toArray(),
+    ]);
+    const ctx: LadderCtx = { history, kit: normaliseKit(kitRaw), exercises: new Map(exercises.map((e) => [e.id, e])), today, kitLabel };
+    return { ctx, ladders: effectiveLadders(LADDERS, edits), gym: normaliseGym(gymRow?.value as Partial<GymProfile> | undefined), pain, bodyweightKg: bodyweightOn(today, logs) };
+  }
+
+  async function buildCaliHistory(today: IsoDate): Promise<CaliHistory> {
+    const [sessions, entries, sets, exercises, stepOverrides] = await Promise.all([
+      d.sessions.where('status').equals('finished').toArray(),
+      d.entries.toArray(),
+      d.sets.toArray(),
+      d.exercises.toArray(),
+      kvGet<StepOverrides>(CALI_KV.stepOverrides),
+    ]);
+    const caliIds = new Set(exercises.filter((e) => e.cali).map((e) => e.id));
+    return indexHistory({ sessions, entries, sets, caliIds, stepOverrides: stepOverrides ?? {}, today, testById: TEST_BY_ID });
+  }
+
+  /**
+   * Brings an open calisthenics workout's prescription snapshots and transition ("finish with") entries up to date. Called
+   * when the workout starts, when the workout screen or the logger opens. Finished workouts are frozen: nothing changes.
+   */
+  async function refreshSessionRx(sessionId: string, now = new Date()): Promise<void> {
+    const session = await d.sessions.get(sessionId);
+    if (!session || session.status !== 'active' || session.day !== 'cali') return;
+    const env = await ladderEnv(now);
+    const entries = await d.entries.where('sessionId').equals(sessionId).toArray();
+    const counts = new Map<string, number>();
+    for (const s of await d.sets.where('entryId').anyOf(entries.map((e) => e.id)).toArray()) counts.set(s.entryId, (counts.get(s.entryId) ?? 0) + 1);
+    const rows: RxEntry[] = entries.map((e) => ({ id: e.id, exerciseId: e.exerciseId, order: e.order, transitionOf: e.transitionOf, prescription: e.prescription, setCount: counts.get(e.id) ?? 0 }));
+    const plan = planSessionRx(rows, (e) => {
+      const ex = env.ctx.exercises.get(e.exerciseId);
+      return ex ? rxFor(env, ex, false) : null;
+    });
+    if (plan.snapshots.length + plan.add.length + plan.remove.length + plan.detach.length === 0) return;
+    await d.transaction('rw', d.entries, async () => {
+      for (const { entryId, snapshot } of plan.snapshots) await d.entries.update(entryId, { prescription: snapshot });
+      for (const id of plan.remove) await d.entries.delete(id);
+      for (const id of plan.detach) await d.entries.update(id, { transitionOf: undefined });
+      const byId = new Map(entries.map((e) => [e.id, e]));
+      for (const a of plan.add) {
+        const main = byId.get(a.afterId)!;
+        await d.entries.add({ id: newId(), sessionId, exerciseId: a.exerciseId, order: main.order + 0.5, date: main.date, transitionOf: main.id, prescription: a.snapshot, ...(main.ladderId ? { ladderId: main.ladderId } : {}) });
+      }
+      const all = (await d.entries.where('sessionId').equals(sessionId).toArray()).sort((x, y) => x.order - y.order);
+      await Promise.all(all.map((e, i) => (e.order === i ? null : d.entries.update(e.id, { order: i }))));
+    });
+  }
+
   return {
     // ---------- training mode and the Home cards ----------
     /** On app start (spec 3.1, 3.4): an owner with data gets 'gym' and the What's new card; a fresh install is remembered. */
@@ -129,9 +201,33 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     lastSessionExercises,
     /** Same as last time: a new workout with the exercises of the last finished one of this focus. Null when there is none. */
     async startLike(focus: CaliFocus, now = new Date()): Promise<string | null> {
+      return (await this.startLikeWithSteps(focus, now))?.id ?? null;
+    },
+    /**
+     * Same as last time (spec 5), with each ladder exercise on your current working step when you have moved up since:
+     * "Using pull-ups instead of negative pull-ups: you moved up." Null when there is no last workout of this focus.
+     */
+    async startLikeWithSteps(focus: CaliFocus, now = new Date()): Promise<{ id: string; note: string | null } | null> {
       if ((await d.sessions.where('status').equals('active').count()) > 0) throw new Error('A workout is already open');
       const ids = await lastSessionExercises(focus);
-      return ids.length === 0 ? null : startSession('cali', ids, now, { caliFocus: focus });
+      if (ids.length === 0) return null;
+      const env = await ladderEnv(now);
+      const statuses = ladderStatuses(env.ladders, env.ctx);
+      const notes: string[] = [];
+      const next = ids.map((id) => {
+        const place = placeOf(id, env.ladders);
+        const status = place && statuses.get(place.ladder.id);
+        if (!place || !status || status.workingIdx <= place.index) return id;
+        const step = place.ladder.steps[status.workingIdx];
+        const ex = availableExerciseOf(step, env.ctx);
+        const from = env.ctx.exercises.get(id);
+        if (!ex || ids.includes(ex.id) || !from) return id;
+        notes.push(`Using ${exercisePhrase(ex)} instead of ${exercisePhrase(from)}: you moved up.`);
+        return ex.id;
+      });
+      const id = await startSession('cali', [...new Set(next)], now, { caliFocus: focus });
+      await refreshSessionRx(id, now);
+      return { id, note: notes.length > 0 ? notes.join(' ') : null };
     },
 
     // ---------- kit ----------
@@ -201,63 +297,126 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
 
     // ---------- workouts ----------
     /** A new open 'cali' workout. */
-    startCaliSession(focus: CaliFocus, exerciseIds: string[], now = new Date(), extra: StartExtra = {}): Promise<string> {
-      return startSession('cali', exerciseIds, now, { ...extra, caliFocus: focus });
+    async startCaliSession(focus: CaliFocus, exerciseIds: string[], now = new Date(), extra: StartExtra = {}): Promise<string> {
+      const id = await startSession('cali', exerciseIds, now, { ...extra, caliFocus: focus });
+      await refreshSessionRx(id, now);
+      return id;
     },
 
     /**
      * The history index the calisthenics domain reads (CaliHistory): finished workouts up to `today`, entries of
      * exercises with calisthenics metadata (shared ones too, from any workout), oldest first, and test results, latest first.
      */
-    async buildCaliHistory(today: IsoDate): Promise<CaliHistory> {
-      const [sessions, entries, sets, exercises, stepOverrides] = await Promise.all([
-        d.sessions.where('status').equals('finished').toArray(),
-        d.entries.toArray(),
-        d.sets.toArray(),
-        d.exercises.toArray(),
-        kvGet<StepOverrides>(CALI_KV.stepOverrides),
-      ]);
-      const caliIds = new Set(exercises.filter((e) => e.cali).map((e) => e.id));
-      const sessionById = new Map(sessions.map((s) => [s.id, s]));
-      const setsByEntry = new Map<string, typeof sets>();
-      for (const s of sets) {
-        const list = setsByEntry.get(s.entryId);
-        if (list) list.push(s);
-        else setsByEntry.set(s.entryId, [s]);
-      }
+    buildCaliHistory,
+    ladderEnv,
+    refreshSessionRx,
 
-      const rows: (CaliEntry & { startedAt: string })[] = [];
+    /** Every ladder's status today, with the effective ladders (spec 12, logic 4). */
+    async ladderStatuses(now = new Date()): Promise<{ ladders: Ladder[]; statuses: Map<string, LadderStatus>; ctx: LadderCtx }> {
+      const env = await ladderEnv(now);
+      return { ladders: env.ladders, statuses: ladderStatuses(env.ladders, env.ctx), ctx: env.ctx };
+    },
+
+    /**
+     * The live prescription for one entry (spec 18.3: the logger reads the live one), with its ladder and status. A "finish with"
+     * entry shows the target its main entry gave it. Null prescription for an exercise on no ladder.
+     */
+    async prescriptionFor(entryId: string, now = new Date()): Promise<EntryRx | null> {
+      const entry = await d.entries.get(entryId);
+      if (!entry) return null;
+      const env = await ladderEnv(now);
+      const ex = env.ctx.exercises.get(entry.exerciseId);
+      if (!ex) return null;
+      const place = placeOf(ex.id, env.ladders);
+      const status = place ? ladderStatuses([place.ladder], env.ctx).get(place.ladder.id) ?? null : null;
+      const session = await d.sessions.get(entry.sessionId);
+      let prescription: Prescription | null;
+      if (session?.status === 'finished') prescription = entry.prescription && place ? fromSnapshot(entry.prescription, ex.id, place.ladder.id, place.index) : null;
+      else if (entry.transitionOf && entry.prescription && place) prescription = fromSnapshot(entry.prescription, ex.id, place.ladder.id, place.index);
+      else prescription = rxFor(env, ex, false);
+      return { entry, prescription, ladder: place?.ladder ?? null, stepIdx: place?.index ?? null, status };
+    },
+
+    /**
+     * The summary's calisthenics parts (spec 10): ladder progress before → after this workout, the next prescription per
+     * exercise, and which entries started a step for the first time ("Started a new step: pull-ups").
+     */
+    async sessionSummary(sessionId: string, now = new Date()): Promise<CaliSummary> {
+      const env = await ladderEnv(now);
+      const entries = await d.entries.where('sessionId').equals(sessionId).toArray();
+      const trained = new Set<string>();
       for (const e of entries) {
-        const session = sessionById.get(e.sessionId);
-        if (!session || e.date > today || !caliIds.has(e.exerciseId)) continue;
-        const own = setsByEntry.get(e.id);
-        if (!own || own.length === 0) continue;
-        rows.push({ ...e, sets: [...own].sort((a, b) => a.order - b.order), startedAt: session.startedAt });
+        const place = placeOf(e.exerciseId, env.ladders);
+        if (place && env.ctx.history.entriesByExercise.get(e.exerciseId)?.some((x) => x.sessionId === sessionId)) trained.add(place.ladder.id);
       }
-      rows.sort(compareEntries);
-
-      const entriesByExercise = new Map<string, CaliEntry[]>();
-      const usedSessions = new Set<string>();
-      const tests: TestResult[] = [];
-      for (const { startedAt: _s, ...row } of rows) {
-        usedSessions.add(row.sessionId);
-        const list = entriesByExercise.get(row.exerciseId);
-        if (list) list.push(row);
-        else entriesByExercise.set(row.exerciseId, [row]);
-        const test = row.testId ? TEST_BY_ID.get(row.testId) : undefined;
-        if (test) {
-          const result = testResultOf(row, row.sets, test.kind);
-          if (result) tests.push(result);
-        }
+      const touched = env.ladders.filter((l) => trained.has(l.id));
+      const session = await d.sessions.get(sessionId);
+      const around = (including: boolean) => (session ? historyAround(env.ctx.history, session, including) : env.ctx.history);
+      const beforeCtx = { ...env.ctx, history: around(false) };
+      const before = ladderStatuses(touched, beforeCtx);
+      const after = ladderStatuses(touched, { ...env.ctx, history: around(true) });
+      const next = new Map<string, Prescription>();
+      const started = new Set<string>();
+      for (const e of entries) {
+        const ex = env.ctx.exercises.get(e.exerciseId);
+        if (!ex || e.transitionOf) continue;
+        const p = rxFor(env, ex, false);
+        if (p) next.set(e.id, p);
+        const place = placeOf(ex.id, env.ladders);
+        if (!place) continue;
+        const step = place.ladder.steps[place.index];
+        const ids = [step.exerciseId, ...(step.alts ?? [])];
+        const earlier = ids.some((id) => beforeCtx.history.entriesByExercise.get(id)?.some((x) => x.sets.some((s) => s.type === 'working' || s.type === 'failure')));
+        if (!earlier && trained.has(place.ladder.id)) started.add(e.id);
       }
-      tests.reverse(); // rows were oldest first
+      return { ladders: env.ladders, progress: ladderProgressLines(touched, trained, before, after), next, startedStep: started };
+    },
 
-      const used = sessions
-        .filter((s) => usedSessions.has(s.id))
-        .sort((a, b) => (Date.parse(a.startedAt) < Date.parse(b.startedAt) ? -1 : 1));
-      return { sessions: used, entriesByExercise, tests, stepOverrides: stepOverrides ?? {} };
+    /** Next session's prescription for each of these exercises (the summary's "Next" lines). */
+    async nextPrescriptions(exerciseIds: string[], now = new Date()): Promise<Map<string, Prescription>> {
+      const env = await ladderEnv(now);
+      const out = new Map<string, Prescription>();
+      for (const id of exerciseIds) {
+        const ex = env.ctx.exercises.get(id);
+        const p = ex ? rxFor(env, ex, false) : null;
+        if (p) out.set(id, p);
+      }
+      return out;
     },
   };
+}
+
+export interface LadderEnv {
+  ctx: LadderCtx;
+  ladders: Ladder[];
+  gym: GymProfile;
+  pain: PainMark[];
+  bodyweightKg: number | null;
+}
+
+export interface CaliSummary {
+  ladders: Ladder[];
+  progress: LadderProgressLine[];
+  /** Per entry id: next session's prescription. */
+  next: Map<string, Prescription>;
+  /** Entries that were the first time on their step. */
+  startedStep: Set<string>;
+}
+
+export interface EntryRx {
+  entry: Entry;
+  prescription: Prescription | null;
+  ladder: Ladder | null;
+  stepIdx: number | null;
+  status: LadderStatus | null;
+}
+
+/** A free-workout prescription (logic 5.7): 3 sets, rest by role, no deload until plans (C4), mid range. */
+export function rxFor(env: LadderEnv, ex: Exercise, deload: boolean): Prescription | null {
+  return prescribe({
+    exercise: ex, ladders: env.ladders, ctx: env.ctx, level: 'beginner', rangeBias: 'mid', deload, pain: env.pain,
+    gym: env.gym, bodyweightKg: env.bodyweightKg, muscleLabel: (m: MuscleId) => muscleLabel(m),
+  });
 }
 
 export type CaliRepo = ReturnType<typeof createCaliRepo>;

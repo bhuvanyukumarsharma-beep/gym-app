@@ -1,9 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EquipmentGraphic } from '@/components/equipment/EquipmentGraphic';
-import { MovementPictogram } from '@/components/movement/pictograms';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
-import { HowToLink } from '@/components/HowToLink';
 import { KeypadSheet } from '@/components/KeypadSheet';
 import { BodyMapSheet } from '@/components/bodymap/BodyMapSheet';
 import { PageHeader } from '@/components/PageHeader';
@@ -15,20 +12,20 @@ import { RestClock } from '@/components/RestClock';
 import { TodaySets } from '@/components/TodaySets';
 import { HoldTimerSheet } from '@/components/cali/HoldTimerSheet';
 import { StepSwitchSheet } from '@/components/cali/StepSwitchSheet';
-import { Toggle } from '@/components/ui/Toggle';
-import { IconCheck, IconSwap } from '@/components/ui/Icons';
+import { CaliTargetCard } from '@/components/cali/CaliTargetCard';
+import { CaliLoggerHeader } from '@/components/cali/CaliLoggerHeader';
+import { CaliSetExtras } from '@/components/cali/CaliSetExtras';
+import { useCaliDraft } from '@/components/cali/useCaliDraft';
+import { IconCheck } from '@/components/ui/Icons';
 import { NumberStepper } from '@/components/ui/NumberStepper';
-import { useKit } from '@/data/caliHooks';
-import { useFormNote, useGym, useNow, usePreviousPerformance, useSettings, useSuggestions, useWakeLock } from '@/data/hooks';
+import { useEntryRx, useKit, useRefreshSessionRx } from '@/data/caliHooks';
+import { useExercises, useFormNote, useGym, useNow, usePreviousPerformance, useSettings, useSuggestions, useWakeLock } from '@/data/hooks';
 import { DEFAULT_CALI_SETTINGS, repo, type EntryWithSets } from '@/data/repo';
 import { MAX_REPS, MAX_SECONDS, MAX_WEIGHT_KG } from '@/domain/constants';
 import { caliSetText, caliSetsText } from '@/domain/cali/format';
-import { FAMILY_LABEL, difficultyWord } from '@/domain/cali/picker';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
-import { formatDateShort, formatKg } from '@/domain/format';
+import { formatDateShort } from '@/domain/format';
 import { repsLabel, repsStep } from '@/domain/inputs';
-import { nextLoad } from '@/domain/loads';
-import { draftFor } from '@/domain/prefill';
 import { REST_DEFAULT_SECONDS } from '@/domain/pwa';
 import { exerciseRowSuggestion } from '@/domain/rules/engine';
 import { nextSetNumber, nextSetType } from '@/domain/session';
@@ -46,7 +43,7 @@ interface Props {
 
 /**
  * The logger for a calisthenics exercise in a calisthenics workout (spec 8): reps or seconds with the hold timer, sides,
- * + Add weight, bands, Form broke down, Too easy / Too hard / Swap. The target card arrives with prescriptions in C2.
+ * + Add weight, bands, Form broke down, Too easy / Too hard / Swap, and the target card from the live prescription (C2).
  */
 export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
   const nav = useNavigate();
@@ -58,75 +55,36 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
   const gym = useGym();
   const suggestions = useSuggestions();
   const now = useNow();
+  const { byId } = useExercises();
+  const rxData = useEntryRx(entry.id);
+  const rx = rxData?.prescription ?? null;
   useWakeLock(settings.keepAwake && session.status === 'active');
+  useRefreshSessionRx(session.id, session.status === 'active', entry.id);
 
   const meta = exercise.cali!;
   const isHold = exercise.measure === 'time_s';
-  const usesBands = meta.needs.some((g) => g.includes('bands')) && kit.bands.length > 0;
   const bandLabel = (id: string | undefined) => kit.bands.find((b) => b.id === id)?.label ?? (id ? 'Band' : '');
+  const d = useCaliDraft({ entry, exercise, kit, prev, rxData });
+  const { reps, setReps, repsRight, setRepsRight, sides, logWith } = d;
 
-  const [weight, setWeight] = useState(0);
-  const [showWeight, setShowWeight] = useState(false);
-  const [reps, setReps] = useState(0);
-  const [repsRight, setRepsRight] = useState(0);
-  const [sides, setSides] = useState(false);
-  const [band, setBand] = useState<string | undefined>();
-  const [formBroke, setFormBroke] = useState(false);
-  const [setType, setSetType] = useState<SetRow['type']>('working');
-  const [typeChosen, setTypeChosen] = useState(false);
-  const [inited, setInited] = useState('');
   const [info, setInfo] = useState(false);
   const [swap, setSwap] = useState(false);
   const [step, setStep] = useState<StepDirection | undefined>();
   const [timer, setTimer] = useState(false);
   const [editing, setEditing] = useState<{ set: SetRow; focusNote: boolean } | undefined>();
   const [keypad, setKeypad] = useState<Field | null>(null);
-  const [saving, setSaving] = useState(false);
   const [bm, setBm] = useState<{ mode: 'felt' | 'pain'; after: 'next' | 'stay' } | null>(null);
-
-  // Pre-fill once per exercise (logic 6.4): the last set today, else the same set last time.
-  const initKey = prev.ready ? `${entry.id}:${exercise.id}` : '';
-  useEffect(() => {
-    if (!initKey || inited === initKey) return;
-    const d = draftFor(exercise, entry.sets, prev.value?.sets, null);
-    const added = d.weightKg > 0 ? d.weightKg : 0;
-    setWeight(added);
-    setShowWeight(added > 0);
-    setReps(d.reps);
-    setRepsRight(d.reps);
-    setSides(entry.sets.some((s) => s.side === 'l'));
-    const lastBand = [...entry.sets].reverse().find((s) => s.band)?.band ?? [...(prev.value?.sets ?? [])].reverse().find((s) => s.band)?.band;
-    setBand(lastBand && kit.bands.some((b) => b.id === lastBand) ? lastBand : undefined);
-    setInited(initKey);
-  }, [initKey, inited, entry.sets, exercise, prev.value, kit.bands]);
 
   const nextNumber = nextSetNumber(entry.sets);
   const open = session.status === 'active';
   const maxReps = isHold ? MAX_SECONDS : MAX_REPS;
-  const field = isHold ? 'seconds' : 'reps';
   const lastSetAt = entries.flatMap((e) => e.sets).reduce((m, s) => Math.max(m, Date.parse(s.completedAt)), 0);
   const rest = lastSetAt > 0 && open ? now - lastSetAt : null;
 
-  const logWith = async (left: number, right: number) => {
-    if (saving || (sides ? left <= 0 && right <= 0 : left <= 0)) return;
-    setSaving(true);
-    try {
-      const base = {
-        type: setType,
-        typeSource: typeChosen ? ('manual' as const) : ('auto' as const),
-        weightKg: showWeight && weight > 0 ? weight : null,
-        ...(usesBands && band ? { band } : {}),
-        ...(formBroke ? { formBroke: true } : {}),
-      };
-      if (sides) await repo.logSides(entry.id, base, left, right, new Date(), field);
-      else await repo.logSet(entry.id, { ...base, reps: isHold ? null : left, seconds: isHold ? left : undefined });
-      setSetType('working');
-      setTypeChosen(false);
-      setFormBroke(false);
-      navigator.vibrate?.(12);
-    } finally {
-      setSaving(false);
-    }
+  /** Move up or step down for today (the swap mechanism: replace when no sets yet, else add after). */
+  const switchTo = async (exerciseId: string) => {
+    const id = await repo.swapEntry(entry.id, exerciseId);
+    nav(`/session/${session.id}/log/${id}`, { replace: true });
   };
 
   const goNext = () => {
@@ -139,9 +97,8 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
     else goNext();
   };
 
-  const noValue = sides ? reps <= 0 && repsRight <= 0 : reps <= 0;
-  const keypadValue = keypad === 'weight' ? weight : keypad === 'reps' ? reps : repsRight;
-  const applyKeypad = (v: number) => (keypad === 'weight' ? setWeight(v) : keypad === 'reps' ? setReps(v) : setRepsRight(v));
+  const keypadValue = keypad === 'weight' ? d.weight : keypad === 'reps' ? reps : repsRight;
+  const applyKeypad = (v: number) => (keypad === 'weight' ? d.setWeight(v) : keypad === 'reps' ? setReps(v) : setRepsRight(v));
   const tags = (s: SetRow) => [s.band ? bandLabel(s.band) : null, s.formBroke ? 'form broke' : null].filter((t): t is string => !!t);
   const amountLabel = repsLabel(exercise);
 
@@ -149,51 +106,38 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
     <div className="pb-52" data-day={exercise.day}>
       <PageHeader title={exercise.name} back={`/session/${session.id}`} day={exercise.day} />
 
-      <section className="space-y-3 px-4 pt-4">
-        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-          <button onClick={() => setInfo(true)} className="block w-full p-3 text-left">
-            <div className="grid grid-cols-2 gap-2">
-              <figure className="rounded-xl bg-raised p-1">
-                <EquipmentGraphic id={exercise.apparatus[0]} day={exercise.day} className="w-full" decorative />
-                <figcaption className="pb-0.5 text-center text-[11px] font-semibold text-muted">The equipment</figcaption>
-              </figure>
-              <figure className="rounded-xl bg-raised p-1" data-testid="how-it-moves">
-                <MovementPictogram pattern={exercise.pattern} primary={exercise.primary} day={exercise.day} className="w-full" />
-                <figcaption className="pb-0.5 text-center text-[11px] font-semibold text-muted">How it moves</figcaption>
-              </figure>
-            </div>
-            <p className="mt-2 text-[14px] text-muted">{FAMILY_LABEL[meta.family]} · {difficultyWord(meta.difficulty)} · <span className="font-semibold text-ink underline underline-offset-2">Coaching and needs</span></p>
-          </button>
-          <div className="grid grid-cols-3 border-t border-line text-[14px] font-semibold" data-testid="cali-step-buttons">
-            <button onClick={() => setStep('harder')} className="h-12 border-r border-line">Too easy</button>
-            <button onClick={() => setStep('easier')} className="h-12 border-r border-line">Too hard</button>
-            <button onClick={() => setSwap(true)} className="flex h-12 items-center justify-center gap-1.5"><IconSwap size={18} /> Swap</button>
-          </div>
-        </div>
-
-        <p className="text-[15px]">{meta.coaching[0] ?? exercise.cue}</p>
-        {note && <p className="rounded-xl bg-raised px-3 py-2 text-[14px]"><span className="font-semibold">My note: </span>{note}</p>}
-        <div className="flex flex-wrap gap-2">
-          <HowToLink name={exercise.name} />
-          <button onClick={() => setInfo(true)} className="h-11 rounded-full border border-line px-4 text-[15px] font-semibold">Notes</button>
-          <button onClick={() => setBm({ mode: 'felt', after: 'stay' })} className="h-11 rounded-full border border-line px-4 text-[15px] font-semibold">Felt</button>
-          <button onClick={() => setBm({ mode: 'pain', after: 'stay' })} className="h-11 rounded-full border border-line px-4 text-[15px] font-semibold">Mark pain</button>
-        </div>
-      </section>
+      <CaliLoggerHeader
+        exercise={exercise}
+        rxData={rxData}
+        note={note}
+        onInfo={() => setInfo(true)}
+        onStep={setStep}
+        onSwap={() => setSwap(true)}
+        onBodyMap={(mode) => setBm({ mode, after: 'stay' })}
+      />
 
       <section className="mt-5 space-y-3 px-4">
         {(() => {
           const hint = exerciseRowSuggestion(suggestions, exercise.id, isoDateLocal(new Date()));
           return hint ? <SuggestionCard suggestion={hint} compact /> : null;
         })()}
-        <div className="rounded-2xl bg-surface p-3" data-testid="cali-last-time">
+        {rx && (
+          <CaliTargetCard
+            prescription={rx}
+            exercise={exercise}
+            byId={byId}
+            bandLabel={(id) => bandLabel(id)}
+            onSwitch={open ? (id) => void switchTo(id) : undefined}
+          />
+        )}
+        {!rx && <div className="rounded-2xl bg-surface p-3" data-testid="cali-last-time">
           <p className="text-[13px] font-semibold text-muted">{prev.value ? `Last time · ${formatDateShort(prev.value.date)}` : prev.ready ? 'First time logging this' : 'Last time'}</p>
           {prev.value ? (
             <p className="mt-0.5 text-[17px] font-semibold">{caliSetsText(prev.value.sets, exercise) || 'Warm-up sets only'}</p>
           ) : (
             prev.ready && <p className="text-[14px] text-muted">Start where it feels controlled. Stop a rep or two before your form breaks.</p>
           )}
-        </div>
+        </div>}
       </section>
 
       {entry.sets.length > 0 && (
@@ -214,7 +158,7 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
       <section className="mt-5 space-y-4 px-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-[20px] font-bold">Set {nextNumber}</h2>
-          <SetTypeChip type={setType} onCycle={() => { setSetType((t) => nextSetType(t)); setTypeChosen(true); }} />
+          <SetTypeChip type={d.setType} onCycle={() => d.chooseType(nextSetType(d.setType))} />
         </div>
 
         {sides ? (
@@ -232,62 +176,21 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
         )}
         {exercise.unilateral && (
           <label className="flex h-12 items-center gap-3 text-[15px]">
-            <input type="checkbox" checked={sides} onChange={(e) => { setSides(e.target.checked); if (e.target.checked) setRepsRight(reps); }} className="size-5 accent-[var(--ink)]" />
+            <input type="checkbox" checked={sides} onChange={(e) => { d.setSides(e.target.checked); if (e.target.checked) setRepsRight(reps); }} className="size-5 accent-[var(--ink)]" />
             Left and right differ
           </label>
         )}
 
-        {meta.addLoadOk && (showWeight ? (
-          <div className="space-y-2">
-            <NumberStepper
-              label="Added weight"
-              hint="a vest, a dip belt or a backpack"
-              value={weight}
-              step={1}
-              stepFn={(v, dir) => nextLoad(v, exercise, gym, dir > 0 ? 'up' : 'down')}
-              onChange={(v) => { setWeight(v); if (v <= 0) setShowWeight(false); }}
-              unit="kg"
-              max={MAX_WEIGHT_KG}
-              onLongPress={() => setKeypad('weight')}
-            />
-            {kit.addedWeightsKg.length > 0 && (
-              <div className="flex flex-wrap gap-2" aria-label="Your weights">
-                {kit.addedWeightsKg.map((w) => (
-                  <button key={w} onClick={() => setWeight(w)} aria-pressed={weight === w} className={`num h-10 rounded-full px-3 text-[15px] font-semibold ${weight === w ? 'bg-btn text-on-btn' : 'border border-line'}`}>+{formatKg(w)}</button>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <button onClick={() => { setShowWeight(true); if (weight <= 0) setWeight(kit.addedWeightsKg[0] ?? nextLoad(0, exercise, gym, 'up')); }} className="h-12 rounded-xl border border-line px-4 text-[15px] font-semibold">
-            + Add weight
-          </button>
-        ))}
-
-        {usesBands && (
-          <div>
-            <p className="mb-1.5 text-[15px] font-semibold">Band</p>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Band">
-              {[{ id: undefined, label: 'No band' }, ...kit.bands].map((b) => (
-                <button key={b.id ?? 'none'} role="radio" aria-checked={band === b.id} onClick={() => setBand(b.id)} className={`h-11 rounded-full px-4 text-[14px] font-semibold ${band === b.id ? 'bg-btn text-on-btn' : 'border border-line'}`}>{b.label}</button>
-              ))}
-            </div>
-            <p className="mt-1 text-[13px] text-muted">Strongest first. A lighter band means less help.</p>
-          </div>
-        )}
-
-        <div className="overflow-hidden rounded-2xl bg-surface">
-          <Toggle label="Form broke down" hint={formBroke ? "This set won't count towards moving up." : 'Tick it if the last reps got sloppy.'} on={formBroke} onChange={setFormBroke} />
-        </div>
+        <CaliSetExtras exercise={exercise} kit={kit} gym={gym} draft={d} onWeightKeypad={() => setKeypad('weight')} />
       </section>
 
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto max-w-[480px] space-y-2 p-3">
-          <button onClick={() => void logWith(reps, repsRight)} disabled={saving || noValue} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-day text-[20px] font-bold text-on-day disabled:opacity-40">
+          <button onClick={() => void logWith(reps, repsRight)} disabled={d.saving || d.noValue} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-day text-[20px] font-bold text-on-day disabled:opacity-40">
             <IconCheck size={24} /> Log set {nextNumber}
           </button>
           <div className="flex items-center justify-between gap-3 px-1 text-[13px] text-muted">
-            <RestClock sinceMs={rest} restSeconds={settings.restSeconds ?? REST_DEFAULT_SECONDS} />
+            <RestClock sinceMs={rest} restSeconds={rx?.restS ?? settings.restSeconds ?? REST_DEFAULT_SECONDS} />
             <button onClick={() => void doneNext()} className="h-12 rounded-xl border border-line px-4 text-[15px] font-semibold text-ink">Done · next exercise</button>
           </div>
         </div>
@@ -343,7 +246,7 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
         focusNote={editing?.focusNote}
         exercise={exercise}
         onClose={() => setEditing(undefined)}
-        cali={{ addLoadOk: meta.addLoadOk, bands: usesBands ? kit.bands : [] }}
+        cali={{ addLoadOk: meta.addLoadOk, bands: d.usesBands ? kit.bands : [] }}
       />
       <KeypadSheet
         open={keypad !== null}

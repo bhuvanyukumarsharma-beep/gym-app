@@ -62,6 +62,19 @@ export const CALI_VOLUME_JUMP_PCT = 0.3;
 export const CALI_VOLUME_JUMP_MIN_SETS = 20;
 export const CALI_MISSED_PLAN_SESSIONS = 2;
 
+/** With a strength goal (rangeBias 'low'), targets stop at this share of the way up the range: move up a step instead (logic 5.4.1). */
+export const CALI_RANGE_BIAS_LOW_SHARE = 0.6;
+/** Past the top step, holds grow by this many seconds a session (logic 5.4.2). */
+export const CALI_AFTER_TOP_HOLD_STEP_S = 5;
+/** Added load starts at a strength rep count, at least this many reps (logic 5.5: the bottom of 5–8). */
+export const CALI_ADDED_LOAD_START_REPS = 5;
+/** Form broke down: slow the lowering (logic 5.3 R6). */
+export const CALI_FORM_TEMPO = 'slow down: 3 s down';
+/** Rest by role when there is no plan slot (logic 5.2): skills 120 s, strength 120 s (straight sets), accessory and core 60 s. */
+export const CALI_REST_BY_ROLE = { skill: 120, strength: 120, accessory: 60, core: 60 } as const;
+/** The calisthenics Home ladders strip: at most this many chips (spec 4.4). */
+export const CALI_LADDER_STRIP_MAX = 4;
+
 /** Difficulty from which an exercise counts as advanced and is hidden unless "Show advanced skills" is on (logic 3.3). */
 export const CALI_ADVANCED_DIFFICULTY = 7;
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Sheet } from '@/components/ui/Sheet';
-import { useKit } from '@/data/caliHooks';
+import { useKit, useLadderStatuses } from '@/data/caliHooks';
 import { LADDERS } from '@/data/caliSeed';
 import { useExercises } from '@/data/hooks';
 import { repo, type EntryWithSets } from '@/data/repo';
@@ -21,15 +21,18 @@ interface Props {
 export function StepSwitchSheet({ request, sessionEntries, onClose, onSwitched }: Props) {
   const { byId } = useExercises();
   const { kit } = useKit();
+  const ladderData = useLadderStatuses();
   const [busy, setBusy] = useState(false);
   const current = request ? byId.get(request.entry.exerciseId) : undefined;
   if (!request || !current) return null;
 
   const harder = request.direction === 'harder';
   const result = stepSwitch({
-    current, direction: request.direction, ladders: LADDERS, byId,
-    available: (e) => isAvailable(e, kit),
+    current, direction: request.direction, ladders: ladderData?.ladders ?? LADDERS, byId,
+    // A band step needs a band in your kit (logic 5.6).
+    available: (e) => isAvailable(e, kit) && !(e.loadType === 'band' && kit.bands.length === 0),
     inSessionIds: new Set(sessionEntries.map((e) => e.exerciseId)),
+    lockedReason: (ladder, i) => ladderData?.statuses.get(ladder.id)?.lockedReasons[i] ?? null,
   });
   const insert = stepSwitchMode(request.entry.sets.length) === 'insert';
 
