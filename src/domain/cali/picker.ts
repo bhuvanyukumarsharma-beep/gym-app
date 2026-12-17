@@ -93,10 +93,22 @@ export interface CaliPickerInput {
   query: string;
   /** Extra words a search may match (muscle names and so on), per exercise. */
   searchText?: (ex: Exercise) => string;
+  /** The exercise's step on its ladder (C2): a group lists ladder steps in ladder order, then the rest by difficulty. */
+  stepRank?: (ex: Exercise) => number | null;
 }
 
 const byDifficulty = (a: CaliPickerRow, b: CaliPickerRow) =>
   (a.exercise.cali?.difficulty ?? 99) - (b.exercise.cali?.difficulty ?? 99) || a.exercise.name.localeCompare(b.exercise.name);
+
+/** Ladder steps first, in ladder order; then the others by difficulty (spec 6.1). */
+const byStep = (rank: (ex: Exercise) => number | null) => (a: CaliPickerRow, b: CaliPickerRow) => {
+  const ra = rank(a.exercise);
+  const rb = rank(b.exercise);
+  if (ra != null && rb != null && ra !== rb) return ra - rb;
+  if (ra != null && rb == null) return -1;
+  if (ra == null && rb != null) return 1;
+  return byDifficulty(a, b);
+};
 
 /**
  * The picker's groups. Lists: visible calisthenics and shared exercises in the focus (or all of them), by family, easiest
@@ -127,5 +139,5 @@ export function caliPickerGroups(input: CaliPickerInput): CaliPickerGroup[] {
   const order = (id: CaliFamily | 'gym') => (id === 'gym' ? FAMILY_ORDER.length : FAMILY_ORDER.indexOf(id));
   return [...groups.entries()]
     .sort((a, b) => order(a[0]) - order(b[0]))
-    .map(([id, list]) => ({ id, label: id === 'gym' ? 'Gym exercises' : FAMILY_LABEL[id], rows: list.sort(byDifficulty) }));
+    .map(([id, list]) => ({ id, label: id === 'gym' ? 'Gym exercises' : FAMILY_LABEL[id], rows: list.sort(input.stepRank ? byStep(input.stepRank) : byDifficulty) }));
 }

@@ -24,14 +24,18 @@ interface Props {
 }
 
 /** Everything you need to find the equipment and do the lift: pictures, what to look for, set-up, muscles, form notes. */
-export function ExerciseInfoSheet({ exercise: given, open, onClose }: Props) {
+export function ExerciseInfoSheet({ exercise: given, open, onClose: close }: Props) {
   const nav = useNavigate();
   const { byId } = useExercises();
-  const recent = useRecentPerformances(given?.id, 3);
-  const machineNote = useMachineNote(given?.id);
+  // The calisthenics ladder chips (C2) open the easier or harder step in this same sheet, until it closes.
+  const [jump, setJump] = useState<{ from: string; to: string } | null>(null);
+  const shownId = jump && jump.from === given?.id ? jump.to : given?.id;
+  const recent = useRecentPerformances(shownId, 3);
+  const machineNote = useMachineNote(shownId);
   const [mapView, setMapView] = useState<BodyView>('front');
   if (!given) return null;
-  const exercise = byId.get(given.id) ?? given; // the live row, so Hide shows its new state straight away
+  const onClose = () => { setJump(null); close(); };
+  const exercise = (shownId ? byId.get(shownId) : undefined) ?? given; // the live row, so Hide shows its new state straight away
   const [main, ...rest] = exercise.apparatus;
   const mainApp = getApparatus(main);
   return (
@@ -55,7 +59,7 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose }: Props) {
           <p className="mt-1.5 text-[15px]"><span className="font-semibold">Set it up. </span>{mainApp.setup}</p>
         </section>
 
-        {exercise.cali && <CaliInfo exercise={exercise} />}
+        {exercise.cali && <CaliInfo exercise={exercise} onOpen={(id) => setJump({ from: given.id, to: id })} />}
 
         {rest.length > 0 && (
           <section className="space-y-3">

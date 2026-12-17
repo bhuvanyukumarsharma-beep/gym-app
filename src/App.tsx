@@ -14,6 +14,8 @@ import { HistoryScreen } from '@/screens/HistoryScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { MuscleScreen } from '@/screens/MuscleScreen';
 import { LogRoute } from '@/screens/LogRoute';
+import { LadderScreen } from '@/screens/LadderScreen';
+import { SkillTreeScreen } from '@/screens/SkillTreeScreen';
 import { PickerScreen } from '@/screens/PickerScreen';
 import { ProgressScreen } from '@/screens/ProgressScreen';
 import { SessionScreen } from '@/screens/SessionScreen';
@@ -111,6 +113,8 @@ export default function App() {
           <Route path="exercise/:id/edit" element={<ExerciseFormScreen />} />
           <Route path="start/:day" element={<PickerScreen mode="start" />} />
           <Route path="cali/start/:focus" element={<CaliPickerScreen mode="start" />} />
+          <Route path="cali/skills" element={<SkillTreeScreen />} />
+          <Route path="cali/ladder/:id" element={<LadderScreen />} />
           <Route path="session/:sessionId" element={<SessionScreen />} />
           <Route path="session/:sessionId/add" element={<AddExercisesRoute />} />
           <Route path="session/:sessionId/log/:entryId" element={<LogRoute />} />

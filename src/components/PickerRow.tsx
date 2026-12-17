@@ -20,10 +20,12 @@ interface Props {
   dimmed?: boolean;
   /** Data-day for the row's tint; defaults to the exercise's day. */
   scope?: string;
+  /** Calisthenics picker (C2): "Step 4 of 9 · Your step", shown above the last-time line. */
+  stepText?: string;
 }
 
 /** One exercise in the picker: picture, name, what you did last time, tick box, info button. */
-export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText, showDay, onToggle, onInfo, tags, dimmed, scope }: Props) {
+export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText, showDay, onToggle, onInfo, tags, dimmed, scope, stepText }: Props) {
   return (
     <li data-day={scope ?? e.day} className={`flex items-center border-b border-line ${selected ? 'bg-day/10' : ''}${dimmed ? ' opacity-60' : ''}`}>
       <button
@@ -40,6 +42,7 @@ export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText,
             {showDay && <span className="ml-2 rounded-full bg-raised px-2 py-px align-middle text-[11px] font-semibold text-muted">{DAY_LABEL[e.day]}</span>}
             {tags?.map((t) => <span key={t} className="ml-2 rounded-full bg-raised px-2 py-px align-middle text-[11px] font-semibold text-muted">{t}</span>)}
           </span>
+          {stepText && <span className="block truncate text-[13px] font-semibold" data-testid="row-step">{stepText}</span>}
           <span className="flex items-center gap-1 text-[13px] text-muted">
             <span className="truncate">{lastText}</span>
             {hasNote && (

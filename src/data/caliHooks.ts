@@ -57,3 +57,8 @@ export function useRefreshSessionRx(sessionId: string | undefined, active: boole
 export function useCaliSummary(sessionId: string | undefined, enabled: boolean) {
   return useLiveQuery(async () => (sessionId && enabled ? repo.cali.sessionSummary(sessionId, new Date()) : null), [sessionId, enabled]);
 }
+
+/** Your ladder edits (kv `cali.ladderEdits`): your own steps on ladders. Empty until loaded. */
+export function useLadderEdits() {
+  return useLiveQuery(() => repo.cali.getLadderEdits(), []) ?? {};
+}

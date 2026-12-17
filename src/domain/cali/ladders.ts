@@ -250,12 +250,19 @@ export function progressWithinStep(ladder: Ladder, idx: number, ctx: Pick<Ladder
   if (!step) return 0;
   const recent = stepSessions(step, ctx.history).slice(-CALI_GRAD_WINDOW_SESSIONS);
   if (recent.length === 0) return 0;
-  const best = Math.max(...recent.map((s) => scoreOf(step, s, ctx)));
+  return progressOf(step, Math.max(...recent.map((s) => scoreOf(step, s, ctx))));
+}
+
+/** Where a best session score sits between the bottom of the range and the standard (LOGIC 4.4), 0–1. */
+export function progressOf(step: Pick<LadderStep, 'range' | 'standard'>, best: number): number {
   const { min } = step.range;
   const target = step.standard.value;
   if (target <= min) return best >= target ? 1 : 0;
   return Math.min(1, Math.max(0, (best - min) / (target - min)));
 }
+
+/** Working sets counted once per left/right pair (exported for the level line). */
+export const stepSetCount = (sets: readonly StepSet[]): number => setCount(sets);
 
 /** Can you do this step with your kit: its exercise or an alt. A band exercise needs a band in your kit. */
 export function stepAvailable(step: LadderStep, ctx: Pick<LadderCtx, 'exercises' | 'kit'>): boolean {

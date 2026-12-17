@@ -8,8 +8,11 @@ import { useExercises } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { PatternPicker } from '@/components/movement/PatternPicker';
 import { SEED } from '@/data/seed';
-import { KIT, KIT_BY_ID } from '@/data/caliSeed';
+import { KIT, KIT_BY_ID, LADDER_BY_ID } from '@/data/caliSeed';
 import { blankCaliForm, familyDay, isCaliForm, type CaliForm } from '@/domain/cali/custom';
+import { insertedAt } from '@/domain/cali/ladderView';
+import { useLadderEdits } from '@/data/caliHooks';
+import { LadderPlacePicker, type LadderPlace } from '@/components/cali/LadderPlacePicker';
 import { FAMILY_LABEL, FAMILY_ORDER } from '@/domain/cali/picker';
 import { Toggle } from '@/components/ui/Toggle';
 import { DAY_LABEL, EQUIPMENT_LABEL } from '@/domain/constants';
@@ -45,6 +48,10 @@ export function ExerciseFormScreen() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  // "Put it on a ladder" (C2): undefined until your edits have loaded for an exercise being edited.
+  const edits = useLadderEdits();
+  const [place, setPlace] = useState<LadderPlace | null | undefined>(id ? undefined : null);
+  const savedPlace = place === undefined ? (id ? insertedAt(edits, id) : null) : place;
 
   useEffect(() => {
     if (editing && editing.source === 'custom' && loadedId !== editing.id) {
@@ -65,6 +72,8 @@ export function ExerciseFormScreen() {
     setForm((f) => ({ ...f, caliForm: { ...(f.caliForm ?? cf), needs }, apparatus: [...new Set(needs.map((n) => KIT_BY_ID.get(n)?.apparatus).filter((a): a is string => !!a))] }));
   const chooseDiscipline = (d: Discipline) => patch(d === 'gym' ? { discipline: undefined } : { discipline: d, equipment: form.equipment ?? 'bodyweight' });
   const colourDay = isCali && cf.family ? familyDay(cf.family) : form.day;
+  // A place on a ladder of another family is dropped when you change the family.
+  const shownPlace = savedPlace && cf.family && LADDER_BY_ID.get(savedPlace.ladderId)?.family === cf.family ? savedPlace : null;
   const otherNames = useMemo(() => all.filter((e) => e.id !== id).map((e) => e.name), [all, id]);
   const errors = useMemo(() => validateCustomExercise(form, otherNames), [form, otherNames]);
   const show = (k: keyof typeof errors) => (submitted ? errors[k] : undefined);
@@ -91,7 +100,11 @@ export function ExerciseFormScreen() {
     setSaving(true);
     try {
       const res = editing ? await repo.updateCustomExercise(editing.id, form) : await repo.createCustomExercise(form);
-      if (res.ok) goBack();
+      if (res.ok) {
+        if (isCali && shownPlace && cf.family) await repo.cali.putOnLadder(res.id, shownPlace.ladderId, shownPlace.afterStep);
+        else if (editing && insertedAt(edits, editing.id)) await repo.cali.takeOffLadder(editing.id);
+        goBack();
+      }
     } finally {
       setSaving(false);
     }
@@ -141,6 +154,7 @@ export function ExerciseFormScreen() {
                 {FAMILY_ORDER.map((f) => chip(cf.family === f, FAMILY_LABEL[f], () => patchCali({ family: f })))}
               </div>
             ), show('family'))}
+            {cf.family && label('Put it on a ladder', <LadderPlacePicker family={cf.family} exerciseId={id} value={shownPlace} onChange={setPlace} />)}
             {label('Counted in', <div className="flex gap-2">{chip(form.measure === 'reps', 'Reps', () => patch({ measure: 'reps' }))}{chip(form.measure === 'time_s', 'Hold (seconds)', () => patch({ measure: 'time_s' }))}</div>)}
             {label('One arm or leg at a time', <div className="flex gap-2">{chip(!form.unilateral, 'No', () => patch({ unilateral: false }))}{chip(form.unilateral, 'Yes', () => patch({ unilateral: true }))}</div>)}
             <div className="overflow-hidden rounded-2xl bg-surface">

@@ -4,15 +4,18 @@ import { DayDisc } from '@/components/DayDisc';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { PickerRow } from '@/components/PickerRow';
 import { IconBack, IconChevron, IconPlus, IconSearch } from '@/components/ui/Icons';
+import { LadderScopeList } from '@/components/cali/LadderScopeList';
 import { useActiveSession, useExercises, useSession, useSessionEntries, useSettings } from '@/data/hooks';
-import { useAdvancedSkillIds, useCaliLastSets, useCaliUsual, useKit } from '@/data/caliHooks';
+import { useAdvancedSkillIds, useCaliLastSets, useCaliUsual, useKit, useLadderStatuses } from '@/data/caliHooks';
 import { kitLabel } from '@/data/caliSeed';
 import { repo } from '@/data/repo';
 import { muscleLabel } from '@/data/seed';
 import { CALI_FOCUS_LABEL, CALI_FOCUS_SCOPE } from '@/domain/cali/focus';
 import { caliLastLine } from '@/domain/cali/format';
 import { needsText } from '@/domain/cali/kit';
-import { caliPickerGroups, isHomeFocus, type CaliPickerRow, type HomeFocus } from '@/domain/cali/picker';
+import { FOCUS_FAMILIES, caliPickerGroups, isHomeFocus, type CaliPickerRow, type HomeFocus } from '@/domain/cali/picker';
+import { placeOf } from '@/domain/cali/ladderEdits';
+import { ladderPickRows, stepStatusText } from '@/domain/cali/ladderView';
 import { pluralize } from '@/domain/format';
 import { toggleUsual } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
@@ -37,7 +40,8 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
   const today = isoDateLocal(new Date());
 
   const focus: HomeFocus = mode === 'start' ? (isHomeFocus(params.focus) ? params.focus : 'full') : isHomeFocus(session?.caliFocus) ? session.caliFocus : 'full';
-  const [scope, setScope] = useState<'focus' | 'all'>(focus === 'full' ? 'all' : 'focus');
+  const [scope, setScope] = useState<'focus' | 'all' | 'ladders'>(focus === 'full' ? 'all' : 'focus');
+  const ladderData = useLadderStatuses();
   const [onlyKit, setOnlyKit] = useState(true);
   const [query, setQuery] = useState('');
   const draftKey = pickerDraftKey(mode, mode === 'start' ? `cali-${focus}` : sessionId);
@@ -62,18 +66,35 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
       caliPickerGroups({
         exercises: all,
         focus,
-        scope,
+        scope: scope === 'ladders' ? 'focus' : scope,
         kit,
         onlyKit,
         showAdvanced: settings.cali?.showAdvanced ?? false,
         advancedSkillIds: advanced,
         query: q,
         searchText: (e) => [...e.primary, ...e.secondary].map(muscleLabel).join(' '),
+        stepRank: (e) => {
+          const p = ladderData ? placeOf(e.id, ladderData.ladders) : null;
+          return p && p.ladder.family === e.cali?.family ? p.index : null;
+        },
       }),
-    [all, focus, scope, kit, onlyKit, settings.cali?.showAdvanced, advanced, q],
+    [all, focus, scope, kit, onlyKit, settings.cali?.showAdvanced, advanced, q, ladderData],
   );
+  // The Ladders scope (spec 6.3): one row per ladder, ticking adds its working step (or the next one when you are ready).
+  const ladderRows = useMemo(
+    () =>
+      ladderData && scope === 'ladders' && q === ''
+        ? ladderPickRows({ ladders: ladderData.ladders, statuses: ladderData.statuses, ctx: ladderData.ctx, families: FOCUS_FAMILIES[focus], showAdvanced: settings.cali?.showAdvanced ?? false, onlyKit })
+        : [],
+    [ladderData, scope, q, focus, settings.cali?.showAdvanced, onlyKit],
+  );
+  const stepTextOf = (e: Exercise) => {
+    const p = ladderData ? placeOf(e.id, ladderData.ladders) : null;
+    return p ? `${p.ladder.name.replace(/ ladder$/i, '')} · ${stepStatusText(ladderData!.statuses.get(p.ladder.id), p.ladder, p.index)}` : undefined;
+  };
   const usual = useMemo(() => usualIds.map((id) => byId.get(id)).filter((e): e is Exercise => !!e && !e.hidden && !inWorkout.has(e.id)), [usualIds, byId, inWorkout]);
   const showUsual = scope === 'focus' && q === '' && usual.length > 0;
+  const ladderView = scope === 'ladders' && q === '';
   const usualSet = new Set(showUsual ? usual.map((u) => u.id) : []);
   const allUsualPicked = usual.length > 0 && usual.every((u) => picked.includes(u.id));
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
@@ -117,6 +138,7 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
         lastText={lastText}
         showDay={false}
         tags={tags}
+        stepText={r.gymOnly ? undefined : stepTextOf(e)}
         dimmed={!r.available}
         onToggle={() => toggle(e.id)}
         onInfo={() => setInfo(e)}
@@ -146,6 +168,7 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
         </div>
         <div className="scroll-x flex gap-2 px-4 pb-2.5">
           {focus !== 'full' && <Chip on={scope === 'focus'} onClick={() => setScope('focus')}>This focus</Chip>}
+          <Chip on={scope === 'ladders'} onClick={() => setScope('ladders')}>Ladders</Chip>
           <Chip on={scope === 'all'} onClick={() => setScope('all')}>Everything</Chip>
           <span className="mx-1 w-px shrink-0 bg-line" />
           <Chip on={onlyKit} onClick={() => setOnlyKit((v) => !v)}>Only what I have</Chip>
@@ -160,6 +183,8 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
 
       {!ready ? (
         <p className="p-6 text-center text-muted">Loading exercises…</p>
+      ) : ladderView ? (
+        <LadderScopeList rows={ladderRows} loading={!ladderData} picked={picked} inWorkout={inWorkout} lockedReason={(r) => ladderData?.statuses.get(r.ladder.id)?.lockedReasons[r.stepIdx] ?? null} onToggle={toggle} />
       ) : total === 0 && !showUsual ? (
         <div className="p-8 text-center text-[15px] text-muted">
           <p>{q ? 'Nothing matches. Try a different word.' : 'Nothing here with your equipment. Turn off Only what I have, or switch to Everything.'}</p>

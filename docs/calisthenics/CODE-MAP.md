@@ -147,3 +147,16 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Hooks | `useLadderStatuses`, `useEntryRx`, `useRefreshSessionRx`, `useCaliSummary` in data/caliHooks.ts |
 | UI | src/components/cali/CaliTargetCard.tsx, StepBadge.tsx, CaliLoggerHeader.tsx, CaliSetExtras.tsx, useCaliDraft.ts; EntryCard `cali.step/target/transition`; SessionScreen `caliCardExtras`; SummaryScreen Ladders, records and Next |
 | Tests | tests/cali/c2.domain.test.ts, c2.data.test.ts; C2a steps in scripts/walkthrough.mjs |
+
+## Built in C2b (2026-12-17)
+
+| What | Where |
+| --- | --- |
+| Ladder views (pure) | src/domain/cali/ladderView.ts (`levelLine`, `nodeState`, `stepStatusText`, `stripLadders`, `treeSections`, `standardShort`/`standardSentence`, `placesOf`, `ladderPickRows`, `prereqStatuses`, `recentStepSessions`, `putOnLadder`, `removeFromLadders`, `insertedAt`, `liveEdits`); `progressOf`, `stepSetCount` in ladders.ts; `stepRank` in picker.ts |
+| Ladder page | src/screens/LadderScreen.tsx (`/cali/ladder/:id`); src/components/charts/LadderChart.tsx via `ladderChart` in chartModules.ts |
+| Skill tree | src/screens/SkillTreeScreen.tsx (`/cali/skills`) |
+| Home strip | src/components/cali/LaddersStrip.tsx in CaliHome |
+| Picker | Ladders scope: src/components/cali/LadderScopeList.tsx; `stepText` on PickerRow |
+| Info sheet | CaliInfo "On a ladder" + standard; ExerciseInfoSheet shows a chip's exercise in place |
+| Your steps | src/components/cali/LadderPlacePicker.tsx on ExerciseFormScreen; `repo.cali.putOnLadder`, `takeOffLadder`; `useLadderEdits`; `ladderEnv` drops edits of deleted exercises |
+| Tests | tests/cali/c2b.domain.test.ts, c2b.data.test.ts; C2b steps in scripts/walkthrough.mjs |

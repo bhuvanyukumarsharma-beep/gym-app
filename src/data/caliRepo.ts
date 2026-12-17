@@ -8,7 +8,8 @@ import { ladderProgressLines, type LadderProgressLine } from '@/domain/cali/summ
 import { isoDateLocal, isoDateTimeLocal, newId } from '@/domain/time';
 import { bodyweightOn } from '@/domain/body';
 import { normaliseGym, type GymProfile } from '@/domain/loads';
-import { effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
+import { effectiveLadder, effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
+import { liveEdits, putOnLadder, removeFromLadders } from '@/domain/cali/ladderView';
 import { availableExerciseOf, ladderStatuses, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
 import { prescribe, type Prescription } from '@/domain/cali/prescribe';
 import { fromSnapshot, planSessionRx, type RxEntry } from '@/domain/cali/sessionRx';
@@ -107,7 +108,8 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       d.bodyLogs.toArray(),
     ]);
     const ctx: LadderCtx = { history, kit: normaliseKit(kitRaw), exercises: new Map(exercises.map((e) => [e.id, e])), today, kitLabel };
-    return { ctx, ladders: effectiveLadders(LADDERS, edits), gym: normaliseGym(gymRow?.value as Partial<GymProfile> | undefined), pain, bodyweightKg: bodyweightOn(today, logs) };
+    const ids = new Set(exercises.map((e) => e.id));
+    return { ctx, ladders: effectiveLadders(LADDERS, liveEdits(edits, (id) => ids.has(id))), gym: normaliseGym(gymRow?.value as Partial<GymProfile> | undefined), pain, bodyweightKg: bodyweightOn(today, logs) };
   }
 
   async function buildCaliHistory(today: IsoDate): Promise<CaliHistory> {
@@ -293,6 +295,19 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     },
     async saveLadderEdits(edits: LadderEdits): Promise<void> {
       await kvPut(CALI_KV.ladderEdits, edits);
+    },
+    /** "Put it on a ladder" (spec 6.5): your exercise goes after `afterStep` (a step's exercise id, or the ladder id for first). */
+    async putOnLadder(exerciseId: string, ladderId: string, afterStep: string): Promise<void> {
+      const seed = LADDERS.find((l) => l.id === ladderId);
+      const ex = await d.exercises.get(exerciseId);
+      if (!seed || !ex) return;
+      const edits = (await kvGet<LadderEdits>(CALI_KV.ladderEdits)) ?? {};
+      await kvPut(CALI_KV.ladderEdits, putOnLadder(edits, effectiveLadder(seed, removeFromLadders(edits, exerciseId)), afterStep, ex));
+    },
+    /** Takes your exercise off its ladder (spec 12.2 "Your edits" → Remove). Its logged sets stay. */
+    async takeOffLadder(exerciseId: string): Promise<void> {
+      const edits = (await kvGet<LadderEdits>(CALI_KV.ladderEdits)) ?? {};
+      await kvPut(CALI_KV.ladderEdits, removeFromLadders(edits, exerciseId));
     },
 
     // ---------- workouts ----------

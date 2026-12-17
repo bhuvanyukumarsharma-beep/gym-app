@@ -6,6 +6,7 @@ import { InstallCard, UpdateCard } from '@/components/PwaCards';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { WeighInSheet } from '@/components/WeighInSheet';
 import { ModeSwitch } from './ModeSwitch';
+import { LaddersStrip } from './LaddersStrip';
 import { OpenWorkoutDialogs, ResumeCard, useOpenWorkout } from '@/components/OpenWorkout';
 import { useBodyLogs, useSessionRows, useSettings, useSuggestions } from '@/data/hooks';
 import { repo } from '@/data/repo';
@@ -19,7 +20,7 @@ import { isoDateLocal } from '@/domain/time';
 /**
  * The calisthenics Home (calisthenics spec 4.1), C1 version: resume card, a plain "train freely" line where the plan card
  * comes in C4, the six focus discs, suggestions (shared with the gym), This week, last calisthenics session, weigh-in and
- * reminders. The ladders strip (C2) and GTG card (C5) go between suggestions and This week.
+ * reminders. The ladders strip (C2b) sits between suggestions and This week; the GTG card (C5) joins it there.
  */
 export function CaliHome({ both }: { both: boolean }) {
   const nav = useNavigate();
@@ -84,6 +85,8 @@ export function CaliHome({ both }: { both: boolean }) {
           {suggestions.map((s) => <SuggestionCard key={s.id} suggestion={s} compact />)}
         </section>
       )}
+
+      <LaddersStrip hasHistory={caliRows.length > 0} />
 
       {rows.length > 0 && (
         <div className="mt-5 space-y-3">

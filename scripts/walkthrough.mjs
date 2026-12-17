@@ -1553,6 +1553,114 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
 } catch (e) { await shot('FAIL'); console.log('FAILPAGE', page.url(), (await page.locator('body').innerText()).slice(0, 1200)); throw e; }
 
+// ---- C2b: ladders strip, ladder page and chart, skill tree, picker Ladders scope, info sheet, Put it on a ladder ----
+try {
+  // Close the transition workout left open above, so new ones can start.
+  const discardOpen = async () => {
+    await page.goto(root);
+    await page.getByTestId('focus-discs').waitFor();
+    const resume = page.getByText('Workout in progress');
+    if (!(await resume.waitFor({ timeout: 2500 }).then(() => true, () => false))) return;
+    await resume.click();
+    await page.getByText(/In progress · /).waitFor();
+    await page.getByRole('button', { name: 'Finish workout' }).click();
+    await page.getByRole('button', { name: 'Discard workout' }).click();
+    await page.waitForURL((u) => !/\/session\//.test(u.pathname));
+  };
+  await discardOpen();
+
+  // Home: the strip, most recent first; a chip opens the ladder page.
+  await page.goto(root);
+  await page.getByTestId('ladders-strip').waitFor();
+  const chips = page.getByTestId('ladder-chip');
+  await until(async () => (await chips.count()) >= 2, 'Home shows a Ladders strip with the ladders you trained lately');
+  ok(/Push-up/.test((await chips.first().textContent()) ?? ''), 'the most recently trained ladder comes first');
+  await page.getByTestId('ladders-strip').scrollIntoViewIfNeeded();
+  await shot('c2b-home-strip');
+  await chips.first().click();
+  await page.waitForURL(/\/cali\/ladder\/push_up_ladder$/);
+  await page.getByTestId('ladder-level').waitFor();
+  ok(/Step \d+ of 8/.test((await page.getByTestId('ladder-level').textContent()) ?? ''), 'the ladder page says "Step N of 8" and how far along you are');
+  await until(async () => (await page.getByTestId('ladder-chart').locator('svg .recharts-line').count()) >= 1, 'the ladder chart draws your line');
+  ok((await page.getByTestId('ladder-steps').locator('li[data-state="done"]').count()) >= 1, 'the finished push-up step is marked Done with its date');
+  ok((await page.getByTestId('current-recent').count()) === 1, 'the current step shows its last sessions');
+  await page.waitForTimeout(300);
+  await shot('c2b-ladder-page');
+
+  // Info sheet: on a ladder, the standard, and Harder opens the next step in the same sheet.
+  await page.getByTestId('ladder-steps').getByRole('button', { name: 'Push-Up', exact: true }).click();
+  await page.getByTestId('on-ladder').waitFor();
+  ok(/3 sets of 15 clean reps, in 2 sessions/.test((await page.getByTestId('standard').textContent()) ?? ''), 'the info sheet gives the standard to move up');
+  await page.getByTestId('on-ladder').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await shot('c2b-info-ladder');
+  await page.getByTestId('on-ladder').getByRole('button', { name: /^Harder:/ }).click();
+  await until(async () => (await page.getByRole('dialog').getByRole('heading', { name: /Diamond/ }).count()) === 1, 'Harder shows the next step in the same sheet');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
+
+  // The skill tree: lanes, advanced collapsed, list view.
+  await page.getByRole('link', { name: 'All ladders' }).click();
+  await page.waitForURL(/\/cali\/skills$/);
+  await page.getByTestId('skill-tree').waitFor();
+  ok((await page.getByTestId('lane').count()) === 14, 'the skill tree shows the 14 ladders as lanes, advanced ones put away');
+  ok((await page.locator('[data-testid="lane"][data-ladder="push_up_ladder"] [data-state="current"], [data-testid="lane"][data-ladder="push_up_ladder"] [data-state="done"]').count()) >= 1, 'your step on the push-up lane is marked');
+  await shot('c2b-skill-tree');
+  await page.getByTestId('advanced-toggle').click();
+  await until(async () => (await page.getByTestId('lane').count()) === 19, 'Advanced skills (5) opens the rest, each with what to manage first');
+  await page.getByRole('radio', { name: 'List' }).click();
+  await until(async () => (await page.getByTestId('ladder-row').count()) === 19, 'the List view shows the same ladders as a plain list');
+  await page.setViewportSize({ width: 360, height: 780 });
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360), 'the skill tree list fits 360 px');
+  await shot('c2b-skill-list-360');
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Set my step on the pull-up ladder.
+  await page.goto(base + '/cali/ladder/pull_up_ladder');
+  await page.getByRole('button', { name: 'Set my step' }).click();
+  await page.getByTestId('set-step-list').getByRole('button', { name: /Negative Pull-Up/ }).click();
+  await page.getByRole('alertdialog').getByText('Your targets will start at the bottom of its range.').waitFor();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Set my step' }).click();
+  await until(async () => /Negative Pull-Up/.test((await page.getByTestId('ladder-level').textContent()) ?? ''), 'Set my step makes it your step');
+
+  // Picker: step lines on rows, and the Ladders scope adds a ladder's working step.
+  await page.goto(root);
+  await page.getByRole('button', { name: 'Start a Pull calisthenics workout' }).click();
+  await page.waitForURL(/\/cali\/start\/pull$/);
+  await page.getByRole('button', { name: /^Pull-ups \(\d+\)/ }).click();
+  await until(async () => /Pull-up · Step \d of 9 · Your step/.test((await page.getByTestId('row-step').allTextContents()).join('|')), 'picker rows say "Pull-up · Step 2 of 9 · Your step", in ladder order');
+  await shot('c2b-picker-steps');
+  await page.getByRole('button', { name: 'Ladders', exact: true }).click();
+  await page.getByTestId('ladder-scope').waitFor();
+  const pullRow = page.getByTestId('ladder-scope').locator('li', { hasText: 'Pull-up ladder' });
+  ok(/Negative Pull-Up/.test((await pullRow.textContent()) ?? ''), 'the Ladders scope shows each ladder with your step');
+  await shot('c2b-picker-ladders');
+  await pullRow.locator('button[aria-pressed]').click();
+  await page.getByRole('button', { name: 'Start workout · 1 exercise' }).click();
+  await page.waitForURL(/\/session\/[^/]+$/);
+  await until(async () => (await page.getByRole('link', { name: /^Negative Pull-Up/ }).count()) === 1, 'ticking a ladder adds its working step');
+  await discardOpen();
+
+  // Put it on a ladder: your own exercise between push-ups and diamond push-ups.
+  await page.goto(base + '/exercise/new?mode=cali&focus=push&name=Ring%20push-up');
+  await page.getByTestId('family').getByRole('button', { name: 'Push-ups', exact: true }).click();
+  await page.getByTestId('ladder-place').waitFor();
+  await page.getByTestId('ladder-place').getByRole('button', { name: 'Push-up ladder' }).click();
+  await page.getByTestId('ladder-place').getByRole('button', { name: /^After step 3: Push-Up$/ }).click();
+  await page.locator('.bm .hit[data-region="chest_lower"][data-side="l"]').click({ force: true });
+  await page.getByTestId('ladder-place').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
+  await shot('c2b-put-on-ladder');
+  await page.getByRole('button', { name: 'Save exercise' }).click();
+  await page.waitForURL((u) => !/\/exercise\/new/.test(u.pathname));
+  await page.goto(base + '/cali/ladder/push_up_ladder');
+  await page.getByTestId('your-edits').waitFor();
+  ok((await page.getByTestId('ladder-steps').locator(':scope > li').count()) === 9 && /Ring push-up/.test((await page.getByTestId('ladder-steps').locator(':scope > li').nth(3).textContent()) ?? ''), 'your exercise sits on the ladder as step 4, after push-ups');
+  await page.getByTestId('your-edits').getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await until(async () => (await page.getByTestId('ladder-steps').locator(':scope > li').count()) === 8 && (await page.getByTestId('your-edits').count()) === 0, 'Remove takes it off the ladder again');
+} catch (e) { await shot('FAIL'); console.log('FAILPAGE', page.url(), (await page.locator('body').innerText()).slice(0, 1200)); throw e; }
+
 // A fresh install: Set up calisthenics → Calisthenics → Full disc
 {
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });

@@ -12,6 +12,7 @@ function chartModule<T>(load: () => Promise<T>) {
 
 export const balanceCharts = chartModule(() => import('./BalanceCharts'));
 export const weightChart = chartModule(() => import('./WeightChart'));
+export const ladderChart = chartModule(() => import('./LadderChart'));
 
 /** Starts loading every Progress chart in the background (called from the Progress screen). */
 export function preloadProgressCharts(): void {
