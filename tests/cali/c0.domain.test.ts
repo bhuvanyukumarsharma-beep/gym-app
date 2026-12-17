@@ -41,7 +41,7 @@ describe('volume weights (calisthenics logic 7.1)', () => {
     expect(setWeightForVolume({}, { caliFocus: 'push' }, strength)).toBe(1);
   });
   it('a level test set counts 1, even in a timed format', () => {
-    expect(setWeightForVolume({}, { caliFocus: 'test', format: 'circuit' }, strength)).toBe(1);
+    expect(setWeightForVolume({ reps: 8 }, { caliFocus: 'test', format: 'circuit' }, strength)).toBe(1);
   });
   it('gym sets count 1 and their stats carry no volumeSets, so every gym number stays as it was', () => {
     const bench = ex('barbell_bench_press');

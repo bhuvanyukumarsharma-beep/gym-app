@@ -8,7 +8,7 @@ import { DAY_LABEL, HISTORY_PAGE } from '@/domain/constants';
 import { isDay } from '@/domain/session';
 import { formatDateShort, formatMinutes, formatVolume, monthLabel, pluralize } from '@/domain/format';
 import { SessionDisc } from '@/components/SessionDisc';
-import { dayScope, workoutLabel } from '@/domain/cali/focus';
+import { dayScope, workoutLabel, workoutPath } from '@/domain/cali/focus';
 import { matchesHistoryKind, showHistoryChips, type HistoryKind } from '@/domain/cali/summary';
 
 const KINDS: { id: HistoryKind; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'gym', label: 'Gym' }, { id: 'cali', label: 'Calisthenics' }];
@@ -49,7 +49,7 @@ export function HistoryScreen() {
             {m.items.map(({ session, stats, exerciseNames, hasNewBest }) => (
               <li key={session.id}>
                 <Link
-                  to={session.status === 'active' ? `/session/${session.id}` : `/session/${session.id}/summary`}
+                  to={workoutPath(session)}
                   data-day={dayScope(session.day, session.caliFocus)}
                   className="flex items-center gap-3 rounded-2xl bg-surface p-3"
                 >

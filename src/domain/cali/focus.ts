@@ -62,3 +62,12 @@ export const CALI_FOCUS_SHORT: Readonly<Record<CaliFocus, string>> = {
   gtg: 'GTG',
   custom: 'Own',
 };
+
+/**
+ * Where a workout opens: a level test goes to its own flow (open) or its results (finished, calisthenics spec 13.4); any other
+ * workout to the workout screen (open) or its summary.
+ */
+export function workoutPath(s: { id: string; status: 'active' | 'finished'; caliFocus?: CaliFocus }): string {
+  if (s.caliFocus === 'test') return s.status === 'active' ? `/cali/test/run/${s.id}` : `/cali/test/${s.id}`;
+  return s.status === 'active' ? `/session/${s.id}` : `/session/${s.id}/summary`;
+}

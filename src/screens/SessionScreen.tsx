@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BodyMapSheet } from '@/components/bodymap/BodyMapSheet';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DayDisc } from '@/components/DayDisc';
 import { SessionDisc } from '@/components/SessionDisc';
 import { StepSwitchSheet } from '@/components/cali/StepSwitchSheet';
-import { dayScope, workoutLabel } from '@/domain/cali/focus';
+import { dayScope, workoutLabel, workoutPath } from '@/domain/cali/focus';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
 import { caliSetText, exercisePhrase } from '@/domain/cali/format';
 import { placeOf } from '@/domain/cali/ladderEdits';
@@ -59,6 +59,8 @@ export function SessionScreen() {
     );
   }
   if (!session) return null;
+  // A level test runs in its own flow (calisthenics spec 13.2).
+  if (session.caliFocus === 'test') return <Navigate to={workoutPath(session)} replace />;
 
   const active = session.status === 'active';
   const isCali = session.day === 'cali';

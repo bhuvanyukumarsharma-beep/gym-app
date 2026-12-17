@@ -8,7 +8,7 @@ import { IconChevron } from './ui/Icons';
 import { useActiveSession, useNow, useSessionEntries } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { DAY_LABEL } from '@/domain/constants';
-import { dayScope, workoutLabel } from '@/domain/cali/focus';
+import { dayScope, workoutLabel, workoutPath } from '@/domain/cali/focus';
 import { resumeCardLine, staleDayWord, timeOf } from '@/domain/format';
 import { isDay, isStaleSession } from '@/domain/session';
 import type { SessionDay } from '@/types';
@@ -36,7 +36,7 @@ export function ResumeCard({ w }: { w: OpenWorkout }) {
   if (!active) return null;
   return (
     <Link
-      to={`/session/${active.id}`}
+      to={workoutPath(active)}
       data-day={dayScope(active.day, active.caliFocus)}
       className="mt-5 flex items-center gap-3 rounded-2xl border-2 border-day bg-surface p-3"
     >
@@ -67,7 +67,7 @@ export function OpenWorkoutDialogs({ w, today }: { w: OpenWorkout; today: string
         onCancel={() => setBlocked(false)}
         onConfirm={() => {
           setBlocked(false);
-          if (active) nav(`/session/${active.id}`);
+          if (active) nav(workoutPath(active));
         }}
       >
         You have a {active ? label(active.day).toLowerCase() : ''} workout open. Resume it, and tap Finish workout when you are done.

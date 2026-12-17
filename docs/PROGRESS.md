@@ -32,7 +32,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C0 | Survey, foundations and data | Done | 2026-12-16 | 765 |
 | C1 | Mode switch, library, picker and logging | Done (C1a and C1b) | 2026-12-16 | 827 |
 | C2 | Ladders, prescriptions and the skill tree | Done (C2a and C2b) | 2026-12-17 | 915 |
-| C3 | Level tests and placement | not started | | |
+| C3 | Level tests and placement | C3a done; C3b (Progress Tests tab, Home cards) next | 2026-12-17 | 967 |
 | C4 | Plans and onboarding | not started | | |
 | C5 | Formats, timers, warm-ups and GTG | not started | | |
 | C6 | Progress, records, feed, weekly report and recap | not started | | |
@@ -204,6 +204,15 @@ M5b:
 - [x] Info sheet: "On a ladder" with the step, Easier / Harder chips that show that step in the same sheet, and the standard to move up
 - [x] Custom form: "Put it on a ladder" (a ladder of the same family, and after which step); it takes the range and standard of the step before it; `repo.cali.putOnLadder` / `takeOffLadder`; a deleted exercise drops out of its ladder
 - [x] Walkthrough: 19 new checks and 9 screenshots (strip, ladder page and chart, info sheet, skill tree, list at 360 px, Set my step, picker rows and Ladders scope, Put it on a ladder and Remove); 328 checks and 119 screenshots in each theme; the gym info sheet, picker, swap, logger and session screenshots are pixel-identical to the baseline
+
+### C3a — Calisthenics: level tests, placement, the test flow and results
+- [x] `domain/cali/tests.ts`: `levelFor` (bounds and step levels; your own step takes the level of the nearest easier seed step), `placeOnLadder` (min, max, `@result`, `stepAtLeast`, catch-all; step 0 when tests were taken but nothing matches; null when none were), `placementOf` (the highest placement of any test, then the nearest easier step your kit allows), `strengthProfile` (pull rule; "from your training"), `trainingLevel`, `typicalSets`, `retestDue`, intro rows, the flow order, the warm-up, the step test set, result lines and starting steps
+- [x] Placement wired into `workingStep` rule 4 through `ladderEnv` (`ctx.placement`); free-workout prescriptions follow it
+- [x] Repo: `startTestSession`, `getTestRun` / `updateTestRun` / `endTestRun` (kv `cali.testRun`, never backed up), `saveTestResult` (one entry and one working set; saving again replaces it), `openTestResults`, `latestTestResults`, `testHistory`, `testReport`
+- [x] `/cali/test` intro (tests for your kit, optional ones ticked or not, about 15–20 minutes), `/cali/test/run/:sessionId` (warm-up with the Skip question, +1 counter, hold timer counting up, step list with locked steps, 3-minute rest with Skip rest, Skip this test, End test, resumes after a reload), `/cali/test/:sessionId` results (radar with the last test as a dashed outline and the levels as text, result lines with changes, training level, starting steps with Move up)
+- [x] A test workout opens its flow or its results from the resume card, History and `/session/:id`; it shows as "Test · Calisthenics" in History
+- [x] A test set counts 1 for the heat map; a result of 0 counts nothing
+- [x] Walkthrough: 21 new checks and 8 screenshots on a fresh profile (pull-up bar, floor, wall): intro → warm-up → dead hang on the timer (34 s) → pull-ups 0 → leave and resume → push-ups 9 on the counter → split squat from the list → hollow hold 20 s → results (CA-17 profile 2/2/2/2, beginner; negatives on the pull-up ladder; Move up on the push-up ladder) → History. 348 checks in each theme; gym screenshots identical to a same-day run of C2b apart from tie order, the How-to connection check and a scroll position behind a dialog
 
 ## Decisions log
 
@@ -394,10 +403,19 @@ M5b:
 | 2026-12-17 | Locked nodes on the skill tree show the exercise name; the reason is in the lock's label, the info sheet (needs marked ✕) and the ladder page | Showing only the reason hid which exercise it was |
 | 2026-12-17 | The info sheet's Easier / Harder chips show that exercise in the same sheet (a small, inert change to the shared `ExerciseInfoSheet`) | Spec 6.4 asks for tappable chips; the gym sheet is unchanged |
 | 2026-12-17 | The ladder chart on the Progress exercise page (spec 12.3) waits for C6, which owns Progress | Keeps C2 to the ladder screens |
+| 2026-12-17 | C3 split into C3a (logic, repo, test flow, results) and C3b (Progress → Tests tab, Home test and retest cards) | Approved in the C3 plan |
+| 2026-12-17 | Placement is the highest step any of your tests placed you on, so a weaker retest never lowers a ladder you haven't logged (CA-18). Set my step still lowers it | Approved in the C3 plan (decision 1) |
+| 2026-12-17 | Until goals arrive (C4), the wall handstand and L-sit tests are listed as optional and unticked; dips (optional, no condition) start ticked; rows drop out when today's pull-ups (or your last result, if you skip them) reach 5 | Approved in the C3 plan (decisions 2, 3) |
+| 2026-12-17 | A result of 0 is saved (it places you and sets your profile) but counts nothing for the heat map | Approved in the C3 plan (decision 4) |
+| 2026-12-17 | A highest-step test saves the step you tap with its test standard: 5 reps (one-side steps), 20 (two-leg) or a 10 s hold; "the last protocol line says what counts" applies to the other tests only | Seed protocol; decision 5 |
+| 2026-12-17 | Retest due: 'block' = week 4 of a plan block (C4) or 28 days, '6w' = 42 days (`CALI_RETEST_6W_DAYS`), 'off' = never; never before a first test | Approved in the C3 plan (decision 7) |
+| 2026-12-17 | The results screen offers Move up only on your latest test; the training level line gives the median strength-slot sets of the templates (3, 3, 4) | Plans come in C4 (decision 9) |
+| 2026-12-17 | Picked and skipped tests live in kv `cali.testRun` (not backed up), so a reload carries on from the next test; the rest countdown starts over | Keeps the flow on the phone without a schema change |
 
 ## Known issues
 - Calisthenics: the Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
 - Calisthenics (C2): pain (R0) cautions and keeps last time's numbers; the C5 suggestion card comes with C7. Prerequisites are shown but don't lock steps until C7. The Progress exercise page has no ladder chart yet (C6).
+- Calisthenics (C3a): nothing on Home or Progress opens the level test yet: `/cali/test` comes with C3b's Home card and Tests tab. Free workouts still use the beginner set count; plans (C4) use your training level.
 - Calisthenics (C2b): putting an exercise you already logged on a ladder updates its "new step" record at the next stats rebuild (finishing or editing a workout, or Settings → Rebuild statistics).
 - Calisthenics (C2a): if you step down (R5) and then log the easier step, that becomes your working step; the next workout prescribes it until you meet its standard again. That follows LOGIC 4.1, but it can feel slow; review in C7.
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
@@ -408,7 +426,7 @@ M5b:
 - Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's and to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own).
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) and to 1,158 KB (307 KB gzipped) with C3a's; the test screens could load on demand if it matters.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

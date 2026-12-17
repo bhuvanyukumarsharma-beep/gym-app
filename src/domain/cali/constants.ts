@@ -38,6 +38,19 @@ export const CALI_MOBILITY_SET_WEIGHT = 0;
 export const CALI_TEST_REST_S = 180;
 /** A retest is due this many days after the last test (logic 9.7). */
 export const CALI_RETEST_DAYS = 28;
+/** With the retest setting '6w': a retest is due this many days after the last test (spec 13, settings). */
+export const CALI_RETEST_6W_DAYS = 42;
+/** The level test's highest-step standard (seed protocol): 5 clean reps each leg, 20 for two-leg squats, 10 s holds. */
+export const CALI_TEST_STEP_REPS_ONE_SIDE = 5;
+export const CALI_TEST_STEP_REPS_BOTH = 20;
+export const CALI_TEST_STEP_HOLD_S = 10;
+/** The rows test joins when you do fewer than this many pull-ups (logic 9.2). */
+export const CALI_ROW_TEST_BELOW_PULL_UPS = 5;
+/** Rows and hangs alone can't lift the pull level above this (logic 9.6). */
+export const CALI_PULL_LEVEL_CAP_WITHOUT_PULL_UPS = 2;
+/** Training level from the mean area level (logic 9.6): below 2.5 beginner, below 4 intermediate, else advanced. */
+export const CALI_TRAINING_LEVEL_INTERMEDIATE = 2.5;
+export const CALI_TRAINING_LEVEL_ADVANCED = 4;
 /** Session estimates (logic 10.4). */
 export const CALI_SECONDS_PER_REP = 3;
 export const CALI_SETUP_S_PER_SLOT = 30;

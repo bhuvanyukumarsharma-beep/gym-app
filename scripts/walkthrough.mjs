@@ -1371,7 +1371,7 @@ await tick('hollow', /^Hollow Body Hold/);
 await page.getByRole('button', { name: 'Start workout · 3 exercises' }).click();
 await page.waitForURL(/\/session\/[^/]+$/);
 await page.getByRole('heading', { name: 'Pull · Calisthenics' }).waitFor();
-ok((await page.getByRole('button', { name: 'Too easy' }).count()) === 3 && (await page.getByRole('button', { name: 'Machine taken? Swap' }).count()) === 0, 'calisthenics workout: Pull · Calisthenics, Too easy / Too hard / Swap on each card');
+await until(async () => (await page.getByRole('button', { name: 'Too easy' }).count()) === 3 && (await page.getByRole('button', { name: 'Machine taken? Swap' }).count()) === 0, 'calisthenics workout: Pull · Calisthenics, Too easy / Too hard / Swap on each card');
 await shot('cali-session');
 
 // Negative pull-ups: 3 sets, the second with Form broke down (CA-7: one tap per set)
@@ -1660,6 +1660,150 @@ try {
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
   await until(async () => (await page.getByTestId('ladder-steps').locator(':scope > li').count()) === 8 && (await page.getByTestId('your-edits').count()) === 0, 'Remove takes it off the ladder again');
 } catch (e) { await shot('FAIL'); console.log('FAILPAGE', page.url(), (await page.locator('body').innerText()).slice(0, 1200)); throw e; }
+
+// ---- C3a: the level test on a fresh profile (kit: pull-up bar, floor, wall) → results with Move up ----
+{
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });
+  await fresh.addInitScript(() => {
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ release: async () => {}, addEventListener() {} }) } });
+  });
+  const p3 = await fresh.newPage();
+  p3.on('console', (m) => m.type() === 'error' && problems.push(`test: console: ${m.text()}`));
+  p3.on('pageerror', (e) => problems.push('test: ' + e.message));
+  const s3 = async (name) => p3.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-${name}.png` });
+  const until3 = async (fn, msg) => {
+    for (let i = 0; i < 40; i++) {
+      if (await fn()) return ok(true, msg);
+      await p3.waitForTimeout(100);
+    }
+    throw new Error(`CHECK FAILED: ${msg}`);
+  };
+  try {
+    await p3.goto(root);
+    await p3.getByTestId('set-up-cali').getByRole('button', { name: 'Set up' }).click();
+    await p3.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Calisthenics' }).click();
+    await p3.goto(base + '/settings/kit');
+    await p3.getByRole('switch', { name: /^Pull-up bar/ }).click();
+    await until3(async () => (await p3.getByRole('switch', { name: /^Pull-up bar/ }).getAttribute('aria-checked')) === 'true', 'test kit: pull-up bar, floor and wall');
+    // An earlier push workout on incline push-ups, so the test can suggest a harder step.
+    const yday = new Date(Date.now() - 86_400_000);
+    const d = yday.toISOString().slice(0, 10);
+    await p3.evaluate((r) => new Promise((resolve, reject) => {
+      const open = indexedDB.open('gym-app');
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction(['sessions', 'entries', 'sets'], 'readwrite');
+        tx.objectStore('sessions').put(r.session);
+        tx.objectStore('entries').put(r.entry);
+        for (const s of r.sets) tx.objectStore('sets').put(s);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      open.onerror = () => reject(open.error);
+    }), {
+      session: { id: 'c3-push', day: 'cali', caliFocus: 'push', startedAt: yday.toISOString(), endedAt: yday.toISOString(), status: 'finished', isDeload: false },
+      entry: { id: 'c3-push-e', sessionId: 'c3-push', exerciseId: 'incline_push_up', order: 0, date: d },
+      sets: [0, 1, 2].map((i) => ({ id: `c3-push-s${i}`, entryId: 'c3-push-e', order: i, type: 'working', typeSource: 'manual', weightKg: null, reps: 10, completedAt: yday.toISOString() })),
+    });
+
+    // Intro: the tests your kit allows, optional ones unticked.
+    await p3.goto(base + '/cali/test');
+    await p3.getByTestId('intro-tests').waitFor();
+    const intro = await p3.getByTestId('intro-tests').locator(':scope > li').allTextContents();
+    ok(intro.length === 7 && /Dead hang/.test(intro[0]) && /pull-ups/.test(intro[1]) && /push-ups/.test(intro[2]) && /squat/.test(intro[3]) && /Hollow/.test(intro[4]), 'the intro lists the tests for your kit in test order');
+    ok((await p3.getByRole('checkbox', { name: /Wall handstand/ }).getAttribute('aria-checked')) === 'false', 'goal-led skill tests start unticked');
+    ok((await p3.getByText('About 15–20 minutes').count()) >= 1 || /About 15–20 minutes/.test(await p3.locator('body').innerText()), 'the intro says about 15–20 minutes');
+    await s3('c3-test-intro');
+    await p3.getByRole('button', { name: 'Start test' }).click();
+
+    // Warm-up, with the Skip question.
+    await p3.getByTestId('test-warmup').waitFor();
+    ok(/\/cali\/test\/run\//.test(p3.url()), 'Start test opens the test flow');
+    await s3('c3-test-warmup');
+    await p3.getByRole('button', { name: 'Skip warm-up' }).click();
+    await p3.getByText('Sure? A warm-up makes your result more accurate and safer.').waitFor();
+    ok(true, 'Skip warm-up asks "Sure? A warm-up makes your result more accurate and safer."');
+    await p3.getByRole('alertdialog').getByRole('button', { name: 'Skip warm-up' }).click();
+
+    // 1. Dead hang: the hold timer counting up; Stop saves.
+    await p3.locator('[data-test="t_dead_hang"]').waitFor();
+    ok((await p3.getByText('Test 1 of 5').count()) === 1, 'test 1 of 5: dead hang first');
+    await s3('c3-test-hang');
+    await p3.getByRole('button', { name: 'Start the timer' }).click();
+    await p3.getByTestId('hold-timer').getByRole('button', { name: 'Start' }).click();
+    await p3.waitForTimeout(37_500); // 3 s count-in, then about 34 s: over the 30 s that places negatives
+    await p3.getByTestId('hold-timer').getByRole('button', { name: 'Stop' }).click();
+    await p3.getByTestId('test-rest').waitFor();
+    ok(/^[23]:\d\d$/.test((await p3.getByRole('timer').textContent()) ?? ''), 'after a test, a 3-minute rest counts down');
+    await s3('c3-test-rest');
+    await p3.getByRole('button', { name: 'Skip rest' }).click();
+
+    // 2. Pull-ups: 0 is a result.
+    await p3.locator('[data-test="t_pull_up"]').waitFor();
+    await p3.getByRole('button', { name: 'Save 0' }).click();
+    await p3.getByTestId('test-rest').waitFor();
+
+    // Leave mid-test: the resume card brings you back to the next test.
+    await p3.goto(root);
+    await p3.getByText('Workout in progress').click();
+    await p3.locator('[data-test="t_push_up"]').waitFor();
+    ok(true, 'leaving mid-test and resuming opens the next test (push-ups)');
+
+    // 3. Push-ups: the big +1 counter.
+    for (let i = 0; i < 9; i++) await p3.getByRole('button', { name: 'Add one rep' }).click();
+    ok((await p3.getByTestId('count').textContent()) === '9', 'the +1 counter counts to 9');
+    const plus = await p3.getByRole('button', { name: 'Add one rep' }).boundingBox();
+    const big = await p3.getByTestId('count').boundingBox();
+    ok(plus.height >= 140 && plus.width >= 340 && big.height >= 80, 'the +1 button is large and the count readable at arm\'s length');
+    await s3('c3-test-counter');
+    await p3.getByRole('button', { name: 'Save 9' }).click();
+    await p3.getByRole('button', { name: 'Skip rest' }).click();
+
+    // 4. Squat: the step list; steps you lack kit for are locked.
+    await p3.getByTestId('step-choice').waitFor();
+    ok((await p3.getByTestId('step-choice').getByRole('radio', { disabled: true }).count()) >= 1, 'steps that need kit you lack are locked');
+    await p3.getByRole('radio', { name: /Bodyweight Split Squat: 5 each side/ }).click();
+    await s3('c3-test-squat');
+    await p3.getByRole('button', { name: /^Save: Bodyweight Split Squat/ }).click();
+    await p3.getByRole('button', { name: 'Skip rest' }).click();
+
+    // 5. Hollow hold: type the time.
+    await p3.locator('[data-test="t_hollow"]').waitFor();
+    await p3.getByRole('button', { name: 'Type the time instead' }).click();
+    await p3.getByTestId('typed-number').fill('20');
+    await p3.getByRole('button', { name: 'Save', exact: true }).click();
+
+    // Results: radar, lines, training level, starting steps with Move up.
+    await p3.waitForURL(/\/cali\/test\/[^/]+$/);
+    await p3.getByTestId('radar').waitFor();
+    const profile = await p3.getByTestId('profile-list').innerText();
+    ok(/Push\s+2, Building/.test(profile) && /Pull\s+2, Building/.test(profile) && /Legs\s+2, Building/.test(profile) && /Core\s+2, Building/.test(profile) && /Skills\s+Not tested/.test(profile), 'CA-17: profile push 2, pull 2, legs 2, core 2 as text beside the radar');
+    const lines = await p3.getByTestId('test-lines').innerText();
+    ok(/Push-ups: 9, level 2/.test(lines) && /Pull-ups: 0, level 1/.test(lines) && /Hollow hold: 20 s, level 2/.test(lines), 'each test shows its result and level');
+    ok(/Training level: Beginner/.test(await p3.getByTestId('training-level').innerText()), 'training level: beginner');
+    await s3('c3-results-top');
+    const pullRow = p3.locator('[data-testid="starting-step"][data-ladder="pull_up_ladder"]');
+    ok(/negative pull-up/i.test(await pullRow.innerText()) && (await pullRow.getAttribute('data-action')) === 'start', 'pull-up ladder starts on negatives (hang 35 s ≥ 30 with no pull-ups)');
+    const pushRow = p3.locator('[data-testid="starting-step"][data-ladder="push_up_ladder"]');
+    ok((await pushRow.getAttribute('data-action')) === 'move_up', 'you logged incline push-ups; the test suggests push-ups: Move up');
+    await pushRow.scrollIntoViewIfNeeded();
+    await s3('c3-results-steps');
+    await pushRow.getByRole('button', { name: 'Move up' }).click();
+    await until3(async () => (await pushRow.getAttribute('data-action')) === 'same', 'Move up sets your step to push-ups');
+    ok((await p3.getByTestId('starting-steps').getByRole('button').count()) === (await p3.locator('[data-testid="starting-step"][data-action="move_up"]').count()), 'only Move up is offered: nothing moves down (CA-18)');
+    await p3.getByRole('button', { name: 'Done' }).click();
+    await p3.waitForURL((u) => u.pathname === '/' || u.pathname.endsWith('/'));
+
+    // History: the test is there as "Test", and opens its results.
+    await p3.goto(base + '/history');
+    const row = p3.getByRole('link', { name: /Test · Calisthenics/ });
+    await row.waitFor();
+    await row.click();
+    await p3.getByTestId('radar').waitFor();
+    ok(true, 'History lists the test and opens its results');
+  } catch (e) { await s3('FAIL'); console.log('FAILPAGE', p3.url(), (await p3.locator('body').innerText()).slice(0, 1200)); throw e; }
+  await fresh.close();
+}
 
 // A fresh install: Set up calisthenics → Calisthenics → Full disc
 {

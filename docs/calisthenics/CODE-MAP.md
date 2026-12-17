@@ -160,3 +160,16 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Info sheet | CaliInfo "On a ladder" + standard; ExerciseInfoSheet shows a chip's exercise in place |
 | Your steps | src/components/cali/LadderPlacePicker.tsx on ExerciseFormScreen; `repo.cali.putOnLadder`, `takeOffLadder`; `useLadderEdits`; `ladderEnv` drops edits of deleted exercises |
 | Tests | tests/cali/c2b.domain.test.ts, c2b.data.test.ts; C2b steps in scripts/walkthrough.mjs |
+
+## Built in C3a (2026-12-17)
+
+| What | Where |
+| --- | --- |
+| Level tests (pure) | src/domain/cali/tests.ts (`levelFor`, `placeOnLadder`, `placementOf`, `nearestAvailable`, `strengthProfile`, `trainingStageFrom`, `trainingLevel`, `typicalSets`, `retestDue`, `introRows`, `flowTests`, `nextTest`, `testWarmup`, `stepTestSet`, `testLines`, `startingSteps`, `latestResults`, `resultsAsOf`, `testSessions`); constants in cali/constants.ts; a 0 result weighs 0 in volume.ts |
+| Placement | `ctx.placement` set in `ladderEnv` (src/data/caliRepo.ts), read by `workingStep` rule 4 |
+| Repo | `repo.cali.startTestSession`, `getTestRun`, `updateTestRun`, `endTestRun`, `saveTestResult`, `openTestResults`, `latestTestResults`, `testHistory`, `testReport`; kv `cali.testRun` (not backed up) |
+| Hooks | `useTestRun`, `useOpenTestResults`, `useLatestTestResults`, `useTestReport` in caliHooks.ts |
+| Screens | src/screens/TestIntroScreen.tsx (`/cali/test`), TestRunScreen.tsx (`/cali/test/run/:sessionId`), TestResultsScreen.tsx (`/cali/test/:sessionId`) |
+| Components | src/components/cali/test/ (TestWarmupCard, TestInputs: RepCounter, HoldTest, StepChoice; TestRest); src/components/cali/StrengthRadar.tsx (radar + ProfileList) |
+| Links | `workoutPath` in domain/cali/focus.ts (History, resume card, SessionScreen redirect) |
+| Tests | tests/cali/c3.domain.test.ts, c3.data.test.ts; C3a steps in scripts/walkthrough.mjs |

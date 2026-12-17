@@ -62,3 +62,21 @@ export function useCaliSummary(sessionId: string | undefined, enabled: boolean) 
 export function useLadderEdits() {
   return useLiveQuery(() => repo.cali.getLadderEdits(), []) ?? {};
 }
+
+// ---------- level tests (C3) ----------
+/** The level test in progress, or null. Undefined until loaded. */
+export function useTestRun() {
+  return useLiveQuery(() => repo.cali.getTestRun(), []);
+}
+/** An open test workout's results so far, by test id. Undefined until loaded. */
+export function useOpenTestResults(sessionId: string | undefined) {
+  return useLiveQuery(async () => (sessionId ? repo.cali.openTestResults(sessionId) : new Map()), [sessionId]);
+}
+/** Your latest finished result of each test. Undefined until loaded. */
+export function useLatestTestResults() {
+  return useLiveQuery(() => repo.cali.latestTestResults(new Date()), []);
+}
+/** The results screen's report for one test workout (SPEC 13.4); null when it has no results. Undefined until loaded. */
+export function useTestReport(sessionId: string | undefined) {
+  return useLiveQuery(async () => (sessionId ? repo.cali.testReport(sessionId, new Date()) : null), [sessionId]);
+}

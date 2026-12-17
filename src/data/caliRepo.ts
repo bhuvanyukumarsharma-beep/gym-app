@@ -1,7 +1,7 @@
 // Calisthenics storage (calisthenics brief 4.2). Reached through `repo.cali`; like repo.ts, the only code here that
 // touches Dexie is through the database handle it is given. C0 builds the data side only: no screen uses it yet.
 import type { GymDB } from './db';
-import { DEFAULT_KIT, KIT_BY_ID, LADDERS, TEST_BY_ID, kitLabel } from './caliSeed';
+import { DEFAULT_KIT, KIT_BY_ID, LADDERS, TEMPLATES, TEST_BY_ID, kitLabel } from './caliSeed';
 import { muscleLabel } from './seed';
 import { historyAround, indexHistory, type CaliHistory } from '@/domain/cali/history';
 import { ladderProgressLines, type LadderProgressLine } from '@/domain/cali/summary';
@@ -10,7 +10,11 @@ import { bodyweightOn } from '@/domain/body';
 import { normaliseGym, type GymProfile } from '@/domain/loads';
 import { effectiveLadder, effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
 import { liveEdits, putOnLadder, removeFromLadders } from '@/domain/cali/ladderView';
-import { availableExerciseOf, ladderStatuses, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
+import { availableExerciseOf, ladderStatuses, stepAvailable, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
+import {
+  latestResults, placementOf, resultsAsOf, startingSteps, stepIndexOf, stepTestSet, strengthProfile, testLines, testSessions, trainingLevel,
+  trainingStageFrom, typicalSets, type StartingStep, type StrengthProfile, type TestEnv, type TestLine,
+} from '@/domain/cali/tests';
 import { prescribe, type Prescription } from '@/domain/cali/prescribe';
 import { fromSnapshot, planSessionRx, type RxEntry } from '@/domain/cali/sessionRx';
 import { exercisePhrase } from '@/domain/cali/format';
@@ -35,6 +39,8 @@ import type {
   SetRow,
   Settings,
   StepOverrides,
+  TestResult,
+  TrainingLevel,
 } from '@/types';
 
 /** The calisthenics fields a 'cali' workout may carry (a subset of Session). */
@@ -49,7 +55,17 @@ export const CALI_KV = {
   whatsNew: 'cali.whatsNew',
   tryDismissed: 'cali.tryDismissed',
   freshInstall: 'cali.freshInstall',
+  /** The level test in progress: which tests you picked and skipped (not backed up). */
+  testRun: 'cali.testRun',
 } as const;
+
+/** The level test in progress (SPEC 13.2): kept so the flow survives a reload. */
+export interface TestRun {
+  sessionId: string;
+  picked: string[];
+  skipped: string[];
+  warmupDone: boolean;
+}
 
 /** A stored kit made safe: known ids only, no repeats, 'floor' always present; bands and weights cleaned. */
 export function normaliseKit(raw: Partial<KitState> | null | undefined): KitState {
@@ -109,7 +125,15 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     ]);
     const ctx: LadderCtx = { history, kit: normaliseKit(kitRaw), exercises: new Map(exercises.map((e) => [e.id, e])), today, kitLabel };
     const ids = new Set(exercises.map((e) => e.id));
-    return { ctx, ladders: effectiveLadders(LADDERS, liveEdits(edits, (id) => ids.has(id))), gym: normaliseGym(gymRow?.value as Partial<GymProfile> | undefined), pain, bodyweightKg: bodyweightOn(today, logs) };
+    const ladders = effectiveLadders(LADDERS, liveEdits(edits, (id) => ids.has(id)));
+    // LOGIC 4.1 rule 4: where your level tests place you, for ladders you haven't logged (C3).
+    const testEnv: TestEnv = { tests: TEST_BY_ID, ladders: new Map(ladders.map((l) => [l.id, l])) };
+    const placed = new Map<string, number | null>();
+    ctx.placement = (l) => {
+      if (!placed.has(l.id)) placed.set(l.id, placementOf(l, history.tests, testEnv, (step) => stepAvailable(step, ctx)));
+      return placed.get(l.id)!;
+    };
+    return { ctx, ladders, testEnv, gym: normaliseGym(gymRow?.value as Partial<GymProfile> | undefined), pain, bodyweightKg: bodyweightOn(today, logs) };
   }
 
   async function buildCaliHistory(today: IsoDate): Promise<CaliHistory> {
@@ -398,12 +422,125 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       }
       return out;
     },
+
+    // ---------- level tests (SPEC 13, LOGIC 9) ----------
+    /** Starts a level test: an open 'cali' workout with focus 'test', and the tests you picked. */
+    async startTestSession(testIds: string[], now = new Date()): Promise<string> {
+      const id = await startSession('cali', [], now, { caliFocus: 'test' });
+      await kvPut(CALI_KV.testRun, { sessionId: id, picked: testIds, skipped: [], warmupDone: false } satisfies TestRun);
+      return id;
+    },
+    /** The test in progress, or null when there is none (or its workout is no longer open). */
+    async getTestRun(): Promise<TestRun | null> {
+      const run = await kvGet<TestRun>(CALI_KV.testRun);
+      if (!run) return null;
+      const session = await d.sessions.get(run.sessionId);
+      return session?.status === 'active' && session.caliFocus === 'test' ? run : null;
+    },
+    async updateTestRun(patch: Partial<Omit<TestRun, 'sessionId'>>): Promise<void> {
+      const run = await kvGet<TestRun>(CALI_KV.testRun);
+      if (run) await kvPut(CALI_KV.testRun, { ...run, ...patch });
+    },
+    async endTestRun(): Promise<void> {
+      await d.kv.delete(CALI_KV.testRun);
+    },
+    /**
+     * Saves one test result (SPEC 13.3): an entry with the test id and one working set — reps or seconds; for a highest-step test
+     * the entry is the step you reached, with that step's test standard. Saving the same test again replaces it.
+     */
+    async saveTestResult(sessionId: string, testId: string, value: number, stepExerciseId?: string, now = new Date()): Promise<string | null> {
+      const test = TEST_BY_ID.get(testId);
+      const session = await d.sessions.get(sessionId);
+      if (!test || !session || session.status !== 'active') return null;
+      const exerciseId = test.kind === 'highest_step' ? stepExerciseId : test.exerciseId ?? undefined;
+      if (!exerciseId) return null;
+      let set: { reps: number | null; seconds?: number };
+      if (test.kind === 'max_hold') set = { reps: null, seconds: Math.max(0, Math.round(value)) };
+      else if (test.kind === 'max_reps') set = { reps: Math.max(0, Math.round(value)) };
+      else {
+        const ladder = LADDERS.find((l) => l.id === test.ladderId);
+        const step = ladder?.steps[stepIndexOf(ladder, exerciseId)];
+        if (!step) return null;
+        const t = stepTestSet(step, await d.exercises.get(exerciseId));
+        set = { reps: t.reps, ...(t.seconds != null ? { seconds: t.seconds } : {}) };
+      }
+      const entryId = newId();
+      await d.transaction('rw', d.entries, d.sets, async () => {
+        const entries = await d.entries.where('sessionId').equals(sessionId).toArray();
+        for (const old of entries.filter((e) => e.testId === testId)) {
+          await d.sets.where('entryId').equals(old.id).delete();
+          await d.entries.delete(old.id);
+        }
+        const order = entries.filter((e) => e.testId !== testId).reduce((m, e) => Math.max(m, e.order), -1) + 1;
+        await d.entries.add({ id: entryId, sessionId, exerciseId, order, date: session.startedAt.slice(0, 10) as IsoDate, testId, ...(test.ladderId ? { ladderId: test.ladderId } : {}) });
+        await d.sets.add({ id: newId(), entryId, order: 0, type: 'working', typeSource: 'manual', weightKg: null, ...set, completedAt: isoDateTimeLocal(now) });
+      });
+      return entryId;
+    },
+    /** This open test workout's results so far, by test id. */
+    async openTestResults(sessionId: string): Promise<Map<string, { value: number; stepExerciseId?: string }>> {
+      const entries = (await d.entries.where('sessionId').equals(sessionId).toArray()).filter((e) => e.testId);
+      const sets = await d.sets.where('entryId').anyOf(entries.map((e) => e.id)).toArray();
+      const out = new Map<string, { value: number; stepExerciseId?: string }>();
+      for (const e of entries) {
+        const test = TEST_BY_ID.get(e.testId!);
+        const s = sets.find((x) => x.entryId === e.id);
+        if (!test || !s) continue;
+        out.set(e.testId!, { value: test.kind === 'max_hold' ? s.seconds ?? 0 : s.reps ?? 0, ...(test.kind === 'highest_step' ? { stepExerciseId: e.exerciseId } : {}) });
+      }
+      return out;
+    },
+    /** Your latest result of each test (a skipped test keeps its earlier one). */
+    async latestTestResults(now = new Date()): Promise<Map<string, TestResult>> {
+      return latestResults((await buildCaliHistory(isoDateLocal(now))).tests);
+    },
+    /** Test workouts, latest first, with their results. */
+    async testHistory(now = new Date()) {
+      return testSessions((await buildCaliHistory(isoDateLocal(now))).tests);
+    },
+    /** Everything the results screen shows for one test workout (SPEC 13.4). Null when it has no results. */
+    async testReport(sessionId: string, now = new Date()): Promise<TestReport | null> {
+      const env = await ladderEnv(now);
+      const all = env.ctx.history.tests;
+      const mine = all.filter((r) => r.sessionId === sessionId);
+      if (mine.length === 0) return null;
+      const statuses = ladderStatuses(env.ladders, env.ctx);
+      const ladderById = env.testEnv.ladders;
+      const earlier = latestResults(resultsAsOf(all, sessionId, false));
+      const profile = strengthProfile(latestResults(resultsAsOf(all, sessionId, true)), env.testEnv, trainingStageFrom(ladderById, statuses));
+      const level = trainingLevel(profile);
+      const nameOf = (id: string) => env.ctx.exercises.get(id)?.name ?? id;
+      return {
+        date: mine[0].date,
+        profile,
+        before: earlier.size > 0 ? strengthProfile(earlier, env.testEnv) : null,
+        lines: testLines(mine, earlier, env.testEnv, nameOf),
+        starting: startingSteps(env.ladders, statuses, (l) => env.ctx.placement!(l)),
+        level,
+        typicalSets: level ? typicalSets(TEMPLATES, level) : null,
+        isLatest: all[0]?.sessionId === sessionId,
+      };
+    },
   };
+}
+
+export interface TestReport {
+  date: IsoDate;
+  profile: StrengthProfile;
+  /** The profile from your earlier tests, for the faint outline; null on a first test. */
+  before: StrengthProfile | null;
+  lines: TestLine[];
+  starting: StartingStep[];
+  level: TrainingLevel | null;
+  typicalSets: number | null;
+  /** Starting steps and Move up are only offered on your latest test. */
+  isLatest: boolean;
 }
 
 export interface LadderEnv {
   ctx: LadderCtx;
   ladders: Ladder[];
+  testEnv: TestEnv;
   gym: GymProfile;
   pain: PainMark[];
   bodyweightKg: number | null;
