@@ -126,7 +126,7 @@ export type PlanEntryFields = Pick<Entry, 'slotKey' | 'group' | 'ladderId' | 'sl
 /** The Coach's rows in `kv`. */
 const COACH_KEYS = ['coach.enabled', 'coach.passcode', 'coach.latest', 'coach.history'] as const;
 /** Kept out of backups: the passcode never leaves this phone, and today's cached review is already in the history. */
-const NOT_BACKED_UP: ReadonlySet<string> = new Set(['coach.passcode', 'coach.latest', 'cali.testRun']);
+const NOT_BACKED_UP: ReadonlySet<string> = new Set(['coach.passcode', 'coach.latest', 'cali.testRun', 'cali.onboarding']);
 /** The library versions: they describe the app's seed on this phone, not your data. */
 const SEED_KEYS: ReadonlySet<string> = new Set(['seedVersion', 'caliSeedVersion']);
 

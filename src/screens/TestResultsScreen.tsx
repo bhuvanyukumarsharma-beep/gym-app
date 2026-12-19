@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileList, StrengthRadar } from '@/components/cali/StrengthRadar';
-import { useActivePlan, useTestReport } from '@/data/caliHooks';
+import { useActivePlan, useTestReport, useTestReturn } from '@/data/caliHooks';
 import { LEVEL_NAMES } from '@/data/caliSeed';
 import { useExercises } from '@/data/hooks';
 import { repo } from '@/data/repo';
@@ -16,7 +16,10 @@ export function TestResultsScreen() {
   const { sessionId } = useParams();
   const nav = useNavigate();
   // Opened from Progress → Tests, Back and Done return there; after a test, or from History, to Home.
-  const back = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  // A test taken while making a plan goes on to that plan.
+  const toPlan = useTestReturn(sessionId);
+  const back = from ?? toPlan ?? '/';
   const report = useTestReport(sessionId);
   const { byId } = useExercises();
   const plan = useActivePlan();
@@ -104,7 +107,7 @@ export function TestResultsScreen() {
       )}
 
       <div className="mt-4 px-4">
-        <button onClick={() => nav(back, { replace: true })} className="h-14 w-full rounded-2xl bg-btn text-[17px] font-semibold text-on-btn">Done</button>
+        <button onClick={() => nav(back, { replace: true })} className="h-14 w-full rounded-2xl bg-btn text-[17px] font-semibold text-on-btn">{!from && toPlan ? 'See my plan' : 'Done'}</button>
       </div>
     </div>
   );

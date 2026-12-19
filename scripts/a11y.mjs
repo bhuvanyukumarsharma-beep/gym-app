@@ -61,6 +61,7 @@ const scan = () => {
 const routes = [
   '/', '/history', '/progress/exercises', '/progress/muscles', '/progress/balance', '/progress/weight', '/progress/records', '/progress/photos', '/progress/recaps', '/progress/feed',
   '/settings', '/settings/gym', '/settings/profile', '/settings/targets', '/report', '/start/push', '/start/other', '/exercise/new', '/muscle/lats',
+  '/welcome', '/welcome?step=train', '/welcome?step=kit&mode=both', '/welcome?step=goal&mode=both', '/welcome?step=days&mode=both&goal=handstand', '/cali/plans', '/settings/calisthenics',
 ];
 
 for (const scheme of ['light', 'dark']) {
@@ -93,6 +94,33 @@ for (const scheme of ['light', 'dark']) {
     await page.waitForTimeout(700);
     for (const p of await page.evaluate(scan)) note(`${scheme} ${route}`, p);
   }
+
+  // A calisthenics plan, its editor and the editor's sheets (C4b).
+  const look = async (name) => { await page.waitForTimeout(500); for (const p of await page.evaluate(scan)) note(`${scheme} ${name}`, p); };
+  await page.goto(prod + '/cali/plan/new?goal=handstand&days=3&min=45&practice=1&step=3');
+  await page.getByTestId('plan-result').waitFor();
+  await look('plan result');
+  await page.getByRole('button', { name: 'Start using this plan' }).click();
+  await page.getByTestId('safety-note').waitFor();
+  await look('safety note');
+  await page.getByRole('button', { name: 'I understand' }).click();
+  await page.waitForURL(prod + '/');
+  await page.goto(prod + '/cali/plans');
+  await page.getByTestId('plan-row').first().waitFor();
+  await look('plans list');
+  await page.goto(prod + '/cali/plan');
+  await page.getByRole('link', { name: 'Edit plan' }).click();
+  await page.getByTestId('edit-slot').first().waitFor();
+  await look('plan editor');
+  await page.getByTestId('edit-slot').first().getByRole('button').last().click();
+  await page.getByTestId('slot-sheet').waitFor();
+  await look('exercise sheet');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add exercise' }).first().click();
+  await page.getByTestId('add-slot').waitFor();
+  await look('add exercise');
+  await page.getByRole('radio', { name: 'Exercise' }).click();
+  await look('add a fixed exercise');
 
   // Keyboard: focus moves, is visible, and a sheet keeps it.
   await page.goto(prod + `/session/${ids.session}/log/${ids.entry}`);

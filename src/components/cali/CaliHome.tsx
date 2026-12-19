@@ -8,9 +8,11 @@ import { WeighInSheet } from '@/components/WeighInSheet';
 import { ModeSwitch } from './ModeSwitch';
 import { LaddersStrip } from './LaddersStrip';
 import { MakePlanCard, NextUpCard } from './NextUpCard';
+import { SafetyNoteSheet } from './SafetyNoteSheet';
+import { SkillPracticeCard } from './SkillPracticeCard';
 import { TestCard } from './TestCard';
 import { OpenWorkoutDialogs, ResumeCard, useOpenWorkout } from '@/components/OpenWorkout';
-import { usePlanView, useTestCard } from '@/data/caliHooks';
+import { usePlanView, useSafetyAcknowledged, useTestCard } from '@/data/caliHooks';
 import { useBodyLogs, useSessionRows, useSettings, useSuggestions } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { bodyweightOn } from '@/domain/body';
@@ -48,6 +50,9 @@ export function CaliHome({ both }: { both: boolean }) {
 
   const testCard = useTestCard();
   const plan = usePlanView();
+  // Calisthenics turned on in Settings: the safety note shows here, once (spec 3.3).
+  const unread = useSafetyAcknowledged() === null;
+  const [later, setLater] = useState(false);
   const isNew = caliRows.length === 0;
 
   const start = (focus: HomeFocus) => (w.active ? w.setBlocked(true) : nav(`/cali/start/${focus}`));
@@ -67,6 +72,7 @@ export function CaliHome({ both }: { both: boolean }) {
 
       {plan && <NextUpCard view={plan} blocked={!!w.active} onBlocked={() => w.setBlocked(true)} />}
       {plan === null && <MakePlanCard />}
+      {plan?.practiceToday && <SkillPracticeCard view={plan} blocked={!!w.active} onBlocked={() => w.setBlocked(true)} />}
       <p data-testid="train-freely" className="mt-4 text-[15px] text-muted">Or train freely with the discs below.</p>
 
       <div className="mt-4 grid grid-cols-3 gap-x-3 gap-y-4" data-testid="focus-discs">
@@ -123,6 +129,7 @@ export function CaliHome({ both }: { both: boolean }) {
         </p>
       )}
 
+      <SafetyNoteSheet open={unread && !later} onClose={() => setLater(true)} onUnderstand={() => setLater(true)} />
       <OpenWorkoutDialogs w={w} today={today} />
       <WeighInSheet open={weighing} onClose={() => setWeighing(false)} />
     </div>

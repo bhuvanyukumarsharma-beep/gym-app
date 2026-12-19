@@ -54,7 +54,7 @@ export function blockStartFor(today: IsoDate): IsoDate {
 }
 
 /** "My first pull-up, 5 days": a template that fits several day counts is named after yours. */
-const planName = (t: PlanTemplate, days: number): string => (t.days.length > 1 ? t.name.replace(/, \d days$/, `, ${days} days`) : t.name);
+export const planName = (t: PlanTemplate, days: number): string => (t.days.length > 1 ? t.name.replace(/, \d days$/, `, ${days} days`) : t.name);
 
 export interface GeneratePlanInput {
   id: string;
@@ -68,6 +68,8 @@ export interface GeneratePlanInput {
   templates: Templates;
   /** A template you chose yourself; otherwise the goal picks it. */
   templateId?: string;
+  /** Short skill practice on the days between (SPEC 14.6); only with a goal that has a skill. */
+  skillPractice?: boolean;
   today: IsoDate;
   now: IsoDateTime;
 }
@@ -88,7 +90,7 @@ export function generatePlan(i: GeneratePlanInput): Plan {
     updatedAt: i.now,
     blockNumber: 1,
     blockStartedOn: blockStartFor(i.today),
-    skillPractice: false,
+    skillPractice: i.skillPractice === true && i.goal.skillLadder != null,
   };
 }
 
@@ -111,9 +113,36 @@ export function planSessions(plan: Plan, templates: Templates, goals: Goals): Te
   return order.map((key) => list.find((s) => s.key === key)).filter((s): s is TemplateSession => !!s);
 }
 
+/** The plan as its template gives it, without your edits. */
+export const asTemplate = (plan: Plan): Plan => {
+  const { customSessions: _s, customRotation: _r, ...rest } = plan;
+  return rest;
+};
+/**
+ * Did you change this session's exercises? Only then do your own sets and rest apply as they are. A session you only renamed, or
+ * that was copied along with another one, still follows the template's rules: goal extras and fitting your minutes.
+ */
+export function isEditedSession(plan: Plan, key: string, env: Pick<PlanEnv, 'templates' | 'goals'>): boolean {
+  if (!plan.customSessions) return false;
+  const slots = (list: readonly TemplateSession[]) => JSON.stringify(list.find((s) => s.key === key)?.slots ?? null);
+  return slots(plan.customSessions) !== slots(planSessions(asTemplate(plan), env.templates, env.goals));
+}
+
+/**
+ * Skill practice (SPEC 14.6): a small session beside the plan. It has its own key, not the template's 'SK', which the five-day
+ * plan's skill day already uses, so doing it never moves the plan on.
+ */
+export const SKILL_PRACTICE_KEY = 'addon:SK';
+const SKILL_PRACTICE_TEMPLATE = 'skill_addon';
+export function skillPracticeSession(plan: Pick<Plan, 'skillPractice'>, templates: Templates): TemplateSession | null {
+  const s = plan.skillPractice ? templates.get(SKILL_PRACTICE_TEMPLATE)?.sessions[0] : undefined;
+  return s ? { ...s, key: SKILL_PRACTICE_KEY } : null;
+}
+
+/** Finished workouts of the plan's own sessions, oldest first: not tests, greasing the groove or skill practice. */
 const planDone = (plan: Pick<Plan, 'id'>, sessions: readonly Session[]): Session[] =>
   sessions
-    .filter((s) => s.planId === plan.id && s.planSessionKey && s.status === 'finished' && s.caliFocus !== 'test' && s.caliFocus !== 'gtg')
+    .filter((s) => s.planId === plan.id && s.planSessionKey && s.planSessionKey !== SKILL_PRACTICE_KEY && s.status === 'finished' && s.caliFocus !== 'test' && s.caliFocus !== 'gtg')
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 
 /**
@@ -135,6 +164,12 @@ export function nextUp(plan: Pick<Plan, 'id'>, rotation: readonly string[], sess
 /** When each session was last done, by key ("Last done" in Other session). */
 export function lastDone(plan: Pick<Plan, 'id'>, sessions: readonly Session[]): Map<string, IsoDate> {
   return new Map(planDone(plan, sessions).map((s) => [s.planSessionKey!, s.startedAt.slice(0, 10) as IsoDate]));
+}
+
+/** Offer skill practice today: not one of your days, and no plan session or practice done yet today. */
+export function skillPracticeDue(plan: Pick<Plan, 'id' | 'skillPractice' | 'preferredDays'>, sessions: readonly Session[], today: IsoDate): boolean {
+  if (!plan.skillPractice || plan.preferredDays.includes(daysBetween(weekStartMonday(today), today) + 1)) return false;
+  return !sessions.some((s) => s.planId === plan.id && s.planSessionKey && s.status === 'finished' && s.startedAt.slice(0, 10) === today);
 }
 
 // ---------- blocks and breaks ----------

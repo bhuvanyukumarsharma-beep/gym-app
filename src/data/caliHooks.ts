@@ -14,7 +14,7 @@ export function useKit(): { kit: KitState; ready: boolean } {
 }
 
 /** The What's new card and the Try calisthenics link on the gym Home. Undefined until loaded. */
-export function useCaliHomeFlags(): { whatsNew: WhatsNewState | undefined; tryDismissed: boolean } | undefined {
+export function useCaliHomeFlags(): { whatsNew: WhatsNewState | undefined; tryDismissed: boolean; welcome: boolean } | undefined {
   return useLiveQuery(() => repo.cali.getHomeFlags(), []);
 }
 
@@ -105,9 +105,28 @@ export function useActivePlan() {
 }
 /** The plan these answers give, before it is saved. Undefined until worked out. */
 export function usePlanPreview(input: PlanInput) {
-  const { goalId, days, minutes } = input;
-  const on = input.preferredDays.join(',');
-  return useLiveQuery(() => repo.cali.previewPlan({ goalId, days, minutes, preferredDays: on ? on.split(',').map(Number) : [] }, new Date()), [goalId, days, minutes, on]);
+  const key = JSON.stringify(input);
+  return useLiveQuery(() => repo.cali.previewPlan(JSON.parse(key) as PlanInput, new Date()), [key]);
+}
+/** Every plan, the active one first (SPEC 14.5). Undefined until loaded. */
+export function usePlanRows() {
+  return useLiveQuery(() => repo.cali.planRows(), []);
+}
+/** The plan editor's plan and sessions; null when the plan is gone. Undefined until loaded. */
+export function usePlanEditor(id: string | undefined) {
+  return useLiveQuery(async () => (id ? repo.cali.planEditor(id, new Date()) : null), [id]);
+}
+/** The goal you chose last, or null. Undefined until loaded. */
+export function useCaliGoal() {
+  return useLiveQuery(() => repo.cali.getGoal(), []);
+}
+/** When you read the safety note, or null. Undefined until loaded. */
+export function useSafetyAcknowledged() {
+  return useLiveQuery(() => repo.cali.getSafetyAcknowledged(), []);
+}
+/** Where a level test leads back to when it was started while making a plan; null otherwise. Undefined until loaded. */
+export function useTestReturn(sessionId: string | undefined) {
+  return useLiveQuery(async () => (sessionId ? repo.cali.getTestReturn(sessionId) : null), [sessionId]);
 }
 const NO_GOALS: ReadonlySet<string> = new Set();
 /** Goals marked "Needs a base first". Empty until loaded. */

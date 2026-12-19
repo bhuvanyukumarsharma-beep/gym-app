@@ -4,15 +4,17 @@ import { Link, useNavigate } from 'react-router-dom';
 import { OpenWorkoutDialogs, ResumeCard, useOpenWorkout } from '@/components/OpenWorkout';
 import { PageHeader } from '@/components/PageHeader';
 import { NextUpCard } from '@/components/cali/NextUpCard';
+import { GoalSheet } from '@/components/cali/plan/GoalSheet';
 import { PlanSessionCard } from '@/components/cali/PlanSessionCard';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { IconMore } from '@/components/ui/Icons';
 import { Sheet } from '@/components/ui/Sheet';
-import { usePlanView } from '@/data/caliHooks';
+import { usePlanRows, usePlanView } from '@/data/caliHooks';
 import type { PlanView } from '@/data/caliRepo';
 import { repo } from '@/data/repo';
 import { CALI_BLOCK_WEEKS, CALI_DELOAD_WEEK } from '@/domain/cali/constants';
 import { dayScope } from '@/domain/cali/focus';
+import { skillWaits } from '@/domain/cali/planSession';
 import { TRAINING_LEVEL_WORD } from '@/domain/cali/tests';
 import { formatDateLong, pluralize } from '@/domain/format';
 import { isoDateLocal } from '@/domain/time';
@@ -23,7 +25,9 @@ export function PlanScreen() {
   const nav = useNavigate();
   const view = usePlanView();
   const w = useOpenWorkout();
+  const earlier = (usePlanRows() ?? []).length > 0;
   const [menu, setMenu] = useState(false);
+  const [goal, setGoal] = useState(false);
   const [confirm, setConfirm] = useState<'block' | 'archive' | null>(null);
 
   if (view === undefined) return <><PageHeader title="Your plan" back="/" /><p className="p-6 text-muted">Loading…</p></>;
@@ -34,12 +38,14 @@ export function PlanScreen() {
         <div className="p-6 text-center" data-testid="no-plan">
           <p className="text-[17px]">No plan yet. Make one in about a minute.</p>
           <Link to="/cali/plan/new" className="mt-4 grid h-14 place-items-center rounded-2xl bg-btn text-[17px] font-bold text-on-btn">Make a plan</Link>
+          {earlier && <Link to="/cali/plans" className="mt-2 inline-flex min-h-12 items-center font-semibold underline underline-offset-2">Your earlier plans</Link>}
         </div>
       </>
     );
   }
 
   const { plan } = view;
+  const waits = view.practice && skillWaits(view.practice);
   const block = view.over ? `Block ${plan.blockNumber} done` : `Block ${plan.blockNumber} · Week ${view.week} of ${CALI_BLOCK_WEEKS}`;
   const menuButton = 'h-14 w-full rounded-xl border border-line text-[16px] font-semibold';
   return (
@@ -66,21 +72,36 @@ export function PlanScreen() {
         </section>
 
         <section className="mt-6" aria-labelledby="sessions-h">
-          <h2 id="sessions-h" className="font-display text-[22px] font-bold">Sessions</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="sessions-h" className="font-display text-[22px] font-bold">Sessions</h2>
+            <Link to={`/cali/plan/${plan.id}/edit`} className="inline-flex h-12 items-center rounded-xl border border-line px-4 text-[15px] font-semibold">Edit plan</Link>
+          </div>
           <p className="mt-1 text-[14px] text-muted">
             {TRAINING_LEVEL_WORD[plan.level ?? 'beginner']} level. The exercises follow your ladders: when you finish a step, the plan moves on with you.
           </p>
           <ul className="mt-2 space-y-3">{view.sessions.map((s) => <PlanSessionCard key={s.key} session={s} next={s.key === view.next} />)}</ul>
+          {view.practice && (
+            <div className="mt-5" data-testid="plan-practice">
+              <p className="mb-2 text-[14px] text-muted">On rest days, if you like. It never moves your plan on.</p>
+              {waits
+                ? <p className="rounded-2xl bg-surface p-4 text-[14px]"><span className="font-semibold">Skill practice:</span> {waits}</p>
+                : <ul><PlanSessionCard session={view.practice} /></ul>}
+            </div>
+          )}
         </section>
       </div>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="Your plan" subtitle={plan.name}>
         <div className="space-y-2">
+          <button className={menuButton} onClick={() => nav(`/cali/plan/${plan.id}/edit`)}>Edit plan</button>
+          <button className={menuButton} onClick={() => { setMenu(false); setGoal(true); }}>Change goal</button>
           <button className={menuButton} onClick={() => { setMenu(false); setConfirm('block'); }}>Start a new block</button>
           <button className={menuButton} onClick={() => nav('/cali/plan/new')}>Make a new plan</button>
+          <button className={menuButton} onClick={() => nav('/cali/plans')}>All plans</button>
           <button className={menuButton} onClick={() => { setMenu(false); setConfirm('archive'); }}>Archive this plan</button>
         </div>
       </Sheet>
+      <GoalSheet open={goal} onClose={() => setGoal(false)} />
       <ConfirmDialog
         open={confirm === 'block'}
         title={`Start block ${plan.blockNumber + 1}?`}

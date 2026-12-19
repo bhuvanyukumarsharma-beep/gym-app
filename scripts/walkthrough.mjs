@@ -40,8 +40,21 @@ const until = async (fn, msg) => {
 };
 const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
 
-await page.goto(root);
-await page.getByText('What are you training?').waitFor();
+/** An empty phone opens the welcome flow (C4b); Skip goes to the gym Home. */
+const skipWelcome = async (pg) => {
+  await pg.goto(root);
+  await pg.getByTestId('welcome').waitFor();
+  await pg.getByRole('button', { name: 'Skip', exact: true }).click();
+  await pg.getByText('What are you training?').waitFor();
+};
+/** The safety note comes once, on your first calisthenics Home. */
+const understand = async (pg) => {
+  await pg.getByTestId('safety-note').waitFor();
+  await pg.getByRole('button', { name: 'I understand' }).click();
+  await pg.getByTestId('safety-note').waitFor({ state: 'detached' });
+};
+
+await skipWelcome(page);
 ok((await theme()) === 'light', 'light phone setting -> light theme');
 await shot('home-light');
 
@@ -1270,6 +1283,11 @@ ok((await page.getByTestId('whats-new').count()) === 0 && (await page.getByTestI
 await page.getByRole('link', { name: 'Try calisthenics' }).scrollIntoViewIfNeeded();
 await shot('cali-gym-home-try-link');
 await page.getByRole('link', { name: 'Try calisthenics' }).click();
+await page.locator('[data-testid="welcome"][data-step="train"]').waitFor();
+await page.getByRole('button', { name: 'Close', exact: true }).click();
+await page.getByText('What are you training?').waitFor();
+ok((await page.getByTestId('mode-switch').count()) === 0, 'Try calisthenics opens What do you train?; Close changes nothing');
+await page.goto(base + '/settings');
 await page.getByRole('radiogroup', { name: 'Training mode' }).waitFor();
 await page.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Both' }).click();
 await page.getByRole('link', { name: /^My equipment/ }).waitFor();
@@ -1295,6 +1313,7 @@ await shot('cali-kit');
 await page.goto(root);
 await page.getByTestId('mode-switch').waitFor();
 ok(true, 'Both: Home has the Gym · Calisthenics switch');
+await understand(page);
 await page.getByTestId('mode-switch').getByRole('radio', { name: 'Calisthenics' }).click();
 await page.getByTestId('focus-discs').waitFor();
 ok((await page.getByTestId('focus-discs').getByRole('button').count()) === 6, 'calisthenics Home: six focus discs');
@@ -1682,8 +1701,8 @@ try {
     throw new Error(`CHECK FAILED: ${msg}`);
   };
   try {
-    await p3.goto(root);
-    await p3.getByTestId('set-up-cali').getByRole('button', { name: 'Set up' }).click();
+    await skipWelcome(p3);
+    await p3.goto(base + '/settings');
     await p3.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Calisthenics' }).click();
     await p3.getByRole('link', { name: /^My equipment/ }).waitFor(); // saved
     await p3.goto(base + '/settings/kit');
@@ -1716,6 +1735,7 @@ try {
     ok((await p3.getByRole('tab', { name: 'Tests' }).count()) === 1, 'Progress has a Tests tab once calisthenics has been used');
     await s3('c3b-tests-empty');
     await p3.goto(root);
+    await understand(p3);
     await p3.getByTestId('test-card').waitFor();
     ok(/Take the level test/.test(await p3.getByTestId('test-card').innerText()), 'Home offers the level test before a first test');
     await p3.getByTestId('test-card').scrollIntoViewIfNeeded();
@@ -1935,8 +1955,8 @@ try {
     await p4.setViewportSize({ width: 390, height: 844 });
   };
   try {
-    await p4.goto(root);
-    await p4.getByTestId('set-up-cali').getByRole('button', { name: 'Set up' }).click();
+    await skipWelcome(p4);
+    await p4.goto(base + '/settings');
     await p4.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Calisthenics' }).click();
     await p4.getByRole('link', { name: /^My equipment/ }).waitFor();
     await p4.goto(base + '/settings/kit');
@@ -1946,6 +1966,7 @@ try {
     await p4.getByTestId('no-plan').waitFor();
     ok(true, 'without a plan, the plan screen offers to make one');
     await p4.goto(root);
+    await understand(p4);
     await p4.getByTestId('make-plan').waitFor();
     await s4('c4a-home-no-plan');
 
@@ -2104,20 +2125,31 @@ try {
   await fresh.close();
 }
 
-// A fresh install: Set up calisthenics → Calisthenics → Full disc
+// A fresh install that skips the welcome flow: Set up calisthenics → What do you train? → Settings → Calisthenics → Full disc
 {
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });
   const p2 = await fresh.newPage();
   p2.on('pageerror', (e) => problems.push('fresh: ' + e.message));
-  await p2.goto(root);
+  await skipWelcome(p2);
   await p2.getByTestId('set-up-cali').waitFor();
   ok((await p2.getByRole('link', { name: 'Try calisthenics' }).count()) === 0, 'a fresh install shows the Set up calisthenics card instead of the link');
   await p2.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-cali-fresh-home.png` });
+  await p2.reload();
   await p2.getByTestId('set-up-cali').getByRole('button', { name: 'Set up' }).click();
+  await p2.locator('[data-testid="welcome"][data-step="train"]').waitFor();
+  ok(true, 'after Skip the welcome flow stays away, also after a reload; Set up opens What do you train?');
+  await p2.goto(base + '/settings');
   await p2.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Calisthenics' }).click();
   await p2.getByRole('link', { name: /^My equipment/ }).waitFor();
   await p2.goto(root);
   await p2.getByTestId('focus-discs').waitFor();
+  await p2.getByTestId('safety-note').waitFor();
+  await p2.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-c4b-safety-home.png` });
+  await understand(p2);
+  await p2.reload();
+  await p2.getByTestId('focus-discs').waitFor();
+  await p2.waitForTimeout(400);
+  ok((await p2.getByTestId('safety-note').count()) === 0, 'the safety note shows once, on the first calisthenics Home');
   ok((await p2.getByTestId('mode-switch').count()) === 0, 'Calisthenics mode: calisthenics Home with no switch');
   await p2.getByRole('button', { name: 'Start a Full calisthenics workout' }).click();
   await p2.waitForURL(/\/cali\/start\/full$/);
@@ -2126,6 +2158,309 @@ try {
   await p2.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-cali-fresh-picker.png` });
   await fresh.close();
 }
+// ---- C4b: the welcome flow (CA-16), the plan editor, plans list, goal change, and an owner's way in ----
+/** A fresh phone for one C4b story, with its own checks and screenshots. */
+async function story(name, run) {
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });
+  await fresh.addInitScript(() => {
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ release: async () => {}, addEventListener() {} }) } });
+  });
+  const p = await fresh.newPage();
+  p.on('console', (m) => m.type() === 'error' && problems.push(`${name}: console: ${m.text()}`));
+  p.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
+  const snap = async (file, fullPage = false) => { await p.waitForTimeout(250); await p.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-${file}.png`, fullPage }); };
+  const wait = async (fn, msg) => {
+    for (let i = 0; i < 40; i++) {
+      if (await fn()) return ok(true, msg);
+      await p.waitForTimeout(100);
+    }
+    throw new Error(`CHECK FAILED: ${msg}`);
+  };
+  const narrow = async (file, what) => {
+    await p.setViewportSize({ width: 360, height: 740 });
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what}: nothing spills sideways at 360 px`);
+    await snap(file, true);
+    await p.setViewportSize({ width: 390, height: 844 });
+  };
+  const at = (s) => p.locator(`[data-testid="welcome"][data-step="${s}"]`).waitFor();
+  const next = () => p.getByRole('button', { name: 'Next', exact: true }).click();
+  try { await run({ p, snap, wait, narrow, at, next }); } catch (e) { await snap('FAIL'); console.log('FAILPAGE', p.url(), (await p.locator('body').innerText()).slice(0, 1200)); throw e; }
+  await fresh.close();
+}
+
+await story('welcome', async ({ p, snap, wait, narrow, at, next }) => {
+  // CA-16: a fresh install to a plan you can start, without the level test.
+  await p.goto(root);
+  await at('hello');
+  ok(/\/welcome$/.test(new URL(p.url()).pathname) && (await p.getByRole('button', { name: 'I already have a backup' }).count()) === 1, 'CA-16: an empty phone opens the welcome screen, with a way to restore a backup');
+  await snap('c4b-welcome');
+  await narrow('c4b-welcome-360', 'welcome');
+  await p.getByTestId('welcome-backup').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('not a backup') });
+  await p.getByRole('alert').waitFor();
+  ok(true, 'a file that is not a backup is refused with a message');
+  await p.getByRole('button', { name: 'Get started' }).click();
+  await at('train');
+  ok(await p.getByRole('button', { name: 'Next', exact: true }).isDisabled(), 'What do you train? waits for a choice');
+  await p.getByRole('radio', { name: /^Calisthenics/ }).click();
+  await snap('c4b-train');
+  await narrow('c4b-train-360', 'What do you train?');
+  await next();
+  await at('kit');
+  for (const name of [/^Pull-up bar/, /^Resistance bands/]) {
+    await p.getByRole('switch', { name }).click();
+    await wait(async () => (await p.getByRole('switch', { name }).getAttribute('aria-checked')) === 'true', `welcome kit: ${name.source.slice(1)} ticked`);
+  }
+  await p.getByLabel('New band name').fill('Green band');
+  await p.getByRole('button', { name: 'Add band' }).click();
+  await p.getByRole('button', { name: 'Delete Green band' }).waitFor();
+  await snap('c4b-kit', true);
+  await narrow('c4b-kit-360', 'What do you have?');
+  await next();
+  await at('goal');
+  await p.locator('[data-goal="first_pull_up"]').click();
+  await snap('c4b-goal');
+  await next();
+  await at('days');
+  ok((await p.getByTestId('skill-practice-toggle').count()) === 0, 'a goal without a skill offers no skill practice');
+  await snap('c4b-days');
+  await narrow('c4b-days-360', 'How often and how long?');
+  await next();
+  await at('level');
+  await snap('c4b-level');
+  await p.goBack();
+  await at('days');
+  await p.goForward();
+  await at('level');
+  ok(true, 'the phone’s Back goes one step back and keeps your answers');
+
+  // The safety note comes before the first test or plan, once.
+  await p.getByRole('button', { name: 'Skip the test' }).click();
+  await p.getByTestId('safety-note').waitFor();
+  await snap('c4b-safety-note');
+  await p.getByRole('button', { name: 'I understand' }).click();
+  await at('plan');
+  await p.getByTestId('plan-result').waitFor();
+  await wait(async () => /Full body, pull focus/.test(await p.getByTestId('plan-session').first().innerText()), 'the plan for My first pull-up, made for your kit');
+  await snap('c4b-plan', true);
+  await narrow('c4b-plan-360', 'welcome: your plan');
+  await p.getByRole('button', { name: 'Start using this plan' }).click();
+  await p.getByTestId('next-up').waitFor();
+  await p.waitForTimeout(300);
+  ok((await p.getByTestId('safety-note').count()) === 0 && (await p.getByTestId('mode-switch').count()) === 0, 'CA-16: Home has Next up ready to start, and the safety note does not come again');
+  await snap('c4b-home', true);
+  await p.reload();
+  await p.getByTestId('next-up').waitFor();
+  ok(!/welcome/.test(p.url()), 'the welcome flow never opens by itself again');
+
+  // The plan editor (CA-22).
+  await p.getByTestId('open-plan').click();
+  await p.getByRole('link', { name: 'Edit plan' }).click();
+  const editor = p.getByTestId('plan-editor');
+  await editor.waitFor();
+  const slots = p.getByTestId('edit-slot');
+  await slots.first().waitFor();
+  const before = await slots.count();
+  const undo = p.getByRole('button', { name: 'Undo' });
+  ok(await undo.isDisabled() && (await p.getByRole('button', { name: 'Reset to template' }).isDisabled()), 'nothing to undo or reset before a change');
+  await snap('c4b-editor', true);
+  await narrow('c4b-editor-360', 'plan editor');
+
+  await slots.nth(1).getByRole('button').last().click();
+  await p.getByTestId('slot-sheet').waitFor();
+  const sets = p.getByRole('textbox', { name: 'Sets', exact: true });
+  const had = Number(await sets.inputValue());
+  await p.getByRole('button', { name: 'Increase Sets' }).click();
+  await wait(async () => Number(await sets.inputValue()) === had + 1, `the sets stepper saves at once: ${had} to ${had + 1}`);
+  await snap('c4b-slot-sheet');
+  await p.keyboard.press('Escape');
+  ok(new RegExp(`${had + 1} sets`).test(await slots.nth(1).innerText()), 'the session shows the new sets');
+  await undo.click();
+  await wait(async () => new RegExp(`${had} sets?`).test(await slots.nth(1).innerText()), 'Undo takes the last change back');
+
+  await p.getByRole('button', { name: 'Add exercise' }).first().click();
+  await p.getByTestId('add-slot').waitFor();
+  await wait(async () => /^Now: /m.test(await p.locator('[data-ladder="push_up_ladder"]').innerText()), 'Add exercise: each ladder shows your step now');
+  await snap('c4b-add-ladder');
+  await p.getByRole('radio', { name: 'Exercise' }).click();
+  await p.getByLabel('Search exercises').fill('side plank');
+  await snap('c4b-add-exercise');
+  await p.locator('[data-exercise="side_plank"]').click();
+  await wait(async () => (await slots.count()) === before + 1 && /Side plank/i.test(await slots.last().innerText()), 'a fixed exercise joins the end of the session');
+  await p.getByRole('radiogroup', { name: 'Minutes a session' }).getByRole('radio', { name: '20' }).click();
+  await p.getByTestId('edit-over').waitFor();
+  ok(/never cut/.test(await p.getByTestId('edit-over').innerText()), 'your own session longer than your minutes is warned about, not cut');
+  await p.getByTestId('edit-over').scrollIntoViewIfNeeded();
+  await snap('c4b-editor-over');
+  await p.getByRole('radiogroup', { name: 'Minutes a session' }).getByRole('radio', { name: '45' }).click();
+
+  // Drag the last exercise to the top.
+  const grip = slots.last().getByRole('button', { name: /^Drag to reorder/ });
+  await grip.scrollIntoViewIfNeeded();
+  const moved = (await grip.getAttribute('aria-label')).replace('Drag to reorder ', '');
+  const from = await grip.boundingBox();
+  const to = await slots.nth(before - 2).boundingBox();
+  await p.mouse.move(from.x + 20, from.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(from.x + 20, to.y + 20, { steps: 8 });
+  await p.mouse.up();
+  await wait(async () => (await slots.allInnerTexts()).findIndex((t) => t.includes(moved)) < before, `${moved} dragged to another place`);
+
+  const nameBox = p.getByTestId('edit-session').first().getByRole('textbox').first();
+  await nameBox.fill('Pull day at home');
+  await nameBox.press('Enter');
+  await wait(async () => (await p.getByTestId('rotation').innerText()).includes('Pull day at home'), 'a session can be renamed');
+
+  // The edited session starts with your changes.
+  await p.getByRole('button', { name: 'Back' }).click();
+  await p.getByTestId('plan-session').first().waitFor();
+  await wait(async () => /Side plank/i.test(await p.getByTestId('plan-session').first().innerText()) && (await p.getByTestId('next-up-name').innerText()) === 'Pull day at home', 'the plan and Next up use the edited session');
+  await p.getByRole('link', { name: 'Edit plan' }).click();
+  await p.getByRole('button', { name: 'Reset to template' }).click();
+  await p.getByRole('alertdialog', { name: 'Reset to template?' }).waitFor();
+  await snap('c4b-reset-dialog');
+  await p.getByRole('button', { name: 'Reset', exact: true }).click();
+  await wait(async () => (await slots.count()) === before && !(await p.getByTestId('rotation').innerText()).includes('Pull day at home'), 'CA-22: Reset to template brings the original plan back');
+
+  // Another goal: this one needs other sessions, so it offers a new plan.
+  await p.goto(base + '/cali/plan');
+  await p.getByRole('button', { name: 'Plan options' }).click();
+  await snap('c4b-plan-menu');
+  await p.getByRole('button', { name: 'Change goal' }).click();
+  await p.locator('[data-goal="handstand"]').click();
+  await p.getByRole('alertdialog', { name: 'This goal needs another plan' }).waitFor();
+  await snap('c4b-goal-change');
+  await p.getByRole('button', { name: 'See the new plan' }).click();
+  await p.getByTestId('plan-result').waitFor();
+  ok(/goal=handstand/.test(p.url()), 'a goal with other sessions opens its plan to accept');
+  await p.getByRole('button', { name: 'Start using this plan' }).click();
+  await p.getByRole('button', { name: 'Replace', exact: true }).click();
+  await p.getByTestId('next-up').waitFor();
+  // A goal that fits the same template only changes the goal.
+  await p.goto(base + '/settings/calisthenics');
+  await p.getByTestId('goal-row').click();
+  await p.locator('[data-goal="l_sit"]').click();
+  await wait(async () => /L-sit/.test(await p.getByTestId('goal-row').innerText()), 'a goal that fits the same plan just changes the goal');
+  await snap('c4b-cali-settings-goal');
+
+  // The plans list: use the first plan again, then delete the other.
+  await p.goto(base + '/cali/plans');
+  await wait(async () => (await p.getByTestId('plan-row').count()) === 2 && (await p.getByTestId('plan-row').first().getAttribute('data-status')) === 'active', 'All plans: the active one first, then the earlier one');
+  await snap('c4b-plans');
+  await narrow('c4b-plans-360', 'All plans');
+  await p.getByRole('button', { name: 'Make active' }).click();
+  await p.getByRole('alertdialog', { name: 'Use this plan again?' }).getByRole('button', { name: 'Make active' }).click();
+  await wait(async () => /first pull-up/i.test(await p.getByTestId('plan-row').first().innerText()) && (await p.getByTestId('plan-row').first().getAttribute('data-status')) === 'active', 'Make active swaps the plans');
+  await p.getByRole('button', { name: /^Delete / }).click();
+  await p.getByRole('alertdialog', { name: 'Delete this plan?' }).waitFor();
+  await snap('c4b-plan-delete');
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await wait(async () => (await p.getByTestId('plan-row').count()) === 1, 'an earlier plan can be deleted');
+});
+
+await story('owner', async ({ p, snap, wait, at, next }) => {
+  // An owner with gym data from before calisthenics: no welcome screen, the What's new card, then Both.
+  await p.goto(base + '/settings');
+  await p.getByRole('radiogroup', { name: 'Training mode' }).waitFor();
+  const day = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  await p.evaluate((when) => new Promise((resolve, reject) => {
+    const open = indexedDB.open('gym-app');
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction(['sessions', 'entries', 'sets', 'kv'], 'readwrite');
+      tx.objectStore('sessions').put({ id: 'own', day: 'push', startedAt: when, endedAt: when, status: 'finished', isDeload: false });
+      tx.objectStore('entries').put({ id: 'own-e', sessionId: 'own', exerciseId: 'machine_chest_press', order: 0, date: when.slice(0, 10) });
+      tx.objectStore('sets').put({ id: 'own-s', entryId: 'own-e', order: 0, type: 'working', typeSource: 'manual', weightKg: 40, reps: 10, completedAt: when });
+      tx.objectStore('kv').delete('cali.freshInstall');
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+    open.onerror = () => reject(open.error);
+  }), day);
+  await p.goto(root);
+  await p.getByTestId('whats-new').waitFor();
+  ok((await p.getByText('What are you training?').count()) === 1, 'an owner with data sees the gym Home as before, with the What’s new card');
+  await p.getByTestId('whats-new').getByRole('button', { name: 'Take a look' }).click();
+  await at('train');
+  ok((await p.getByRole('radio', { name: /^Both/ }).getAttribute('aria-checked')) === 'true', 'Take a look opens What do you train? with Both chosen');
+  await snap('c4b-owner-train');
+  await next();
+  await at('kit');
+  const box = p.getByRole('switch', { name: /^Bench, step/ }); // the handstand ladder starts with one
+  await box.click();
+  await wait(async () => (await box.getAttribute('aria-checked')) === 'true', 'owner kit: a box ticked');
+  await next();
+  await at('goal');
+  await p.locator('[data-goal="handstand"]').click();
+  await next();
+  await at('days');
+  // Today is not one of your days, so Home offers skill practice.
+  const today = (new Date().getDay() + 6) % 7;
+  for (let i = 0; i < 7; i++) {
+    const chip = p.getByTestId('preferred-days').getByRole('button').nth(i);
+    const on = (await chip.getAttribute('aria-pressed')) === 'true';
+    if (on && i === today) await chip.click();
+  }
+  await p.getByTestId('skill-practice-toggle').getByRole('switch').click();
+  await wait(async () => (await p.getByTestId('skill-practice-toggle').getByRole('switch').getAttribute('aria-checked')) === 'true', 'Handstand offers skill practice on rest days');
+  await snap('c4b-owner-days');
+  await next();
+  await at('level');
+
+  // The level test started here leads back to the plan.
+  await p.getByRole('button', { name: 'Take the test' }).click();
+  await p.getByRole('button', { name: 'I understand' }).click();
+  await p.getByTestId('intro-tests').waitFor();
+  await p.getByRole('button', { name: 'Start test' }).click();
+  await p.getByRole('button', { name: 'Skip warm-up' }).click();
+  await p.getByRole('alertdialog').getByRole('button', { name: 'Skip warm-up' }).click();
+  await p.locator('[data-test="t_push_up"]').waitFor();
+  for (let i = 0; i < 6; i++) await p.getByRole('button', { name: 'Add one rep' }).click();
+  await p.getByRole('button', { name: 'Save 6' }).click();
+  await p.getByTestId('test-rest').waitFor();
+  await p.getByRole('button', { name: 'End test' }).click();
+  await p.getByRole('alertdialog').getByRole('button', { name: 'End test' }).click();
+  await p.getByRole('button', { name: 'See my plan' }).click();
+  await at('plan');
+  await p.getByTestId('plan-result').waitFor();
+  ok(/goal=handstand/.test(p.url()) && /practice=1/.test(p.url()), 'the test results lead back to your plan, with your answers');
+  await wait(async () => /^Skill practice/.test(await p.getByTestId('plan-session').last().innerText()), 'the plan also shows Skill practice');
+  await snap('c4b-owner-plan', true);
+  await p.getByRole('button', { name: 'Start using this plan' }).click();
+  await p.getByTestId('next-up').waitFor();
+  ok((await p.getByTestId('mode-switch').count()) === 1, 'Both: Home has the Gym · Calisthenics switch');
+  await p.getByTestId('skill-practice').waitFor();
+  const name = await p.getByTestId('next-up-name').innerText();
+  await snap('c4b-home-skill-practice', true);
+  await p.getByTestId('mode-switch').getByRole('radio', { name: 'Gym' }).click();
+  await p.getByText('What are you training?').waitFor();
+  ok((await p.getByTestId('whats-new').count()) === 0, 'the gym Home no longer shows the What’s new card');
+  await p.getByTestId('mode-switch').getByRole('radio', { name: 'Calisthenics' }).click();
+
+  // Skill practice never moves the plan on.
+  await p.getByTestId('skill-practice').getByRole('button', { name: 'Start' }).click();
+  await p.waitForURL(/\/session\/[^/]+$/);
+  await p.getByRole('heading', { name: 'Skill practice' }).waitFor();
+  const sessionUrl = p.url();
+  await p.locator('a[href*="/log/"]').first().click();
+  await p.waitForURL(/\/log\//);
+  await wait(async () => p.getByRole('button', { name: /^Log set 1/ }).isEnabled(), 'skill practice is ready to log');
+  await p.getByRole('button', { name: /^Log set 1/ }).click();
+  await p.getByRole('button', { name: /^Log set 2/ }).waitFor();
+  await p.goto(sessionUrl);
+  await wait(async () => /· 1 set\b/.test(await p.locator('header').first().innerText()), 'one set of skill practice logged');
+  await p.getByRole('button', { name: /^Finish/ }).first().click();
+  await p.getByRole('button', { name: 'Skip' }).click();
+  await p.getByTestId('summary-next-up').waitFor();
+  await p.goto(root);
+  await wait(async () => (await p.getByTestId('next-up-name').innerText()) === name && /0 of 3 this week/.test(await p.getByTestId('open-plan').innerText()) && (await p.getByTestId('skill-practice').count()) === 0, 'after skill practice the same session is next, 0 of 3 this week, and the card is gone for today');
+
+  // Settings → About tells you about your data and safety.
+  await p.goto(base + '/settings');
+  await p.getByTestId('about-safety').scrollIntoViewIfNeeded();
+  ok(/stays on this phone/.test(await p.getByTestId('about-privacy').innerText()), 'Settings → About: your data stays on this phone, and the safety note');
+  await snap('c4b-settings-about');
+});
+
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }
 console.log('walkthrough passed, no console errors');

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { DayDisc } from '@/components/DayDisc';
 import { BackupReminder, LastSessionCard, PhotoReminder, RecapCard, ThisWeekCard } from '@/components/HomeCards';
 import { InstallCard, UpdateCard } from '@/components/PwaCards';
@@ -34,7 +34,9 @@ interface LastDone {
 export function HomeScreen() {
   const { settings, ready } = useSettingsState();
   const flags = useCaliHomeFlags();
-  if (!ready) return <div className="min-h-dvh" />;
+  // Without a training mode this may be an empty phone: wait to know, then open the welcome flow (calisthenics spec 3.1).
+  if (!ready || (!settings.trainingMode && !flags)) return <div className="min-h-dvh" />;
+  if (flags?.welcome) return <Navigate to="/welcome" replace />;
   if (homeKind(settings) === 'cali') return <CaliHome both={showModeSwitch(settings)} />;
   const extras = flags ? gymHomeExtras(settings, flags.whatsNew, flags.tryDismissed) : { whatsNew: false, setUp: false, tryLink: false };
   return <GymHome both={showModeSwitch(settings)} extras={extras} />;

@@ -17,13 +17,15 @@ import {
 } from '@/domain/cali/tests';
 import { prescribe, type Prescription } from '@/domain/cali/prescribe';
 import {
-  blockOver, blockStartFor, blockWeek, breakSince, generatePlan, isDeloadWeek, lastDone, nextUp, placeOn, planRotation, planSessions, prescribeSlot, weekStrip, type Break, type PlanEnv,
-  type WeekDay,
+  SKILL_PRACTICE_KEY, blockOver, blockStartFor, blockWeek, breakSince, generatePlan, isDeloadWeek, isEditedSession, lastDone, nextUp, placeOn, planRotation,
+  prescribeSlot, skillPracticeDue, skillPracticeSession, weekStrip, type Break, type PlanEnv, type WeekDay,
 } from '@/domain/cali/plan';
+import { copySessions, editableSession, goalChange, withGoal } from '@/domain/cali/planEdit';
 import { resolvePlan, resolveSession, skillLock, type ResolvedSession } from '@/domain/cali/planSession';
 import { fromSnapshot, planSessionRx, type RxEntry } from '@/domain/cali/sessionRx';
 import { exercisePhrase } from '@/domain/cali/format';
 import { startupMode, type WhatsNewState } from '@/domain/cali/mode';
+import { welcomeNeeded } from '@/domain/cali/onboarding';
 import { usualExercises } from '@/domain/session';
 import { USUAL_LOOKBACK_SESSIONS } from '@/domain/constants';
 import type {
@@ -45,6 +47,7 @@ import type {
   SetRow,
   Settings,
   StepOverrides,
+  TemplateSession,
   TestResult,
   TrainingLevel,
   TrainingMode,
@@ -66,6 +69,12 @@ export const CALI_KV = {
   testRun: 'cali.testRun',
   /** The goal you chose last (a seed goal id). */
   goal: 'cali.goal',
+  /** When you read the safety note (SPEC 3.3). */
+  safety: 'cali.safetyAcknowledgedAt',
+  /** You finished or skipped the welcome flow: it never opens by itself again. */
+  welcomeSeen: 'cali.welcomeSeen',
+  /** A level test started from the welcome flow or the plan wizard: where its results lead back to (not backed up). */
+  onboarding: 'cali.onboarding',
 } as const;
 
 /** The level test in progress (SPEC 13.2): kept so the flow survives a reload. */
@@ -196,6 +205,7 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     const deload = await deloadOn(plan, today);
     const back = breakSince(history, today);
     const week = weekStrip(plan, history.sessions, today);
+    const practice = plan.skillPractice ? resolveSession(plan, SKILL_PRACTICE_KEY, env, { deload, back }) : null;
     return {
       plan,
       goal: GOAL_BY_ID.get(plan.goalId) ?? null,
@@ -208,18 +218,22 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       lastDone: lastDone(plan, history.sessions),
       days: week.days,
       doneThisWeek: week.done,
+      practice,
+      practiceToday: !!practice && practice.slots.length > 0 && skillPracticeDue(plan, history.sessions, today),
     };
   }
 
   async function planFrom(input: PlanInput, env: LadderEnv, now: Date): Promise<Plan> {
     const goal = GOAL_BY_ID.get(input.goalId);
     if (!goal) throw new Error(`Unknown goal "${input.goalId}"`);
-    const mode: TrainingMode = (await kvGet<Partial<Settings>>('settings'))?.trainingMode ?? 'cali';
+    const mode: TrainingMode = input.mode ?? (await modeNow());
     return generatePlan({
       id: newId(), goal, days: input.days, minutes: input.minutes, preferredDays: input.preferredDays, level: levelNow(env) ?? 'beginner', kit: env.ctx.kit, mode,
       templates: TEMPLATE_BY_ID, today: env.ctx.today, now: isoDateTimeLocal(now),
+      ...(input.templateId ? { templateId: input.templateId } : {}), ...(input.skillPractice ? { skillPractice: true } : {}),
     });
   }
+  const modeNow = async (): Promise<TrainingMode> => (await kvGet<Partial<Settings>>('settings'))?.trainingMode ?? 'cali';
 
   /** The prescription of one entry: its plan slot in a plan workout, else the free-workout default. */
   function entryRx(env: LadderEnv, entry: Entry, ex: Exercise, session: Session, plan: Plan | undefined, o: { deload: boolean; back: Break }): Prescription | null {
@@ -286,8 +300,33 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       if (r.queueWhatsNew) await kvPut(CALI_KV.whatsNew, 'pending' satisfies WhatsNewState);
       if (r.markFresh) await kvPut(CALI_KV.freshInstall, true);
     },
-    async getHomeFlags(): Promise<{ whatsNew: WhatsNewState | undefined; tryDismissed: boolean }> {
-      return { whatsNew: await kvGet<WhatsNewState>(CALI_KV.whatsNew), tryDismissed: (await kvGet<boolean>(CALI_KV.tryDismissed)) === true };
+    async getHomeFlags(): Promise<{ whatsNew: WhatsNewState | undefined; tryDismissed: boolean; welcome: boolean }> {
+      const { trainingMode } = ((await d.kv.get('settings'))?.value ?? {}) as Partial<Settings>;
+      const hasData = trainingMode != null || (await d.sessions.count()) > 0 || (await d.bodyLogs.count()) > 0;
+      return {
+        whatsNew: await kvGet<WhatsNewState>(CALI_KV.whatsNew),
+        tryDismissed: (await kvGet<boolean>(CALI_KV.tryDismissed)) === true,
+        welcome: welcomeNeeded({ trainingMode, hasData, seen: (await kvGet<boolean>(CALI_KV.welcomeSeen)) === true }),
+      };
+    },
+    /** You skipped or finished the welcome flow (SPEC 3.1). */
+    async markWelcomeSeen(): Promise<void> {
+      await kvPut(CALI_KV.welcomeSeen, true);
+    },
+    /** When you read the safety note, or null (SPEC 3.3). */
+    async getSafetyAcknowledged(): Promise<string | null> {
+      return (await kvGet<string>(CALI_KV.safety)) ?? null;
+    },
+    async acknowledgeSafety(now = new Date()): Promise<void> {
+      await kvPut(CALI_KV.safety, isoDateTimeLocal(now));
+    },
+    /** Remembers which page a level test goes back to when it was started while making a plan, also after a reload. */
+    async setTestReturn(sessionId: string, to: string): Promise<void> {
+      await kvPut(CALI_KV.onboarding, { sessionId, to });
+    },
+    async getTestReturn(sessionId: string): Promise<string | null> {
+      const v = await kvGet<{ sessionId: string; to: string }>(CALI_KV.onboarding);
+      return v?.sessionId === sessionId ? v.to : null;
     },
     async dismissWhatsNew(): Promise<void> {
       await kvPut(CALI_KV.whatsNew, 'dismissed' satisfies WhatsNewState);
@@ -395,6 +434,7 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       const plan = await planFrom(input, await ladderEnv(now), now);
       await this.savePlan(plan, now);
       await kvPut(CALI_KV.goal, plan.goalId);
+      await d.kv.delete(CALI_KV.onboarding); // the plan is made: a test's results no longer lead back to it
       return plan;
     },
     /** "Update my plan" after a level test (SPEC 13.4): the plan takes your level now. Its exercises follow your ladders by themselves. */
@@ -443,9 +483,10 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       const s = await d.sessions.get(sessionId);
       const plan = s?.planId ? await d.plans.get(s.planId) : undefined;
       if (!s || !plan) return null;
-      const sessions = planSessions(plan, TEMPLATE_BY_ID, GOAL_BY_ID);
+      // Every session of the plan, also one you took out of the order since.
+      const sessions = copySessions(plan, { templates: TEMPLATE_BY_ID, goals: GOAL_BY_ID });
       const nameOf = (key: string | undefined) => sessions.find((x) => x.key === key)?.name ?? null;
-      const name = nameOf(s.planSessionKey);
+      const name = s.planSessionKey === SKILL_PRACTICE_KEY ? skillPracticeSession({ skillPractice: true }, TEMPLATE_BY_ID)!.name : nameOf(s.planSessionKey);
       if (!name) return null;
       const finished = await d.sessions.where('status').equals('finished').toArray();
       const next = plan.status === 'active' ? nameOf(nextUp(plan, planRotation(plan, TEMPLATE_BY_ID), finished)) : null;
@@ -465,6 +506,77 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     async archivePlan(id: string, now = new Date()): Promise<void> {
       const at = isoDateTimeLocal(now);
       await d.plans.update(id, { status: 'archived', archivedAt: at, updatedAt: at });
+    },
+    /** Makes an archived plan the active one again (SPEC 14.5), in a new block; the current plan is archived. */
+    async activatePlan(id: string, now = new Date()): Promise<void> {
+      const plan = await d.plans.get(id);
+      if (!plan || plan.status === 'active') return;
+      const { archivedAt: _a, ...rest } = plan;
+      const trained = (await d.sessions.filter((s) => s.planId === id && s.status === 'finished').count()) > 0;
+      await this.savePlan({ ...rest, status: 'active', blockNumber: plan.blockNumber + (trained ? 1 : 0), blockStartedOn: blockStartFor(isoDateLocal(now)) }, now);
+      await kvPut(CALI_KV.goal, plan.goalId);
+    },
+    /** Every plan for the plans list: the active one first, then the newest, with how many workouts you finished on it. */
+    async planRows(): Promise<PlanRow[]> {
+      const done = new Map<string, number>();
+      for (const s of await d.sessions.where('day').equals('cali').toArray()) if (s.planId && s.status === 'finished') done.set(s.planId, (done.get(s.planId) ?? 0) + 1);
+      return (await this.listPlans())
+        .sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active'))
+        .map((plan) => ({ plan, goal: GOAL_BY_ID.get(plan.goalId) ?? null, done: done.get(plan.id) ?? 0 }));
+    },
+    /**
+     * Changes a plan with one of the pure edits in domain/cali/planEdit.ts and saves it at once. Returns the plan as it was, for
+     * Undo, or null when nothing changed.
+     */
+    async editPlan(id: string, change: (plan: Plan, env: PlanEnv) => Plan, now = new Date()): Promise<Plan | null> {
+      const env = await ladderEnv(now);
+      return d.transaction('rw', d.plans, async () => {
+        const plan = await d.plans.get(id);
+        const next = plan && change(plan, env);
+        if (!plan || !next || next === plan) return null;
+        await d.plans.put({ ...next, updatedAt: isoDateTimeLocal(now) });
+        return plan;
+      });
+    },
+    /** The plan editor (SPEC 14.4): each session as you edit it, next to what it gives today in a normal week. Null without that plan. */
+    async planEditor(id: string, now = new Date()): Promise<PlanEditorView | null> {
+      const plan = await d.plans.get(id);
+      if (!plan) return null;
+      const env = await ladderEnv(now);
+      const rotation = planRotation(plan, TEMPLATE_BY_ID);
+      const locks = new Map<string, string>();
+      for (const l of env.ladders) {
+        const why = l.prerequisites.length > 0 ? skillLock(l, env) : null;
+        if (why) locks.set(l.id, why);
+      }
+      return {
+        plan,
+        goal: GOAL_BY_ID.get(plan.goalId) ?? null,
+        rotation,
+        sessions: copySessions(plan, env).map((s) => ({
+          session: editableSession(plan, s.key, env),
+          resolved: resolveSession({ ...plan, customRotation: [s.key] }, s.key, env),
+          edited: isEditedSession(plan, s.key, env),
+        })),
+        ladders: env.ladders,
+        locks,
+      };
+    },
+    /**
+     * A new goal (SPEC 14.8). Without a plan it is remembered for the next one. With a plan that fits the goal, the plan and your
+     * edits stay. Otherwise nothing changes and it answers 'new': the screen offers a new plan.
+     */
+    async changeGoal(goalId: string, now = new Date()): Promise<'saved' | 'new'> {
+      const goal = GOAL_BY_ID.get(goalId);
+      if (!goal) throw new Error(`Unknown goal "${goalId}"`);
+      const plan = await activePlan();
+      if (plan) {
+        const change = goalChange(plan, goal, normaliseKit(await kvGet<Partial<KitState>>(CALI_KV.kit)), await modeNow());
+        if (change === 'new') return 'new';
+        if (change === 'keep') await this.editPlan(plan.id, (p) => withGoal(p, goal), now);
+      }
+      await kvPut(CALI_KV.goal, goal.id);
+      return 'saved';
     },
     /** Deletes the plan only; workouts logged under it keep their planId. The screen must confirm first. */
     async deletePlan(id: string): Promise<void> {
@@ -738,6 +850,27 @@ export interface PlanInput {
   minutes: number;
   /** 1 = Monday … 7 = Sunday. */
   preferredDays: number[];
+  /** A plan you chose yourself; otherwise the goal picks it. */
+  templateId?: string | null;
+  skillPractice?: boolean;
+  /** The training mode you are choosing in the welcome flow, before it is saved. */
+  mode?: TrainingMode | null;
+}
+
+export interface PlanRow {
+  plan: Plan;
+  goal: Goal | null;
+  done: number;
+}
+
+export interface PlanEditorView {
+  plan: Plan;
+  goal: Goal | null;
+  rotation: string[];
+  sessions: { session: TemplateSession; resolved: ResolvedSession; edited: boolean }[];
+  ladders: Ladder[];
+  /** Ladders you can't train yet, with the reason. */
+  locks: Map<string, string>;
 }
 
 /** A plan worked out for today. */
@@ -755,6 +888,10 @@ export interface PlanView {
   lastDone: Map<string, IsoDate>;
   days: WeekDay[];
   doneThisWeek: number;
+  /** Skill practice, when the plan has it; no exercises while the skill still waits for its prerequisites. */
+  practice: ResolvedSession | null;
+  /** Show the skill practice card on Home today. */
+  practiceToday: boolean;
 }
 
 export interface PlanSessionInfo {

@@ -76,7 +76,7 @@ export function NextUpCard({ view, blocked, onBlocked, onPlanScreen }: Props) {
       {view.over && <StartBlock view={view} />}
       <div className="mt-3 flex gap-2">
         <button onClick={() => void start(next.key)} disabled={starting} className="h-14 flex-1 rounded-2xl bg-btn text-[18px] font-bold text-on-btn disabled:opacity-40">Start</button>
-        {view.sessions.length > 1 && <button onClick={() => setOther(true)} className="h-14 rounded-2xl border border-line px-4 text-[15px] font-semibold">Other session</button>}
+        {(view.sessions.length > 1 || (view.practice?.slots.length ?? 0) > 0) && <button onClick={() => setOther(true)} className="h-14 rounded-2xl border border-line px-4 text-[15px] font-semibold">Other session</button>}
       </div>
       {!onPlanScreen && (
         <Link to="/cali/plan" className="-mb-2 mt-1 flex min-h-12 items-center justify-between gap-2 text-[15px] font-semibold" data-testid="open-plan">
@@ -102,6 +102,18 @@ export function NextUpCard({ view, blocked, onBlocked, onPlanScreen }: Props) {
               </li>
             );
           })}
+          {view.practice && view.practice.slots.length > 0 && (
+            <li data-day={dayScope('cali', view.practice.focus)}>
+              <button onClick={() => void start(view.practice!.key)} disabled={starting} className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-raised p-3 text-left">
+                <span aria-hidden className="size-4 shrink-0 rounded-full bg-day" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{view.practice.name}</span>
+                  <span className="block text-[13px] text-muted">Extra: your plan stays where it is · about {view.practice.minutes} min</span>
+                </span>
+                <IconChevron size={18} className="shrink-0 text-muted" />
+              </button>
+            </li>
+          )}
         </ul>
       </Sheet>
     </section>

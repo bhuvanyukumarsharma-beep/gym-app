@@ -14,7 +14,9 @@ import { introRows } from '@/domain/cali/tests';
 
 export function TestIntroScreen() {
   const nav = useNavigate();
-  const back = (useLocation().state as { from?: string } | null)?.from ?? '/';
+  // Started while making a plan: the results lead back there (`returnTo`).
+  const state = useLocation().state as { from?: string; returnTo?: string } | null;
+  const back = state?.from ?? '/';
   const { kit, ready: kitReady } = useKit();
   const run = useTestRun();
   const { session: active, ready: activeReady } = useActiveSession();
@@ -44,6 +46,7 @@ export function TestIntroScreen() {
     setStarting(true);
     try {
       const id = await repo.cali.startTestSession(picked);
+      if (state?.returnTo) await repo.cali.setTestReturn(id, state.returnTo);
       nav(`/cali/test/run/${id}`, { replace: true });
     } finally {
       setStarting(false);

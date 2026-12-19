@@ -119,3 +119,9 @@ export const CALI_PUSH_SKILL_LADDERS: readonly string[] = ['handstand_ladder', '
 /** Until the interval timers (C5) a circuit, EMOM or AMRAP is a list: rounds as sets, with this rest. AMRAP has no set rounds. */
 export const CALI_LIST_REST_S = 60;
 export const CALI_AMRAP_LIST_ROUNDS = { beginner: 3, intermediate: 4, advanced: 5 } as const;
+/** The plan editor: the most sets for one exercise, and rest in these steps (spec 14.4). */
+export const CALI_EDIT_MAX_SETS = 10;
+export const CALI_EDIT_REST_STEP_S = 15;
+export const CALI_EDIT_REST_MAX_S = 300;
+/** Pair letters you can choose (spec 14.4). */
+export const CALI_PAIR_LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;

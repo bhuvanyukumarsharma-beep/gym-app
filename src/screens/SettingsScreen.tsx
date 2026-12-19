@@ -10,6 +10,7 @@ import { repo } from '@/data/repo';
 import { SEED } from '@/data/seed';
 import { useTheme } from '@/state/theme';
 import { isoDateLocal } from '@/domain/time';
+import { CALI_SAFETY_TEXT } from '@/domain/cali/constants';
 import { backupCounts, validateBackup, type BackupFile } from '@/domain/backup';
 import { setsCsv } from '@/domain/csv';
 import { clampRest, REST_DEFAULT_SECONDS, REST_STEP_SECONDS } from '@/domain/pwa';
@@ -279,6 +280,12 @@ export function SettingsScreen() {
           <p className="text-[14px] text-muted">Gym App version {__APP_VERSION__}</p>
           <p className="text-[14px] text-muted">Exercise library {SEED.seedVersion} · {SEED.exercises.length} exercises · {SEED.muscleRegions.length} muscle regions</p>
           <UpdateCard />
+          <div className="mt-3 space-y-2 rounded-2xl bg-surface p-4 text-[14px]" data-testid="about-privacy">
+            <p>Your data stays on this phone. There’s no account. Backups are files you save and keep.</p>
+            <p>The app works offline. The only things that use the internet are the How to do it links and, if you have a passcode, the AI review.</p>
+          </div>
+          <h3 className="mb-1 mt-4 text-[15px] font-semibold">Safety</h3>
+          <p className="rounded-2xl bg-surface p-4 text-[14px]" data-testid="about-safety">{CALI_SAFETY_TEXT}</p>
         </section>
 
         <section>

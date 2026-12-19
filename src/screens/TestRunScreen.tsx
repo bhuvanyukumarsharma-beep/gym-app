@@ -50,7 +50,7 @@ export function TestRunScreen() {
     finishing.current = true;
     const kept = await repo.finishSession(sessionId);
     await repo.cali.endTestRun();
-    nav(kept ? `/cali/test/${sessionId}` : '/', { replace: true });
+    nav(kept ? `/cali/test/${sessionId}` : (await repo.cali.getTestReturn(sessionId)) ?? '/', { replace: true });
   }, [sessionId, nav]);
   const endRest = useCallback(() => setRestUntil(null), []);
   // Every test saved or skipped: finish the workout and show the results.

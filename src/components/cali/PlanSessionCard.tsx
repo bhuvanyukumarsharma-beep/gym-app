@@ -43,7 +43,8 @@ export function PlanSessionCard({ session: s, next }: { session: ResolvedSession
           {s.dropped.map((d) => <li key={d.key}>{d.reason}</li>)}
         </ul>
       )}
-      {s.over && <p className="mt-2 text-[13px] text-muted">A little longer than you asked for: this is the shortest version that still covers everything.</p>}
+      {s.over && s.edited && <p className="mt-2 text-[13px] font-semibold">Longer than the minutes you chose. Your own exercises and sets are never cut.</p>}
+      {s.over && !s.edited && <p className="mt-2 text-[13px] text-muted">A little longer than you asked for: this is the shortest version that still covers everything.</p>}
     </li>
   );
 }

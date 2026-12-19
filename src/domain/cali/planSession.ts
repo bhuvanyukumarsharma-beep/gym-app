@@ -6,7 +6,9 @@ import { isAvailable, missingKit, needsText } from './kit';
 import { placeOf } from './ladderEdits';
 import { prereqStatuses } from './ladderView';
 import { availableExerciseOf, workingStep } from './ladders';
-import { estimateMinutes, planSessions, prescribeSlot, stepChange, trimToMinutes, usableStep, type Break, type PlanEnv, type RxOpts, type TimedSlot } from './plan';
+import {
+  SKILL_PRACTICE_KEY, estimateMinutes, isEditedSession, planSessions, prescribeSlot, skillPracticeSession, stepChange, trimToMinutes, usableStep, type Break, type PlanEnv, type RxOpts, type TimedSlot,
+} from './plan';
 import type { Prescription } from './prescribe';
 import type { CaliFocus, Exercise, Goal, KitItemId, Ladder, Plan, SessionFormat, TemplateSession, TemplateSlot, TrainingLevel } from '@/types';
 
@@ -43,6 +45,8 @@ export interface ResolvedSession {
   minutes: number;
   /** Longer than your minutes even after trimming: the app says "About N min". */
   over: boolean;
+  /** You edited its exercises: your sets and rest are kept as they are, and nothing is cut to fit your minutes. */
+  edited?: true;
 }
 export interface ResolveOpts {
   deload?: boolean;
@@ -77,6 +81,7 @@ export function skillLock(ladder: Ladder, env: Pick<PlanEnv, 'ctx' | 'ladders' |
 /** The skill ladder a goalSkill slot uses in this session, or null when the slot isn't for this goal. */
 function goalSkillFor(plan: Plan, session: TemplateSession, goal: Goal | undefined): string | null {
   const skill = goal?.skillLadder ?? null;
+  if (session.key === SKILL_PRACTICE_KEY) return skill;
   if (plan.templateId === 'ppl6' && skill) return CALI_PUSH_SKILL_LADDERS.includes(skill) === (session.focus === 'push') ? skill : null;
   return skill ?? (plan.templateId === 'ul4_plus_skill' && session.focus === 'skill' ? 'handstand_ladder' : null);
 }
@@ -106,6 +111,7 @@ class SlotFiller {
     private readonly env: PlanEnv,
     private readonly rx: RxOpts,
     private readonly goal: Goal | undefined,
+    private readonly edited: boolean,
   ) {}
 
   private ladder(id: string | null | undefined): Ladder | undefined {
@@ -125,6 +131,7 @@ class SlotFiller {
     const rounds = listRounds(this.session, level);
     if (rounds != null) return rounds;
     const base = slot.sets[level];
+    if (this.edited) return base;
     const more = (slot.role === 'strength' && rangeBias === 'high' && level !== 'beginner' ? 1 : 0) + (ladderId && !hold && this.goal?.emphasis.includes(ladderId) ? 1 : 0);
     return Math.max(base, Math.min(CALI_MAX_SLOT_SETS, base + more));
   }
@@ -136,7 +143,7 @@ class SlotFiller {
   private put(slot: TemplateSlot, start: Exercise, ladderId: string | null, hold: boolean, extra: Partial<Filled> = {}): boolean {
     const { env } = this;
     const sets = this.sets(slot, ladderId, hold);
-    const restS = listRounds(this.session, this.rx.level) != null ? CALI_LIST_REST_S : slot.role === 'skill' ? Math.max(slot.restS, CALI_SKILL_REST_MIN_S) : slot.restS;
+    const restS = listRounds(this.session, this.rx.level) != null ? CALI_LIST_REST_S : slot.role === 'skill' && !this.edited ? Math.max(slot.restS, CALI_SKILL_REST_MIN_S) : slot.restS;
     const steer: RxOpts = { ...this.rx, deload: false };
     let exercise = start;
     let keep = hold;
@@ -218,17 +225,19 @@ class SlotFiller {
 
 /** One plan session today. */
 export function resolveSession(plan: Plan, sessionKey: string, env: PlanEnv, opts: ResolveOpts = {}): ResolvedSession {
-  const session = planSessions(plan, env.templates, env.goals).find((s) => s.key === sessionKey);
+  const practice = sessionKey === SKILL_PRACTICE_KEY;
+  const session = practice ? skillPracticeSession(plan, env.templates) : planSessions(plan, env.templates, env.goals).find((s) => s.key === sessionKey);
   if (!session) throw new Error(`This plan has no session "${sessionKey}"`);
   const goal = env.goals.get(plan.goalId);
   const level = plan.level ?? 'beginner';
   const rx: RxOpts = { level, rangeBias: goal?.rangeBias ?? 'mid', deload: opts.deload ?? false, back: opts.back ?? null };
 
-  const filler = new SlotFiller(plan, session, env, rx, goal);
+  const edited = !practice && isEditedSession(plan, sessionKey, env);
+  const filler = new SlotFiller(plan, session, env, rx, goal, edited);
   for (const slot of session.slots) filler.fill(slot);
   const { filled, dropped } = filler;
 
-  const fit = opts.fit === false ? { slots: filled, dropped: [] as string[] } : trimToMinutes(filled, plan.minutes, level);
+  const fit = opts.fit === false || edited || practice ? { slots: filled, dropped: [] as string[] } : trimToMinutes(filled, plan.minutes, level);
   for (const key of fit.dropped) {
     const ex = env.ctx.exercises.get(filled.find((x) => x.key === key)!.exerciseId)!;
     dropped.push({ key, kind: 'time', reason: `Left out to fit ${plan.minutes} minutes: ${exercisePhrase(ex)}.` });
@@ -253,7 +262,8 @@ export function resolveSession(plan: Plan, sessionKey: string, env: PlanEnv, opt
     slots,
     dropped,
     minutes,
-    over: minutes > plan.minutes,
+    over: !practice && minutes > plan.minutes,
+    ...(edited ? { edited: true as const } : {}),
   };
 }
 
@@ -269,3 +279,7 @@ function timed(s: ResolvedSlot): TimedSlot {
 export function resolvePlan(plan: Plan, env: PlanEnv, opts: ResolveOpts = {}): ResolvedSession[] {
   return planSessions(plan, env.templates, env.goals).map((s) => resolveSession(plan, s.key, env, opts));
 }
+
+/** Why skill practice has nothing to do yet, or null when it is ready. */
+export const skillWaits = (practice: Pick<ResolvedSession, 'slots' | 'dropped'>): string | null =>
+  practice.slots.length > 0 ? null : practice.dropped[0]?.reason ?? 'It needs equipment you have not ticked.';

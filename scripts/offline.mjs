@@ -8,9 +8,12 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, se
 const page = await ctx.newPage();
 const problems = [];
 page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
+/** The page reads the database before it draws, so wait a moment instead of looking once. */
+const shown = (locator) => locator.waitFor({ timeout: 5000 }).then(() => true, () => false);
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) problems.push(msg); };
 
 await page.goto(prod + '/');
+await page.getByRole('button', { name: 'Skip', exact: true }).click(); // an empty phone opens the welcome flow
 await page.getByText('What are you training?').waitFor();
 await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 await page.waitForTimeout(2500); // let the worker finish caching
@@ -19,14 +22,14 @@ check(await page.evaluate(() => !!navigator.serviceWorker.controller), 'the serv
 
 await ctx.setOffline(true);
 await page.reload();
-check(await page.getByText('What are you training?').isVisible(), 'Home opens offline after a reload');
+check(await shown(page.getByText('What are you training?')), 'Home opens offline after a reload');
 await page.goto(prod + '/history');
-check(await page.getByRole('heading', { name: 'History' }).isVisible(), 'History opens offline');
+check(await shown(page.getByRole('heading', { name: 'History' })), 'History opens offline');
 await page.goto(prod + '/progress/exercises');
-check(await page.getByRole('tab', { name: 'Exercises' }).isVisible(), 'Progress opens offline');
+check(await shown(page.getByRole('tab', { name: 'Exercises' })), 'Progress opens offline');
 await page.goto(prod + '/');
 await page.getByRole('button', { name: /Start (Push|Pull|Legs) day/ }).first().click();
-check(await page.locator('button[aria-pressed]').first().isVisible(), 'the exercise picker opens offline');
+check(await shown(page.locator('button[aria-pressed]').first()), 'the exercise picker opens offline');
 await page.locator('button[aria-pressed]').first().click();
 await page.getByRole('button', { name: /^Start/ }).last().click().catch(() => {});
 await page.waitForTimeout(800);

@@ -197,3 +197,16 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Hooks | `usePlanView`, `useActivePlan`, `usePlanPreview`, `useLockedGoals`, `usePlanSessionInfo` in caliHooks.ts |
 | Screens | src/screens/PlanWizardScreen.tsx (`/cali/plan/new`), PlanScreen.tsx (`/cali/plan`); src/components/cali/NextUpCard.tsx, PlanSessionCard.tsx; pairs in EntryCard, SessionScreen and CaliLoggerScreen; Next up on SummaryScreen; Update my plan on TestResultsScreen |
 | Tests | tests/cali/c4a.domain.test.ts, c4a.data.test.ts; C4a steps in scripts/walkthrough.mjs |
+
+## Built in C4b (2026-12-20)
+
+| What | Where |
+| --- | --- |
+| Editing a plan (pure) | src/domain/cali/planEdit.ts (`updateSession`, `addSlot`, `removeSlot`, `moveSlot`, `updateSlot`, `setPair`, `renameSession`, `setRotation`, `changeBasics`, `resetToTemplate`, `undoTo`, `goalChange`, `withGoal`); `isEditedSession`, `asTemplate` in plan.ts; `ResolvedSession.edited` in planSession.ts |
+| Skill practice (pure) | `SKILL_PRACTICE_KEY`, `skillPracticeSession`, `skillPracticeDue` in plan.ts; `skillWaits` in planSession.ts |
+| Welcome flow and wizard answers (pure) | src/domain/cali/onboarding.ts (`welcomeNeeded`, `WELCOME_STEPS`, `readAnswers`, `answersToQuery`, `templateChoices`, `dayChoices`) |
+| Repo | `repo.cali.markWelcomeSeen`, `getSafetyAcknowledged`, `acknowledgeSafety`, `setTestReturn`, `getTestReturn`, `activatePlan`, `planRows`, `editPlan`, `planEditor`, `changeGoal`; `getHomeFlags().welcome`; `PlanInput` gains `templateId`, `skillPractice`, `mode`; `PlanView` gains `practice`, `practiceToday`; kv `cali.safetyAcknowledgedAt`, `cali.welcomeSeen`, `cali.onboarding` (not backed up) |
+| Hooks | `usePlanRows`, `usePlanEditor`, `useCaliGoal`, `useSafetyAcknowledged`, `useTestReturn` in caliHooks.ts |
+| Screens | src/screens/WelcomeScreen.tsx (`/welcome`), PlanEditorScreen.tsx (`/cali/plan/:id/edit`), PlansScreen.tsx (`/cali/plans`); PlanWizardScreen.tsx rebuilt on the shared steps |
+| Components | src/components/cali/wizard/ (`steps.tsx`, `PlanResult.tsx`), src/components/cali/plan/ (`SessionEditor`, `SlotSheet`, `AddSlotSheet`, `RotationEditor`, `GoalSheet`), SafetyNoteSheet.tsx (`useSafetyNote`), SkillPracticeCard.tsx, KitEditor.tsx (from KitScreen), src/components/RestoreBackup.tsx |
+| Tests | tests/cali/c4b.domain.test.ts, c4b.data.test.ts; C4b `story` blocks at the end of scripts/walkthrough.mjs (`skipWelcome` and `understand` helpers at the top) |

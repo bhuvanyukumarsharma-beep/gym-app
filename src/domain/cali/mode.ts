@@ -22,7 +22,7 @@ export interface StartupResult {
 
 /**
  * On every app start. A mode once chosen is never changed here. An owner updating to calisthenics (data, no mode) gets
- * 'gym' and the What's new card. A fresh install keeps no mode, so Home offers "Set up calisthenics" (until C4's /welcome);
+ * 'gym' and the What's new card. A fresh install keeps no mode, so Home opens /welcome, and offers "Set up calisthenics" once you skip it;
  * if it later has data and still no mode, it quietly becomes 'gym' without the What's new card.
  */
 export function startupMode({ trainingMode, hasData, freshInstall }: StartupInput): StartupResult {
