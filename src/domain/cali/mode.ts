@@ -41,6 +41,9 @@ export function homeKind(s: Pick<Settings, 'trainingMode' | 'homeMode'>): 'gym' 
 /** The Gym · Calisthenics switch at the top of Home shows only in Both. */
 export const showModeSwitch = (s: Pick<Settings, 'trainingMode'>): boolean => s.trainingMode === 'both';
 
+/** Progress has a Tests tab once you have trained calisthenics (spec 16.1). Never in Gym mode: the gym side stays as it was. */
+export const showTestsTab = (s: Pick<Settings, 'trainingMode'>, hasTrained: boolean): boolean => hasTrained && (s.trainingMode === 'cali' || s.trainingMode === 'both');
+
 /** The settings to save when you change the training mode in Settings. Choosing Calisthenics or Both shows its Home next. */
 export function trainingModePatch(next: TrainingMode): Pick<Settings, 'trainingMode' | 'homeMode'> {
   return { trainingMode: next, homeMode: next === 'gym' ? 'gym' : 'cali' };

@@ -9,13 +9,17 @@ import { MusclesTab } from '@/components/progress/MusclesTab';
 import { PhotosTab } from '@/components/progress/PhotosTab';
 import { RecapsTab } from '@/components/progress/RecapsTab';
 import { RecordsTab } from '@/components/progress/RecordsTab';
+import { TestsTab } from '@/components/progress/TestsTab';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
-import { useCoachState } from '@/data/hooks';
+import { useHasTrainedCali } from '@/data/caliHooks';
+import { useCoachState, useSettings } from '@/data/hooks';
+import { showTestsTab } from '@/domain/cali/mode';
 
-/** The Progress tabs (spec 4, and Records, Photos and Recaps from spec 7). */
+/** The Progress tabs (spec 4, and Records, Photos and Recaps from spec 7). Tests shows once calisthenics is in use (calisthenics spec 16.1). */
 const TABS = [
   { key: 'exercises', label: 'Exercises' },
+  { key: 'tests', label: 'Tests' },
   { key: 'muscles', label: 'Muscles' },
   { key: 'balance', label: 'Balance' },
   { key: 'weight', label: 'Body weight' },
@@ -29,6 +33,7 @@ type TabKey = (typeof TABS)[number]['key'];
 
 const SUBTITLE: Record<TabKey, string> = {
   exercises: 'Your lifts so far',
+  tests: 'Your calisthenics level tests',
   muscles: 'Where your training lands',
   balance: 'Is it even?',
   weight: 'Body weight and measurements',
@@ -42,6 +47,7 @@ const SUBTITLE: Record<TabKey, string> = {
 export function ProgressScreen() {
   const { tab } = useParams();
   const coach = useCoachState();
+  const testsTab = showTestsTab(useSettings(), useHasTrainedCali() ?? false);
   // Load the chart code while you look at the first tab, so Balance and Body weight draw at once when you tap them.
   useEffect(() => {
     const load = preloadProgressCharts;
@@ -61,7 +67,7 @@ export function ProgressScreen() {
       />
       <div className="scroll-x sticky top-[60px] z-10 border-b border-line bg-bg/95 backdrop-blur">
         <div role="tablist" aria-label="Progress views" className="mx-auto flex max-w-[480px] gap-1 px-3 py-2">
-          {TABS.map((t) => (
+          {TABS.filter((t) => t.key !== 'tests' || testsTab || active === 'tests').map((t) => (
             <NavLink
               key={t.key}
               to={`/progress/${t.key}`}
@@ -76,6 +82,7 @@ export function ProgressScreen() {
         </div>
       </div>
       {active === 'exercises' && <ExercisesTab />}
+      {active === 'tests' && <TestsTab />}
       {active === 'muscles' && <MusclesTab />}
       {active === 'balance' && <BalanceTab />}
       {active === 'weight' && <BodyWeightTab />}

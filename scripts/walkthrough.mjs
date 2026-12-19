@@ -214,6 +214,7 @@ await shot('progress');
 
 await page.getByRole('link', { name: 'Settings' }).click();
 await page.getByRole('heading', { name: 'Exercises' }).waitFor();
+await page.getByRole('link', { name: /Walkthrough Cable Press/ }).first().waitFor(); // the list loads a moment after the heading
 ok((await page.getByRole('link', { name: /Walkthrough Cable Press/ }).count()) === 1, 'Settings → Exercises lists your own exercise');
 ok((await page.getByRole('button', { name: /Show Walkthrough Cable Press in lists again/ }).count()) === 1, 'Settings → Exercises lists the hidden exercise');
 await shot('settings-exercises');
@@ -569,6 +570,7 @@ await page.getByRole('button', { name: /About Barbell Bench Press/ }).click();
 await page.getByRole('dialog').getByText('Where it works').waitFor();
 await hit('chest_lower', 'l').click({ force: true });
 await page.getByRole('heading', { name: 'Mid & lower chest' }).waitFor();
+await page.getByText('Main exercises').first().waitFor();
 ok((await page.getByText('Main exercises').count()) === 1, 'the muscle page lists the exercises that train it');
 await page.waitForTimeout(250);
 await shot('muscle-page');
@@ -1706,8 +1708,20 @@ try {
       sets: [0, 1, 2].map((i) => ({ id: `c3-push-s${i}`, entryId: 'c3-push-e', order: i, type: 'working', typeSource: 'manual', weightKg: null, reps: 10, completedAt: yday.toISOString() })),
     });
 
+    // C3b: before a first test, Home offers it and the Tests tab is empty with the same offer.
+    await p3.goto(base + '/progress/tests');
+    await p3.getByTestId('tests-empty').waitFor();
+    ok((await p3.getByRole('tab', { name: 'Tests' }).count()) === 1, 'Progress has a Tests tab once calisthenics has been used');
+    await s3('c3b-tests-empty');
+    await p3.goto(root);
+    await p3.getByTestId('test-card').waitFor();
+    ok(/Take the level test/.test(await p3.getByTestId('test-card').innerText()), 'Home offers the level test before a first test');
+    await p3.getByTestId('test-card').scrollIntoViewIfNeeded();
+    await s3('c3b-home-first-test');
+
     // Intro: the tests your kit allows, optional ones unticked.
-    await p3.goto(base + '/cali/test');
+    await p3.getByTestId('test-card').click();
+    await p3.waitForURL(/\/cali\/test$/);
     await p3.getByTestId('intro-tests').waitFor();
     const intro = await p3.getByTestId('intro-tests').locator(':scope > li').allTextContents();
     ok(intro.length === 7 && /Dead hang/.test(intro[0]) && /pull-ups/.test(intro[1]) && /push-ups/.test(intro[2]) && /squat/.test(intro[3]) && /Hollow/.test(intro[4]), 'the intro lists the tests for your kit in test order');
@@ -1801,6 +1815,95 @@ try {
     await row.click();
     await p3.getByTestId('radar').waitFor();
     ok(true, 'History lists the test and opens its results');
+
+    // C3b: no card after a fresh test; the Tests tab; an older test moved back 30 days makes the retest due.
+    await p3.goto(root);
+    await p3.getByTestId('last-session').waitFor();
+    await p3.waitForTimeout(300);
+    ok((await p3.getByTestId('test-card').count()) === 0, 'no level test card on Home right after a test');
+    const days = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const addTest = (id, when, pushUps, step) => p3.evaluate((r) => new Promise((resolve, reject) => {
+      const open = indexedDB.open('gym-app');
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction(['sessions', 'entries', 'sets'], 'readwrite');
+        tx.objectStore('sessions').put({ id: r.id, day: 'cali', caliFocus: 'test', startedAt: r.when, endedAt: r.when, status: 'finished', isDeload: false });
+        [['t_push_up', 'push_up', r.pushUps, 'push_up_ladder'], ['t_squat_step', r.step, 5, 'pistol_ladder']].forEach(([testId, exerciseId, reps, ladderId], i) => {
+          const e = `${r.id}-e${i}`;
+          tx.objectStore('entries').put({ id: e, sessionId: r.id, exerciseId, order: i, date: r.when.slice(0, 10), testId, ladderId });
+          tx.objectStore('sets').put({ id: `${e}-s`, entryId: e, order: 0, type: 'working', typeSource: 'manual', weightKg: null, reps, completedAt: r.when });
+        });
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      open.onerror = () => reject(open.error);
+    }), { id, when, pushUps, step });
+    await addTest('c3b-a', days(70), 3, 'air_squat');
+    await addTest('c3b-b', days(40), 6, 'bw_bulgarian_split_squat');
+    await p3.goto(root);
+    await p3.getByRole('link', { name: 'Progress' }).click();
+    await p3.getByRole('tab', { name: 'Tests' }).click();
+    await p3.getByTestId('tests-tab').waitFor();
+    ok(p3.url().endsWith('/progress/tests'), 'the Tests tab is in the URL');
+    ok((await p3.getByTestId('radar').count()) === 1 && (await p3.getByTestId('radar-before').count()) === 1, 'Tests tab: the latest radar with the test before as an outline');
+    const push = await p3.locator('[data-testid="test-trend"][data-test="t_push_up"]').innerText();
+    ok(/9\s·\slevel\s2/.test(push) && /before: 6\s·\slevel\s2/.test(push), 'Tests tab: a line per test with the latest result and the one before');
+    ok((await p3.getByTestId('test-sessions').locator('li').count()) === 3, 'Tests tab: every test workout is listed');
+    await s3('c3b-tests-tab');
+    await p3.locator('[data-testid="test-trend"][data-test="t_squat_step"]').scrollIntoViewIfNeeded();
+    await s3('c3b-tests-trends');
+    await p3.setViewportSize({ width: 360, height: 740 });
+    ok(await p3.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Tests tab: nothing spills sideways at 360 px');
+    await s3('c3b-tests-360');
+    await p3.setViewportSize({ width: 390, height: 844 });
+    await p3.getByTestId('test-sessions').getByRole('link').last().click();
+    await p3.getByTestId('radar').waitFor();
+    await p3.getByRole('button', { name: 'Back' }).click();
+    await p3.getByTestId('tests-tab').waitFor();
+    ok(true, 'a test opened from the Tests tab goes back to it');
+
+    // Retest due: today's test moved back 35 days.
+    const id = new URL(await p3.getByTestId('test-sessions').getByRole('link').first().getAttribute('href'), root).pathname.split('/').pop();
+    await p3.evaluate(([sid, when]) => new Promise((resolve, reject) => {
+      const open = indexedDB.open('gym-app');
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction(['sessions', 'entries'], 'readwrite');
+        const sessions = tx.objectStore('sessions');
+        sessions.get(sid).onsuccess = (e) => sessions.put({ ...e.target.result, startedAt: when, endedAt: when });
+        tx.objectStore('entries').openCursor().onsuccess = (e) => {
+          const c = e.target.result;
+          if (!c) return;
+          if (c.value.sessionId === sid) c.update({ ...c.value, date: when.slice(0, 10) });
+          c.continue();
+        };
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      open.onerror = () => reject(open.error);
+    }), [id, days(35)]);
+    await p3.goto(root);
+    await p3.getByTestId('test-card').waitFor();
+    ok(/Time to retest/.test(await p3.getByTestId('test-card').innerText()), 'Home: the retest card 35 days after the last test');
+    await p3.getByTestId('test-card').scrollIntoViewIfNeeded();
+    await s3('c3b-home-retest');
+    await p3.goto(base + '/settings/calisthenics');
+    await p3.getByRole('radiogroup', { name: 'Retest reminder' }).getByRole('radio', { name: 'Off' }).click();
+    await until3(async () => (await p3.getByRole('radio', { name: 'Off' }).getAttribute('aria-checked')) === 'true', 'Calisthenics settings: the retest reminder can be turned off');
+    await p3.getByRole('radiogroup', { name: 'Retest reminder' }).scrollIntoViewIfNeeded();
+    await s3('c3b-settings-retest');
+    await p3.goto(root);
+    await p3.getByTestId('last-session').waitFor();
+    await p3.waitForTimeout(300);
+    ok((await p3.getByTestId('test-card').count()) === 0, 'with the reminder off, no retest card');
+
+    // Gym mode: Progress looks as it did before calisthenics.
+    await p3.goto(base + '/settings');
+    await p3.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Gym' }).click();
+    await p3.goto(base + '/progress/exercises');
+    await p3.getByRole('tab', { name: 'Feed' }).waitFor();
+    await p3.waitForTimeout(300);
+    ok((await p3.getByRole('tab', { name: 'Tests' }).count()) === 0, 'Gym mode: no Tests tab');
   } catch (e) { await s3('FAIL'); console.log('FAILPAGE', p3.url(), (await p3.locator('body').innerText()).slice(0, 1200)); throw e; }
   await fresh.close();
 }

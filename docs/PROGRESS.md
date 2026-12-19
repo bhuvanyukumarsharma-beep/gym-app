@@ -32,7 +32,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C0 | Survey, foundations and data | Done | 2026-12-16 | 765 |
 | C1 | Mode switch, library, picker and logging | Done (C1a and C1b) | 2026-12-16 | 827 |
 | C2 | Ladders, prescriptions and the skill tree | Done (C2a and C2b) | 2026-12-17 | 915 |
-| C3 | Level tests and placement | C3a done; C3b (Progress Tests tab, Home cards) next | 2026-12-17 | 967 |
+| C3 | Level tests and placement | Done (C3a and C3b) | 2026-12-19 | 979 |
 | C4 | Plans and onboarding | not started | | |
 | C5 | Formats, timers, warm-ups and GTG | not started | | |
 | C6 | Progress, records, feed, weekly report and recap | not started | | |
@@ -213,6 +213,14 @@ M5b:
 - [x] A test workout opens its flow or its results from the resume card, History and `/session/:id`; it shows as "Test · Calisthenics" in History
 - [x] A test set counts 1 for the heat map; a result of 0 counts nothing
 - [x] Walkthrough: 21 new checks and 8 screenshots on a fresh profile (pull-up bar, floor, wall): intro → warm-up → dead hang on the timer (34 s) → pull-ups 0 → leave and resume → push-ups 9 on the counter → split squat from the list → hollow hold 20 s → results (CA-17 profile 2/2/2/2, beginner; negatives on the pull-up ladder; Move up on the push-up ladder) → History. 348 checks in each theme; gym screenshots identical to a same-day run of C2b apart from tie order, the How-to connection check and a scroll position behind a dialog
+
+### C3b — Calisthenics: Progress → Tests tab, Home test and retest cards
+- [x] Progress → Tests (`/progress/tests`): the latest radar with the test before as an outline, a line per test over time (latest result, level, the one before, sparkline), Test again, and every test workout; an empty state with Take the level test
+- [x] The tab shows once a calisthenics workout is finished, in Calisthenics or Both; never in Gym mode
+- [x] Home: "Take the level test" until a first test (under the discs before your first workout, after This week later); "Time to retest" when `retestDue`; neither while a test is open
+- [x] Calisthenics settings → Retest reminder: every block / 6 weeks / off
+- [x] Back and Done on a test opened from the Tests tab return to the tab
+- [x] Walkthrough: 13 new checks and 7 screenshots; 361 checks in each theme; gym screenshots compared with a same-day run of C3a
 
 ## Decisions log
 
@@ -411,11 +419,15 @@ M5b:
 | 2026-12-17 | Retest due: 'block' = week 4 of a plan block (C4) or 28 days, '6w' = 42 days (`CALI_RETEST_6W_DAYS`), 'off' = never; never before a first test | Approved in the C3 plan (decision 7) |
 | 2026-12-17 | The results screen offers Move up only on your latest test; the training level line gives the median strength-slot sets of the templates (3, 3, 4) | Plans come in C4 (decision 9) |
 | 2026-12-17 | Picked and skipped tests live in kv `cali.testRun` (not backed up), so a reload carries on from the next test; the rest countdown starts over | Keeps the flow on the phone without a schema change |
+| 2026-12-19 | The Tests tab is hidden in Gym mode even with calisthenics history (tests stay in History) | Brief 3.2 rule 1: the gym Progress looks as before |
+| 2026-12-19 | The first-test card stays on Home until you take a test, also for people with workouts; it has no Not now | Brief C3: "for people with no test" |
+| 2026-12-19 | The Retest reminder setting (SPEC 17.3) is built in C3b | The retest card needs a way to turn it off |
+| 2026-12-19 | A highest-step test's sparkline draws the step's place on its ladder; a step no longer on the ladder is left out | Its reps are always the test standard, so they show nothing |
 
 ## Known issues
 - Calisthenics: the Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
 - Calisthenics (C2): pain (R0) cautions and keeps last time's numbers; the C5 suggestion card comes with C7. Prerequisites are shown but don't lock steps until C7. The Progress exercise page has no ladder chart yet (C6).
-- Calisthenics (C3a): nothing on Home or Progress opens the level test yet: `/cali/test` comes with C3b's Home card and Tests tab. Free workouts still use the beginner set count; plans (C4) use your training level.
+- Calisthenics (C3): until plans (C4) a retest goes by days alone (28 or 42), not by plan block. Free workouts still use the beginner set count; plans (C4) use your training level.
 - Calisthenics (C2b): putting an exercise you already logged on a ladder updates its "new step" record at the next stats rebuild (finishing or editing a workout, or Settings → Rebuild statistics).
 - Calisthenics (C2a): if you step down (R5) and then log the easier step, that becomes your working step; the next workout prescribes it until you meet its standard again. That follows LOGIC 4.1, but it can feel slow; review in C7.
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.

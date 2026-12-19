@@ -93,6 +93,19 @@ export function CaliSettingsScreen() {
         </section>
 
         <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Level test</h2>
+          <div className="overflow-hidden rounded-2xl bg-surface">
+            <Choice
+              label="Retest reminder"
+              hint="A card on Home when it is time to test again. A block is 4 weeks."
+              value={cali.retest}
+              options={[{ id: 'block', label: 'Every block' }, { id: '6w', label: '6 weeks' }, { id: 'off', label: 'Off' }]}
+              onChange={(retest) => save({ retest })}
+            />
+          </div>
+        </section>
+
+        <section>
           <h2 className="mb-2 font-display text-[20px] font-bold">Help</h2>
           <Link to="/help/glossary" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2">
             <span>

@@ -80,3 +80,15 @@ export function useLatestTestResults() {
 export function useTestReport(sessionId: string | undefined) {
   return useLiveQuery(async () => (sessionId ? repo.cali.testReport(sessionId, new Date()) : null), [sessionId]);
 }
+/** Progress → Tests (SPEC 13.5). Undefined until loaded. */
+export function useTestProgress() {
+  return useLiveQuery(() => repo.cali.testProgress(new Date()), []);
+}
+/** The level test card on calisthenics Home, or null. Undefined until loaded. */
+export function useTestCard() {
+  return useLiveQuery(() => repo.cali.testCard(new Date()), []);
+}
+/** True once you have finished a calisthenics workout. Undefined until loaded. */
+export function useHasTrainedCali() {
+  return useLiveQuery(() => repo.cali.hasTrained(), []);
+}

@@ -1,6 +1,6 @@
 // Level test results `/cali/test/:sessionId` (calisthenics spec 13.4): the strength profile radar with its text, each test's result
 // and change, your starting steps with Move up (never down, CA-18), your training level, and Done.
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileList, StrengthRadar } from '@/components/cali/StrengthRadar';
 import { useTestReport } from '@/data/caliHooks';
@@ -16,14 +16,16 @@ const LEVEL_WORD = { beginner: 'Beginner', intermediate: 'Intermediate', advance
 export function TestResultsScreen() {
   const { sessionId } = useParams();
   const nav = useNavigate();
+  // Opened from Progress → Tests, Back and Done return there; after a test, or from History, to Home.
+  const back = (useLocation().state as { from?: string } | null)?.from ?? '/';
   const report = useTestReport(sessionId);
   const { byId } = useExercises();
   const scope = dayScope('cali', 'test');
   const name = (id: string) => byId.get(id)?.name ?? id;
   const lower = (id: string) => name(id).toLowerCase();
 
-  if (report === undefined) return <div data-day={scope}><PageHeader title="Test results" back="/" /><p className="p-6 text-muted">Loading…</p></div>;
-  if (report === null) return <div data-day={scope}><PageHeader title="Test results" back="/" /><p className="p-6 text-muted">There are no results here.</p></div>;
+  if (report === undefined) return <div data-day={scope}><PageHeader title="Test results" back={back} /><p className="p-6 text-muted">Loading…</p></div>;
+  if (report === null) return <div data-day={scope}><PageHeader title="Test results" back={back} /><p className="p-6 text-muted">There are no results here.</p></div>;
 
   const stepRow = (s: StartingStep) => {
     const placed = s.ladder.steps[s.placedIdx].exerciseId;
@@ -48,7 +50,7 @@ export function TestResultsScreen() {
 
   return (
     <div className="pb-10" data-day={scope}>
-      <PageHeader title="Test results" back="/" subtitle={formatDateLong(report.date)} day={scope} />
+      <PageHeader title="Test results" back={back} subtitle={formatDateLong(report.date)} day={scope} />
 
       <section className="px-4 pt-4" aria-labelledby="profile-h">
         <h2 id="profile-h" className="font-display text-[22px] font-bold">Strength profile</h2>
@@ -89,7 +91,7 @@ export function TestResultsScreen() {
       )}
 
       <div className="mt-8 px-4">
-        <button onClick={() => nav('/', { replace: true })} className="h-14 w-full rounded-2xl bg-btn text-[17px] font-semibold text-on-btn">Done</button>
+        <button onClick={() => nav(back, { replace: true })} className="h-14 w-full rounded-2xl bg-btn text-[17px] font-semibold text-on-btn">Done</button>
       </div>
     </div>
   );

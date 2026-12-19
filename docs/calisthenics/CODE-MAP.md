@@ -173,3 +173,13 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Components | src/components/cali/test/ (TestWarmupCard, TestInputs: RepCounter, HoldTest, StepChoice; TestRest); src/components/cali/StrengthRadar.tsx (radar + ProfileList) |
 | Links | `workoutPath` in domain/cali/focus.ts (History, resume card, SessionScreen redirect) |
 | Tests | tests/cali/c3.domain.test.ts, c3.data.test.ts; C3a steps in scripts/walkthrough.mjs |
+
+## Built in C3b (2026-12-19)
+
+| What | Where |
+| --- | --- |
+| Pure | `testTrends`, `testHomeCard` in src/domain/cali/tests.ts; `showTestsTab` in cali/mode.ts |
+| Repo and hooks | `repo.cali.testProgress`, `testCard`, `hasTrained`; `useTestProgress`, `useTestCard`, `useHasTrainedCali` in caliHooks.ts |
+| Screens | src/components/progress/TestsTab.tsx (`/progress/tests`), src/components/cali/TestCard.tsx on CaliHome, Retest reminder in CaliSettingsScreen |
+| For C4 | `testCard` passes `block: null` to `testHomeCard`; give it the plan's block there |
+| Tests | tests/cali/c3b.domain.test.ts, c3b.data.test.ts; C3b steps in scripts/walkthrough.mjs |

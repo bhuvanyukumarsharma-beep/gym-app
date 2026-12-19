@@ -12,8 +12,8 @@ import { effectiveLadder, effectiveLadders, placeOf } from '@/domain/cali/ladder
 import { liveEdits, putOnLadder, removeFromLadders } from '@/domain/cali/ladderView';
 import { availableExerciseOf, ladderStatuses, stepAvailable, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
 import {
-  latestResults, placementOf, resultsAsOf, startingSteps, stepIndexOf, stepTestSet, strengthProfile, testLines, testSessions, trainingLevel,
-  trainingStageFrom, typicalSets, type StartingStep, type StrengthProfile, type TestEnv, type TestLine,
+  latestResults, placementOf, resultsAsOf, startingSteps, stepIndexOf, stepTestSet, strengthProfile, testHomeCard, testLines, testSessions, testTrends, trainingLevel,
+  trainingStageFrom, typicalSets, type StartingStep, type StrengthProfile, type TestEnv, type TestLine, type TestTrend,
 } from '@/domain/cali/tests';
 import { prescribe, type Prescription } from '@/domain/cali/prescribe';
 import { fromSnapshot, planSessionRx, type RxEntry } from '@/domain/cali/sessionRx';
@@ -134,6 +134,29 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       return placed.get(l.id)!;
     };
     return { ctx, ladders, testEnv, gym: normaliseGym(gymRow?.value as Partial<GymProfile> | undefined), pain, bodyweightKg: bodyweightOn(today, logs) };
+  }
+
+  /** One test workout's report, from an env already read. Null when it has no results. */
+  function reportFrom(env: LadderEnv, sessionId: string): TestReport | null {
+    const all = env.ctx.history.tests;
+    const mine = all.filter((r) => r.sessionId === sessionId);
+    if (mine.length === 0) return null;
+    const statuses = ladderStatuses(env.ladders, env.ctx);
+    const ladderById = env.testEnv.ladders;
+    const earlier = latestResults(resultsAsOf(all, sessionId, false));
+    const profile = strengthProfile(latestResults(resultsAsOf(all, sessionId, true)), env.testEnv, trainingStageFrom(ladderById, statuses));
+    const level = trainingLevel(profile);
+    const nameOf = (id: string) => env.ctx.exercises.get(id)?.name ?? id;
+    return {
+      date: mine[0].date,
+      profile,
+      before: earlier.size > 0 ? strengthProfile(earlier, env.testEnv) : null,
+      lines: testLines(mine, earlier, env.testEnv, nameOf),
+      starting: startingSteps(env.ladders, statuses, (l) => env.ctx.placement!(l)),
+      level,
+      typicalSets: level ? typicalSets(TEMPLATES, level) : null,
+      isLatest: all[0]?.sessionId === sessionId,
+    };
   }
 
   async function buildCaliHistory(today: IsoDate): Promise<CaliHistory> {
@@ -500,28 +523,38 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     },
     /** Everything the results screen shows for one test workout (SPEC 13.4). Null when it has no results. */
     async testReport(sessionId: string, now = new Date()): Promise<TestReport | null> {
+      return reportFrom(await ladderEnv(now), sessionId);
+    },
+    /** Progress → Tests (SPEC 13.5): the latest test's report, a line per test over time, and the test workouts, latest first. */
+    async testProgress(now = new Date()): Promise<TestProgress> {
       const env = await ladderEnv(now);
-      const all = env.ctx.history.tests;
-      const mine = all.filter((r) => r.sessionId === sessionId);
-      if (mine.length === 0) return null;
-      const statuses = ladderStatuses(env.ladders, env.ctx);
-      const ladderById = env.testEnv.ladders;
-      const earlier = latestResults(resultsAsOf(all, sessionId, false));
-      const profile = strengthProfile(latestResults(resultsAsOf(all, sessionId, true)), env.testEnv, trainingStageFrom(ladderById, statuses));
-      const level = trainingLevel(profile);
-      const nameOf = (id: string) => env.ctx.exercises.get(id)?.name ?? id;
+      const results = env.ctx.history.tests;
       return {
-        date: mine[0].date,
-        profile,
-        before: earlier.size > 0 ? strengthProfile(earlier, env.testEnv) : null,
-        lines: testLines(mine, earlier, env.testEnv, nameOf),
-        starting: startingSteps(env.ladders, statuses, (l) => env.ctx.placement!(l)),
-        level,
-        typicalSets: level ? typicalSets(TEMPLATES, level) : null,
-        isLatest: all[0]?.sessionId === sessionId,
+        report: results[0] ? reportFrom(env, results[0].sessionId) : null,
+        trends: testTrends(results, env.testEnv, (id) => env.ctx.exercises.get(id)?.name ?? id),
+        sessions: testSessions(results),
       };
     },
+    /** The level test card on calisthenics Home: the first test, a retest that is due, or null (SPEC 4.1, 4.5). */
+    async testCard(now = new Date()): Promise<{ kind: 'first' | 'retest'; lastTestDate: IsoDate | null } | null> {
+      const today = isoDateLocal(now);
+      const [history, run, settings] = await Promise.all([buildCaliHistory(today), this.getTestRun(), kvGet<Settings>('settings')]);
+      const lastTestDate = history.tests[0]?.date ?? null;
+      // Plan blocks come in C4; until then a retest goes by days alone.
+      const kind = testHomeCard({ lastTestDate, block: null, retest: settings?.cali?.retest ?? 'block', testing: run != null, today });
+      return kind && { kind, lastTestDate };
+    },
+    /** Have you finished a calisthenics workout yet (tests count)? Progress shows the Tests tab from then on (SPEC 16.1). */
+    async hasTrained(): Promise<boolean> {
+      return (await d.sessions.where('day').equals('cali').filter((s) => s.status === 'finished').count()) > 0;
+    },
   };
+}
+
+export interface TestProgress {
+  report: TestReport | null;
+  trends: TestTrend[];
+  sessions: ReturnType<typeof testSessions>;
 }
 
 export interface TestReport {

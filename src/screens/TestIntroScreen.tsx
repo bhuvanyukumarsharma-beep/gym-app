@@ -1,7 +1,7 @@
 // Level test intro `/cali/test` (calisthenics spec 13.1): the tests that apply to your kit, optional ones with a tick, "About
 // 15–20 minutes", and Start test. A test already in progress opens where you left it.
 import { useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { IconCheck } from '@/components/ui/Icons';
@@ -14,6 +14,7 @@ import { introRows } from '@/domain/cali/tests';
 
 export function TestIntroScreen() {
   const nav = useNavigate();
+  const back = (useLocation().state as { from?: string } | null)?.from ?? '/';
   const { kit, ready: kitReady } = useKit();
   const run = useTestRun();
   const { session: active, ready: activeReady } = useActiveSession();
@@ -51,7 +52,7 @@ export function TestIntroScreen() {
 
   return (
     <div className="pb-10" data-day={dayScope('cali', 'test')}>
-      <PageHeader title="Level test" back="/" day={dayScope('cali', 'test')} />
+      <PageHeader title="Level test" back={back} day={dayScope('cali', 'test')} />
       <section className="px-4 pt-4">
         <p className="text-[17px] font-semibold">Find the right starting steps.</p>
         <p className="mt-1 text-[15px] text-muted">About 15–20 minutes. Each test is one all-out set, with 3 minutes' rest between them. You can skip any test.</p>

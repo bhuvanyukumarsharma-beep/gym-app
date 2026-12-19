@@ -7,7 +7,9 @@ import { SuggestionCard } from '@/components/SuggestionCard';
 import { WeighInSheet } from '@/components/WeighInSheet';
 import { ModeSwitch } from './ModeSwitch';
 import { LaddersStrip } from './LaddersStrip';
+import { TestCard } from './TestCard';
 import { OpenWorkoutDialogs, ResumeCard, useOpenWorkout } from '@/components/OpenWorkout';
+import { useTestCard } from '@/data/caliHooks';
 import { useBodyLogs, useSessionRows, useSettings, useSuggestions } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { bodyweightOn } from '@/domain/body';
@@ -20,12 +22,13 @@ import { isoDateLocal } from '@/domain/time';
 /**
  * The calisthenics Home (calisthenics spec 4.1), C1 version: resume card, a plain "train freely" line where the plan card
  * comes in C4, the six focus discs, suggestions (shared with the gym), This week, last calisthenics session, weigh-in and
- * reminders. The ladders strip (C2b) sits between suggestions and This week; the GTG card (C5) joins it there.
+ * reminders. The ladders strip (C2b) sits between suggestions and This week; the GTG card (C5) joins it there. The
+ * level test card (C3b) is under the discs before your first workout (spec 4.5); later it sits after This week, like the retest.
  */
 export function CaliHome({ both }: { both: boolean }) {
   const nav = useNavigate();
   const w = useOpenWorkout();
-  const { rows } = useSessionRows();
+  const { rows, ready: rowsReady } = useSessionRows();
   const settings = useSettings();
   const [weighing, setWeighing] = useState(false);
   const { logs: bodyLogs, ready: logsReady } = useBodyLogs();
@@ -42,6 +45,9 @@ export function CaliHome({ both }: { both: boolean }) {
     }
     return m;
   }, [caliRows]);
+
+  const testCard = useTestCard();
+  const isNew = caliRows.length === 0;
 
   const start = (focus: HomeFocus) => (w.active ? w.setBlocked(true) : nav(`/cali/start/${focus}`));
   const sameAsLast = async (focus: HomeFocus) => {
@@ -80,6 +86,8 @@ export function CaliHome({ both }: { both: boolean }) {
         })}
       </div>
 
+      {rowsReady && testCard && isNew && <TestCard card={testCard} />}
+
       {suggestions.length > 0 && (
         <section aria-label="Suggestions" className="mt-5 space-y-2" data-testid="home-suggestions">
           {suggestions.map((s) => <SuggestionCard key={s.id} suggestion={s} compact />)}
@@ -88,12 +96,9 @@ export function CaliHome({ both }: { both: boolean }) {
 
       <LaddersStrip hasHistory={caliRows.length > 0} />
 
-      {rows.length > 0 && (
-        <div className="mt-5 space-y-3">
-          <ThisWeekCard kind="cali" />
-          <LastSessionCard kind="cali" />
-        </div>
-      )}
+      {rows.length > 0 && <div className="mt-5"><ThisWeekCard kind="cali" /></div>}
+      {testCard && !isNew && <TestCard card={testCard} />}
+      {rows.length > 0 && <div className={testCard && !isNew ? 'mt-5' : 'mt-3'}><LastSessionCard kind="cali" /></div>}
 
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-surface p-3 pl-4">
         <div className="min-w-0 flex-1">
@@ -109,7 +114,7 @@ export function CaliHome({ both }: { both: boolean }) {
       <UpdateCard />
       <InstallCard />
 
-      {caliRows.length === 0 && (
+      {isNew && (
         <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] text-muted">
           Pick a focus. Tick the exercises you can do with your equipment, then log each set or hold.
         </p>

@@ -232,6 +232,16 @@ export function retestDue(lastTestDate: IsoDate | null, block: BlockInfo | null,
   return days >= CALI_RETEST_DAYS;
 }
 
+/**
+ * Which level test card calisthenics Home shows (SPEC 4.1, 4.5): 'first' until you have taken a test, 'retest' when one is due,
+ * null otherwise and while a test is open (the resume card is there). C7 turns 'retest' into rule C7.
+ */
+export function testHomeCard(i: { lastTestDate: IsoDate | null; block: BlockInfo | null; retest: CaliSettings['retest']; testing: boolean; today: IsoDate }): 'first' | 'retest' | null {
+  if (i.testing) return null;
+  if (!i.lastTestDate) return 'first';
+  return retestDue(i.lastTestDate, i.block, i.retest, i.today) ? 'retest' : null;
+}
+
 // ---------- the test flow ----------
 
 /** Do you have the kit a test needs: one item from each group. */
@@ -335,6 +345,35 @@ export function testLines(sessionResults: readonly TestResult[], earlier: Readon
       ? `${testShortName(test)} ${resultText(test, before, nameOf)} → ${now}${level != null ? `, ${levelBefore != null && levelBefore !== level ? `${lvl(levelBefore)} → ${level}` : lvl(level)}` : ''}`
       : `${testShortName(test)}: ${now}${level != null ? `, ${lvl(level)}` : ''}`;
     out.push({ test, result, level, before, levelBefore, text });
+  }
+  return out.sort((a, b) => orderOf(a.test.id) - orderOf(b.test.id));
+}
+
+export interface TrendPoint {
+  text: string;
+  level: number | null;
+  date: IsoDate;
+}
+export interface TestTrend {
+  test: LevelTest;
+  latest: TrendPoint;
+  before: TrendPoint | null;
+  /** Every result, oldest first: reps, seconds, or the step's place on its ladder (a step no longer there is left out). */
+  values: number[];
+}
+
+/** One line per test you have taken, in test order, over all your tests (SPEC 13.5). Results come latest first. */
+export function testTrends(results: readonly TestResult[], env: TestEnv, nameOf: (exerciseId: string) => string): TestTrend[] {
+  const byTest = new Map<string, TestResult[]>();
+  for (const r of results) byTest.set(r.testId, [...(byTest.get(r.testId) ?? []), r]);
+  const out: TestTrend[] = [];
+  for (const [id, rs] of byTest) {
+    const test = env.tests.get(id);
+    if (!test) continue;
+    const ladder = env.ladders.get(test.ladderId ?? '');
+    const point = (r: TestResult): TrendPoint => ({ text: resultText(test, r, nameOf), level: levelFor(test, r, ladder), date: r.date });
+    const valueOf = (r: TestResult) => (test.kind !== 'highest_step' ? r.value : ladder && r.stepExerciseId ? stepIndexOf(ladder, r.stepExerciseId) : -1);
+    out.push({ test, latest: point(rs[0]), before: rs[1] ? point(rs[1]) : null, values: rs.map(valueOf).filter((v) => v >= 0).reverse() });
   }
   return out.sort((a, b) => orderOf(a.test.id) - orderOf(b.test.id));
 }
