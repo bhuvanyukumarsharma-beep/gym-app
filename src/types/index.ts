@@ -184,6 +184,8 @@ export interface Entry {
   slotKey?: string;
   /** Pair letter, for example 'A'. */
   group?: string;
+  /** What the plan asked for: sets before a deload or a break, rest, and whether the step is held (no moving up or down). Plan workouts only. */
+  slot?: { sets: number; restS: number; hold?: boolean };
   ladderId?: string;
   testId?: string;
   /** What was asked for, frozen when the workout finishes (calisthenics spec 18.3). */
@@ -543,6 +545,8 @@ export interface Plan {
   templateId: string;
   daysPerWeek: number;
   minutes: number;
+  /** Your training level when the plan was made or last updated (it decides the sets). Missing = beginner. */
+  level?: TrainingLevel;
   /** 1 = Monday … 7 = Sunday. */
   preferredDays: number[];
   status: 'active' | 'archived';

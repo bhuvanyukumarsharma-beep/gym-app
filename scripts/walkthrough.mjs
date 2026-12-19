@@ -940,6 +940,7 @@ await page.waitForTimeout(250);
 await shot('home-install');
 await page.getByRole('button', { name: 'Hide the install card' }).click();
 await page.getByTestId('install-card').waitFor({ state: 'detached' });
+await page.waitForTimeout(300); // the card hides at once; give the dismissal time to be saved before the reload
 await page.reload();
 await page.getByText('What are you training?').waitFor();
 await page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = async () => {}; window.dispatchEvent(e); });
@@ -1297,7 +1298,7 @@ ok(true, 'Both: Home has the Gym · Calisthenics switch');
 await page.getByTestId('mode-switch').getByRole('radio', { name: 'Calisthenics' }).click();
 await page.getByTestId('focus-discs').waitFor();
 ok((await page.getByTestId('focus-discs').getByRole('button').count()) === 6, 'calisthenics Home: six focus discs');
-ok((await page.getByTestId('train-freely').count()) === 1, 'with no plan, Home says "Train freely with the discs below."');
+ok((await page.getByTestId('train-freely').count()) === 1, 'with no plan, Home still offers the discs for training freely');
 await page.waitForTimeout(200);
 await shot('cali-home');
 
@@ -1684,6 +1685,7 @@ try {
     await p3.goto(root);
     await p3.getByTestId('set-up-cali').getByRole('button', { name: 'Set up' }).click();
     await p3.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Calisthenics' }).click();
+    await p3.getByRole('link', { name: /^My equipment/ }).waitFor(); // saved
     await p3.goto(base + '/settings/kit');
     await p3.getByRole('switch', { name: /^Pull-up bar/ }).click();
     await until3(async () => (await p3.getByRole('switch', { name: /^Pull-up bar/ }).getAttribute('aria-checked')) === 'true', 'test kit: pull-up bar, floor and wall');
@@ -1900,11 +1902,205 @@ try {
     // Gym mode: Progress looks as it did before calisthenics.
     await p3.goto(base + '/settings');
     await p3.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Gym' }).click();
+    await p3.getByRole('link', { name: /^My equipment/ }).waitFor({ state: 'detached' }); // saved
     await p3.goto(base + '/progress/exercises');
     await p3.getByRole('tab', { name: 'Feed' }).waitFor();
     await p3.waitForTimeout(300);
     ok((await p3.getByRole('tab', { name: 'Tests' }).count()) === 0, 'Gym mode: no Tests tab');
   } catch (e) { await s3('FAIL'); console.log('FAILPAGE', p3.url(), (await p3.locator('body').innerText()).slice(0, 1200)); throw e; }
+  await fresh.close();
+}
+
+// ---- C4a: make a plan on a fresh profile (kit: pull-up bar, floor, wall) → Next up → pair → finish → next session, plan screen ----
+{
+  const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });
+  await fresh.addInitScript(() => {
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ release: async () => {}, addEventListener() {} }) } });
+  });
+  const p4 = await fresh.newPage();
+  p4.on('console', (m) => m.type() === 'error' && problems.push(`plan: console: ${m.text()}`));
+  p4.on('pageerror', (e) => problems.push('plan: ' + e.message));
+  const s4 = async (name, fullPage = false) => { await p4.waitForTimeout(250); await p4.screenshot({ path: `${out}/${String(++step).padStart(2, '0')}-${name}.png`, fullPage }); };
+  const until4 = async (fn, msg) => {
+    for (let i = 0; i < 40; i++) {
+      if (await fn()) return ok(true, msg);
+      await p4.waitForTimeout(100);
+    }
+    throw new Error(`CHECK FAILED: ${msg}`);
+  };
+  const narrow = async (name, what) => {
+    await p4.setViewportSize({ width: 360, height: 740 });
+    ok(await p4.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what}: nothing spills sideways at 360 px`);
+    await s4(name, true);
+    await p4.setViewportSize({ width: 390, height: 844 });
+  };
+  try {
+    await p4.goto(root);
+    await p4.getByTestId('set-up-cali').getByRole('button', { name: 'Set up' }).click();
+    await p4.getByRole('radiogroup', { name: 'Training mode' }).getByRole('radio', { name: 'Calisthenics' }).click();
+    await p4.getByRole('link', { name: /^My equipment/ }).waitFor();
+    await p4.goto(base + '/settings/kit');
+    await p4.getByRole('switch', { name: /^Pull-up bar/ }).click();
+    await until4(async () => (await p4.getByRole('switch', { name: /^Pull-up bar/ }).getAttribute('aria-checked')) === 'true', 'plan kit: pull-up bar, floor and wall');
+    await p4.goto(base + '/cali/plan');
+    await p4.getByTestId('no-plan').waitFor();
+    ok(true, 'without a plan, the plan screen offers to make one');
+    await p4.goto(root);
+    await p4.getByTestId('make-plan').waitFor();
+    await s4('c4a-home-no-plan');
+
+    // The wizard: goal, days and minutes, the plan (CA-16 without onboarding).
+    await p4.getByTestId('make-plan').getByRole('link', { name: 'Make a plan' }).click();
+    await p4.getByTestId('goals').waitFor();
+    ok((await p4.getByTestId('goals').getByRole('radio').count()) === 11, 'the wizard lists the 11 goals');
+    ok(await p4.getByRole('button', { name: 'Next' }).isDisabled(), 'Next waits for a goal');
+    await until4(async () => /Needs a base first/.test(await p4.locator('[data-goal="front_lever"]').innerText()), 'front lever says it needs a base first');
+    await p4.locator('[data-goal="muscle"]').click();
+    await s4('c4a-wizard-goal');
+    await narrow('c4a-wizard-goal-360', 'goal step');
+    await p4.getByRole('button', { name: 'Next' }).click();
+    await p4.getByRole('heading', { name: 'How often and how long?' }).waitFor();
+    ok((await p4.getByRole('radiogroup', { name: 'Days a week' }).getByRole('radio', { name: '3' }).getAttribute('aria-checked')) === 'true' && (await p4.getByRole('radiogroup', { name: 'Minutes a session' }).getByRole('radio', { name: '45' }).getAttribute('aria-checked')) === 'true', 'defaults: 3 days, 45 minutes');
+    await s4('c4a-wizard-days');
+    await p4.getByRole('button', { name: 'See my plan' }).click();
+    await p4.getByTestId('plan-result').waitFor();
+    await until4(async () => (await p4.getByTestId('plan-session').count()) === 2, '3 days a week gives a plan with sessions A and B');
+    const slots = await p4.getByTestId('plan-slot').allInnerTexts();
+    ok(slots.some((t) => /pull-up|hang|scap/i.test(t)) && slots.every((t) => /\d × \d/.test(t)), 'every slot has an exercise and sets × range');
+    ok((await p4.getByTestId('plan-result').getByRole('link', { name: 'Level test' }).count()) === 1, 'with no test yet, the result offers the level test');
+    await s4('c4a-wizard-result', true);
+    await narrow('c4a-wizard-result-360', 'plan result');
+    // Change takes you to My equipment, and Back returns to the same answers.
+    await p4.getByTestId('plan-result').getByRole('link', { name: 'Change' }).click();
+    await p4.waitForURL(/\/settings\/kit$/);
+    await p4.getByRole('switch', { name: /^Pull-up bar/ }).waitFor();
+    await p4.getByRole('button', { name: 'Back' }).click();
+    await p4.getByTestId('plan-result').waitFor();
+    ok(/goal=muscle/.test(p4.url()) && /step=3/.test(p4.url()), 'Back from My equipment keeps your answers');
+    await p4.getByRole('button', { name: 'Start using this plan' }).click();
+
+    // Home: Next up.
+    await p4.getByTestId('next-up').waitFor();
+    ok(new URL(p4.url()).pathname === new URL(root).pathname, 'starting the plan goes Home');
+    const firstName = await p4.getByTestId('next-up-name').innerText();
+    ok(/Week 1 of 4/.test(await p4.getByTestId('next-up-status').innerText()) && /0 of 3 this week/.test(await p4.getByTestId('open-plan').innerText()), `Next up: ${firstName}, Week 1 of 4, 0 of 3 this week`);
+    ok((await p4.getByTestId('make-plan').count()) === 0 && (await p4.getByTestId('train-freely').count()) === 1, 'the discs stay for training freely');
+    await s4('c4a-home-next-up', true);
+    await narrow('c4a-home-360', 'Home with a plan');
+    await p4.getByRole('button', { name: 'Other session' }).click();
+    await until4(async () => (await p4.getByTestId('other-sessions').getByRole('button').count()) === 2, 'Other session lists every session of the plan');
+    await s4('c4a-other-session');
+    await p4.keyboard.press('Escape');
+
+    // Start: ready-made cards, pairs joined.
+    await p4.getByTestId('next-up').getByRole('button', { name: 'Start', exact: true }).click();
+    await p4.waitForURL(/\/session\/[^/]+$/);
+    await p4.getByRole('heading', { name: firstName }).waitFor();
+    const sessionUrl = p4.url();
+    await until4(async () => (await p4.getByTestId('pair-label').allInnerTexts()).slice(0, 2).join() === 'A1,A2', 'the workout opens with the plan’s exercises; the first pair is A1 and A2');
+    const alt = await p4.getByTestId('pair-line').first().innerText();
+    ok(/^Alternate: A1, rest \d+ s, A2, rest \d+ s$/.test(alt), `the pair says how to alternate: ${alt}`);
+    await s4('c4a-session', true);
+    await narrow('c4a-session-360', 'plan workout');
+
+    // Log the pair with "Next: A2" and back to A1.
+    const first = p4.locator('[data-pair="first"]').first();
+    await first.locator('a[href*="/log/"]').first().click();
+    await p4.waitForURL(/\/log\//);
+    const a1Url = p4.url();
+    await until4(async () => p4.getByRole('button', { name: /Log set 1/ }).isEnabled(), 'A1 is ready to log');
+    const logHere = async () => {
+      const more = p4.getByRole('button', { name: /^Log set \d/ });
+      const before = await more.innerText();
+      await more.click();
+      await until4(async () => (await more.innerText()) !== before, `${before.trim()}: logged`);
+    };
+    await logHere();
+    await p4.getByTestId('next-in-pair').waitFor();
+    ok(/^Next: A2 · /.test(await p4.getByTestId('next-in-pair').innerText()), 'after a set of A1 the logger offers A2');
+    await s4('c4a-logger-next-a2');
+    await p4.getByTestId('next-in-pair').click();
+    await p4.waitForURL((u) => /\/log\//.test(u.pathname) && u.href !== a1Url);
+    await until4(async () => p4.getByRole('button', { name: /Log set 1/ }).isEnabled(), 'A2 is ready to log');
+    await logHere();
+    await until4(async () => /^Next: A1 · /.test(await p4.getByTestId('next-in-pair').innerText()), 'after A2 it offers A1 again');
+    await p4.getByTestId('next-in-pair').click();
+    await p4.waitForURL(a1Url);
+    ok(true, 'a pair alternates A1 → A2 → A1');
+
+    // Starting another plan session while one is open asks you to finish first.
+    await p4.goto(root);
+    await p4.getByTestId('next-up').getByRole('button', { name: 'Start', exact: true }).click();
+    await p4.getByRole('alertdialog', { name: 'Finish your open workout first' }).waitFor();
+    ok(true, 'with a workout open, Start asks you to finish it first');
+    await s4('c4a-home-blocked');
+
+    // Finish: the summary names the next session; Home moves on.
+    await p4.goto(sessionUrl);
+    await until4(async () => /· 2 sets/.test(await p4.locator('header').first().innerText()), 'the workout has both sets');
+    await p4.getByRole('button', { name: /^Finish/ }).first().click();
+    await p4.getByRole('button', { name: 'Skip' }).click(); // body weight today
+    await p4.getByTestId('summary-next-up').waitFor();
+    const nextName = (await p4.getByTestId('summary-next-up').innerText()).replace(/^Next up:\s*/, '');
+    ok(nextName !== firstName, `the summary names the next session: ${nextName}`);
+    await s4('c4a-summary');
+    await p4.goto(root);
+    await until4(async () => (await p4.getByTestId('next-up-name').innerText()) === nextName && /1 of 3 this week/.test(await p4.getByTestId('open-plan').innerText()), 'CA-20: Home moves on to it, 1 of 3 this week');
+
+    // The plan screen.
+    await p4.getByTestId('open-plan').click();
+    await p4.getByTestId('week-strip').waitFor();
+    ok(/1 of 3 sessions done/.test(await p4.getByTestId('week-done').innerText()) && (await p4.getByTestId('plan-session').count()) === 2 && (await p4.getByTestId('block-bar').locator('[aria-current="step"]').count()) === 1, 'plan screen: this week, the block and every session');
+    await s4('c4a-plan-screen', true);
+    await narrow('c4a-plan-360', 'plan screen');
+    await p4.getByRole('button', { name: 'Plan options' }).click();
+    await p4.getByRole('button', { name: 'Archive this plan' }).click();
+    await p4.getByRole('alertdialog', { name: 'Archive this plan?' }).waitFor();
+    await s4('c4a-plan-archive');
+    await p4.getByRole('button', { name: 'Cancel' }).click();
+
+    // A stronger test result offers Update my plan.
+    const now = new Date().toISOString();
+    await p4.evaluate((when) => new Promise((resolve, reject) => {
+      const open = indexedDB.open('gym-app');
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction(['sessions', 'entries', 'sets'], 'readwrite');
+        tx.objectStore('sessions').put({ id: 'c4a-test', day: 'cali', caliFocus: 'test', startedAt: when, endedAt: when, status: 'finished', isDeload: false });
+        [['t_push_up', 'push_up', { reps: 17 }], ['t_pull_up', 'pull_up', { reps: 5 }], ['t_hollow', 'hollow_body_hold', { reps: 0, seconds: 30 }]].forEach(([testId, exerciseId, value], i) => {
+          const e = `c4a-test-e${i}`;
+          tx.objectStore('entries').put({ id: e, sessionId: 'c4a-test', exerciseId, order: i, date: when.slice(0, 10), testId });
+          tx.objectStore('sets').put({ id: `${e}-s`, entryId: e, order: 0, type: 'working', typeSource: 'manual', weightKg: null, ...value, completedAt: when });
+        });
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      open.onerror = () => reject(open.error);
+    }), now);
+    await p4.goto(base + '/cali/test/c4a-test');
+    await p4.getByRole('button', { name: 'Update my plan' }).click();
+    await p4.getByTestId('plan-updated').waitFor();
+    ok(/^Plan updated\..*intermediate level/.test(await p4.getByTestId('plan-updated').innerText()), 'test results: Update my plan uses your new level');
+    await p4.getByTestId('plan-updated').scrollIntoViewIfNeeded();
+    await s4('c4a-plan-updated');
+
+    // The first pull-up plan: one session that repeats, with extra pulling.
+    await p4.goto(base + '/cali/plan/new?goal=first_pull_up&days=3&min=45&step=3');
+    await p4.getByTestId('plan-result').waitFor();
+    await until4(async () => (await p4.getByTestId('plan-session').count()) === 1 && /Full body, pull focus/.test(await p4.getByTestId('plan-session').innerText()), 'My first pull-up: one session that repeats');
+    await s4('c4a-result-first-pull-up', true);
+    // A goal you can't do yet, 5 days a week: the skill waits and says why. Replacing a plan asks first.
+    await p4.goto(base + '/cali/plan/new?goal=front_lever&days=5&min=60&step=3');
+    await p4.getByTestId('plan-result').waitFor();
+    await until4(async () => (await p4.getByTestId('plan-dropped').count()) > 0, 'front lever: the skill slot waits, with the reason');
+    await s4('c4a-result-front-lever', true);
+    await p4.getByRole('button', { name: 'Start using this plan' }).click();
+    await p4.getByRole('alertdialog', { name: 'Replace your current plan?' }).waitFor();
+    await s4('c4a-replace-dialog');
+    await p4.getByRole('button', { name: 'Replace', exact: true }).click();
+    await p4.getByTestId('next-up').waitFor();
+    await until4(async () => /of 5 this week/.test(await p4.getByTestId('open-plan').innerText()), 'the new plan replaces the old one');
+  } catch (e) { await s4('FAIL'); console.log('FAILPAGE', p4.url(), (await p4.locator('body').innerText()).slice(0, 1200)); throw e; }
   await fresh.close();
 }
 

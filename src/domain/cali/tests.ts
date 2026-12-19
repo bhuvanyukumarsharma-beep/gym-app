@@ -198,6 +198,9 @@ export function trainingStageFrom(ladders: ReadonlyMap<string, Ladder>, statuses
   };
 }
 
+/** The level in words. */
+export const TRAINING_LEVEL_WORD: Readonly<Record<TrainingLevel, string>> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+
 /** Training level (LOGIC 9.6): the mean of push, pull, legs and core (the ones known) — below 2.5 beginner, below 4 intermediate. */
 export function trainingLevel(profile: StrengthProfile): TrainingLevel | null {
   const xs = (['push', 'pull', 'legs', 'core'] as const).map((a) => profile[a].level).filter((x): x is number => x != null);

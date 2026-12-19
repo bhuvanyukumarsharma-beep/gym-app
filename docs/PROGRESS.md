@@ -33,7 +33,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C1 | Mode switch, library, picker and logging | Done (C1a and C1b) | 2026-12-16 | 827 |
 | C2 | Ladders, prescriptions and the skill tree | Done (C2a and C2b) | 2026-12-17 | 915 |
 | C3 | Level tests and placement | Done (C3a and C3b) | 2026-12-19 | 979 |
-| C4 | Plans and onboarding | not started | | |
+| C4 | Plans and onboarding | C4a done (plans); C4b left (onboarding, plan editor, skill add-on) | 2026-12-19 (C4a) | 1053 |
 | C5 | Formats, timers, warm-ups and GTG | not started | | |
 | C6 | Progress, records, feed, weekly report and recap | not started | | |
 | C7 | Suggestion rules and safety | not started | | |
@@ -221,6 +221,18 @@ M5b:
 - [x] Calisthenics settings → Retest reminder: every block / 6 weeks / off
 - [x] Back and Done on a test opened from the Tests tab return to the tab
 - [x] Walkthrough: 13 new checks and 7 screenshots; 361 checks in each theme; gym screenshots compared with a same-day run of C3a
+
+### C4a — Calisthenics: plans, Next up, plan workouts and pairs
+- [x] `domain/cali/plan.ts`: template choice, generate, rotation, Next up, week strip, 4-week blocks with a deload week, slot filling from your ladders, time estimate and trimming to the minutes you chose; `planSession.ts` (a whole session or plan, with what was left out and why), `pairs.ts`
+- [x] Prescriptions in a plan: the slot's sets, the goal's range bias, deload (sets × 0.6), welcome back after 10 days (C12), exercises on no ladder by their own range (OWN)
+- [x] Repo: `planView`, `previewPlan`, `createPlan` (archives the old plan), `updatePlanLevel`, `startNewBlock`, `startPlanSession`, `planSessionInfo`, `lockedGoals`; the retest card follows the plan's block
+- [x] Make a plan `/cali/plan/new`: goal (with "Needs a base first"), days, minutes and preferred days, then the plan with Level test, equipment Change and Start using this plan; answers live in the address
+- [x] Home: Next up (session, week, first exercises, Start, Other session, this week) or Make a plan; welcome back and Start block N+1 notes
+- [x] Your plan `/cali/plan`: Next up, week strip, block bar, every session; Start a new block, Make a new plan, Archive
+- [x] Plan workouts: plan name and week in the header, A1 / A2 cards joined with "Alternate: A1, rest 45 s, A2, rest 45 s", "Next: A2" in the logger with half rest, New step tag, Next up on the summary
+- [x] Level test results: Update my plan
+- [x] Plan matrix test (CA-19): every goal × 2–6 days × 3 kits × 3 levels; CA-20 (rotation), CA-21 (deload and block end)
+- [x] Walkthrough: 37 new checks and 21 screenshots on a fresh profile; 398 checks in each theme. Two script races fixed (the install card, and leaving Settings before the training mode was saved). Long step names, deload, block end and welcome back were looked at once at 360 px in both themes with a strong profile and full kit, with the checks of `a11y.mjs`: nothing found. Gym screenshots compared with a same-day run of C3b: only clock times, tie order and frames caught mid-animation or before a list had loaded differ
 
 ## Decisions log
 
@@ -423,17 +435,28 @@ M5b:
 | 2026-12-19 | The first-test card stays on Home until you take a test, also for people with workouts; it has no Not now | Brief C3: "for people with no test" |
 | 2026-12-19 | The Retest reminder setting (SPEC 17.3) is built in C3b | The retest card needs a way to turn it off |
 | 2026-12-19 | A highest-step test's sparkline draws the step's place on its ladder; a step no longer on the ladder is left out | Its reps are always the test standard, so they show nothing |
+| 2026-12-19 | C4 split into C4a (plans and plan workouts) and C4b (onboarding, safety note, What's new path, plan editor, plans list, skill add-on, choose a plan yourself) | Approved in the C4 plan |
+| 2026-12-19 | Two optional, unindexed fields: `Plan.level` and `Entry.slot` (`sets`, `restS`, `hold?`); no Dexie version change. `hold` marks a slot that keeps its step (support work one step below yours), so it never moves up or down | Approved in the C4 plan; the open workout needs its slot's sets and rest |
+| 2026-12-19 | After week 4, normal training goes on and Home offers Start block N+1; block 1 starts this Monday when made Monday to Wednesday, else next Monday (workouts before it count as week 1) | Approved in the C4 plan (2, 5) |
+| 2026-12-19 | A goal's skill waits until you meet its prerequisites, with the reason on the plan, and joins by itself. A skill you already train or unlocked yourself isn't locked | Approved in the C4 plan (3) |
+| 2026-12-19 | An exercise appears once per session; support slots keep their own step; `home_no_bar` gets a skill slot for goals with one; in `ppl6` handstand, planche and L-sit go on Push, levers and muscle-up on Pull | Approved in the C4 plan (4) |
+| 2026-12-19 | A ladder you haven't started begins on its first foundation or beginner step you have the kit for; the goal's skill is never cut for time; a deload keeps the same exercises | LOGIC leaves these open |
+| 2026-12-19 | The welcome-back rule applies to plan workouts only; a deload week you started yourself also counts for the plan | Free workouts keep the C2 rules |
+| 2026-12-19 | From intermediate level, over 10 spare minutes adds one set to each strength slot, so a plan can show 4 sets where the test results say "about 3" | LOGIC 10 |
+| 2026-12-19 | A circuit, EMOM or AMRAP over your minutes loses rounds, down to 2, after the LOGIC 10.4 cuts | LOGIC doesn't cover formats; a 20-minute plan said "About 49 min" |
+| 2026-12-19 | "Needs low bar or gymnastic rings, plus bench, step or sturdy box": "plus" between groups when a group has choices | "and" read as one long list |
 
 ## Known issues
+- Calisthenics (C4a): conditioning plans (circuit, EMOM, AMRAP) show as a plain list with rounds as sets until the formats come in C5. Plans can't be edited, and old plans aren't listed, until C4b.
+- The shared page header cuts the tails of letters such as g and y in titles (since M1, gym and calisthenics). A fix touches every gym screen, so it waits for an OK.
 - Calisthenics: the Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
 - Calisthenics (C2): pain (R0) cautions and keeps last time's numbers; the C5 suggestion card comes with C7. Prerequisites are shown but don't lock steps until C7. The Progress exercise page has no ladder chart yet (C6).
-- Calisthenics (C3): until plans (C4) a retest goes by days alone (28 or 42), not by plan block. Free workouts still use the beginner set count; plans (C4) use your training level.
+- Calisthenics (C3): free workouts still use the beginner set count; plans use your training level.
 - Calisthenics (C2b): putting an exercise you already logged on a ladder updates its "new step" record at the next stats rebuild (finishing or editing a workout, or Settings → Rebuild statistics).
 - Calisthenics (C2a): if you step down (R5) and then log the easier step, that becomes your working step; the next workout prescribes it until you meet its standard again. That follows LOGIC 4.1, but it can feel slow; review in C7.
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
-- Walkthrough (since M7): "a dismissed install card stays away after a reload" fails now and then (once in four dark runs today), as the reload can come before the dismissal is saved.
-- Calisthenics (C1b): no warm-up or cool-down card, pairs or timed formats yet (C4, C5). Too hard ignores prerequisites until C7.
-- Calisthenics (C1a): "Take a look" / "Set up" go to Settings → Training mode until C4's onboarding. The fresh-install "Set up calisthenics" card is temporary.
+- Calisthenics (C1b): no warm-up or cool-down card or timed formats yet (C5). Too hard ignores prerequisites until C7.
+- Calisthenics (C1a): "Take a look" / "Set up" go to Settings → Training mode until C4b's onboarding. The fresh-install "Set up calisthenics" card is temporary.
 - Calisthenics (C1a): the glossary "?" buttons next to words in the app come with C8.
 - Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.

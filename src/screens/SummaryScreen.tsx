@@ -20,7 +20,7 @@ import { formatDateLong, formatDuration, formatSet, formatVolume, prBadge, timeO
 import { isDay, sessionStats } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
 import { SessionDisc } from '@/components/SessionDisc';
-import { useCaliSummary, useKit } from '@/data/caliHooks';
+import { useCaliSummary, useKit, usePlanSessionInfo } from '@/data/caliHooks';
 import { caliBadges } from '@/domain/cali/records';
 import { nextLine } from '@/domain/cali/prescribe';
 import type { Exercise, Ladder } from '@/types';
@@ -45,6 +45,8 @@ export function SummaryScreen() {
   const suggestions = useSuggestions();
   const { kit } = useKit();
   const caliSum = useCaliSummary(sessionId, session?.day === 'cali' && session.status === 'finished');
+
+  const planInfo = usePlanSessionInfo(sessionId, !!session?.planId);
 
   const entryStats = useEntryStats(entries.map((e) => e.id));
   const sessionDate = session?.startedAt.slice(0, 10);
@@ -80,7 +82,7 @@ export function SummaryScreen() {
 
   return (
     <div className="pb-32" data-day={dayScope(session.day, session.caliFocus)}>
-      <PageHeader title={fromFinish ? 'Workout saved' : isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`} back={fromFinish ? '/' : '/history'} subtitle={`${formatDateLong(session.startedAt.slice(0, 10))} · ${timeOf(session.startedAt)}`} />
+      <PageHeader title={fromFinish ? 'Workout saved' : planInfo ? planInfo.name : isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`} back={fromFinish ? '/' : '/history'} subtitle={`${formatDateLong(session.startedAt.slice(0, 10))} · ${timeOf(session.startedAt)}`} />
 
       <section className="px-4 pt-4">
         <div className="flex items-center gap-3">
@@ -96,6 +98,10 @@ export function SummaryScreen() {
           </div>
         </div>
       </section>
+
+      {fromFinish && planInfo?.next && (
+        <p className="mx-4 mt-4 rounded-xl bg-surface px-3 py-3 text-[15px]" data-testid="summary-next-up"><span className="text-muted">Next up:</span> <span className="font-semibold">{planInfo.next}</span></p>
+      )}
 
       {caliSum && caliSum.progress.length > 0 && (
         <section className="mt-6 px-4" data-testid="ladder-progress">

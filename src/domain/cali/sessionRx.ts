@@ -38,7 +38,7 @@ export function mixedSnapshot(p: Prescription): PrescriptionSnapshot | null {
 }
 
 /** A live prescription from a stored snapshot (for a "finish with" entry, whose target comes from its main entry). */
-export function fromSnapshot(s: PrescriptionSnapshot, exerciseId: string, ladderId: string, stepIdx: number): Prescription {
+export function fromSnapshot(s: PrescriptionSnapshot, exerciseId: string, ladderId: string | null, stepIdx: number | null): Prescription {
   return {
     exerciseId: s.exerciseId ?? exerciseId, ladderId, stepIdx, sets: s.sets, unit: s.unit, range: s.range, targets: s.targets, perSide: false,
     restS: s.restS, ruleId: s.ruleId as Prescription['ruleId'], why: s.why, last: [],

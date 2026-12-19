@@ -8,9 +8,10 @@ import { StepSwitchSheet } from '@/components/cali/StepSwitchSheet';
 import { dayScope, workoutLabel, workoutPath } from '@/domain/cali/focus';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
 import { caliSetText, exercisePhrase } from '@/domain/cali/format';
-import { placeOf } from '@/domain/cali/ladderEdits';
+import { cardBlocks, pairRestS } from '@/domain/cali/pairs';
+import { placeOn, planStatusLine, stepChange } from '@/domain/cali/plan';
 import { cardTargetLine } from '@/domain/cali/prescribe';
-import { useLadderStatuses, useRefreshSessionRx } from '@/data/caliHooks';
+import { useLadderStatuses, usePlanSessionInfo, useRefreshSessionRx } from '@/data/caliHooks';
 import { EntryCard } from '@/components/EntryCard';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { SwapSheet } from '@/components/SwapSheet';
@@ -18,7 +19,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { useDragReorder } from '@/components/useDragReorder';
 import { IconBack, IconPlus } from '@/components/ui/Icons';
 import { useExercises, useNow, useSession, useSessionEntries, useSettings, useWakeLock } from '@/data/hooks';
-import { repo, type EntryWithSets } from '@/data/repo';
+import { DEFAULT_CALI_SETTINGS, repo, type EntryWithSets } from '@/data/repo';
 import { DAY_LABEL } from '@/domain/constants';
 import { isDay } from '@/domain/session';
 import { formatDuration, pluralize } from '@/domain/format';
@@ -46,7 +47,9 @@ export function SessionScreen() {
   useWakeLock(settings.keepAwake && session?.status === 'active');
   const isCaliSession = session?.day === 'cali';
   const ladderData = useLadderStatuses();
-  useRefreshSessionRx(isCaliSession ? sessionId : undefined, session?.status === 'active', entries.map((e) => `${e.id}:${e.exerciseId}`).join(','));
+  useRefreshSessionRx(isCaliSession ? sessionId : undefined, session?.status === 'active', `${session?.isDeload ? 'd' : ''}${entries.map((e) => `${e.id}:${e.exerciseId}`).join(',')}`);
+  const planInfo = usePlanSessionInfo(sessionId, isCaliSession && !!session?.planId);
+  const pairRest = settings.cali?.pairRest ?? DEFAULT_CALI_SETTINGS.pairRest;
   const location = useLocation();
   const [note, setNote] = useState<string | null>(((location.state as { note?: string } | null)?.note) ?? null);
 
@@ -75,9 +78,25 @@ export function SessionScreen() {
     // "Review after each workout": one request in the background. It never holds up the summary.
     if (kept) void reviewAfterWorkout();
   };
+  const blocks = isCali ? cardBlocks(entries) : [];
+  /** Cards of one pair join up, labelled A1 and A2, with "Alternate: A1, rest 45 s, A2, rest 45 s" on top (spec 7.3). */
+  const pairExtras = (entry: EntryWithSets) => {
+    const block = blocks.find((b) => b.group && b.entries.includes(entry));
+    if (!block) return {};
+    const at = block.entries.indexOf(entry);
+    const label = (e: EntryWithSets) => e.slotKey ?? block.group ?? '';
+    const turns = block.entries.filter((e) => !e.transitionOf).map((e) => `${label(e)}, rest ${pairRestS(e.prescription?.restS ?? e.slot?.restS ?? 0, pairRest)} s`);
+    return {
+      pair: {
+        label: entry.transitionOf ? null : label(entry),
+        at: at === 0 ? ('first' as const) : at === block.entries.length - 1 ? ('last' as const) : ('middle' as const),
+        ...(at === 0 ? { line: `Alternate: ${turns.join(', ')}` } : {}),
+      },
+    };
+  };
   /** Step badge, target line and the transition line of a calisthenics card (spec 7.3). */
   const caliCardExtras = (entry: EntryWithSets) => {
-    const place = ladderData ? placeOf(entry.exerciseId, ladderData.ladders) : null;
+    const place = ladderData ? placeOn(entry.exerciseId, ladderData.ladders, entry.ladderId) : null;
     const status = place ? ladderData?.statuses.get(place.ladder.id) : undefined;
     const main = entry.transitionOf ? entries.find((e) => e.id === entry.transitionOf) : undefined;
     const linked = entries.find((e) => e.transitionOf === entry.id);
@@ -86,7 +105,11 @@ export function SessionScreen() {
       return ex ? exercisePhrase(ex) : id;
     };
     const lp = linked?.prescription;
+    // Only in an open plan workout: once it is finished, its own sets are part of your history.
+    const change = active && entry.slot && !entry.slot.hold && place && ladderData ? stepChange(place.ladder, place.index, ladderData.ctx) : null;
     return {
+      ...(change ? { tag: change === 'up' ? 'New step' : 'Easier step for now' } : {}),
+      ...pairExtras(entry),
       ...(place ? { step: { ladder: place.ladder, idx: place.index, ready: !!status?.readyToMoveUp && status.workingIdx === place.index } } : {}),
       ...(entry.prescription ? { target: cardTargetLine(entry.prescription, entry.exerciseId, phrase) } : {}),
       ...(linked && lp ? { transition: `Finish with: ${phrase(linked.exerciseId)} × ${lp.targets[0]}${lp.unit === 's' ? ' s' : ''}` } : {}),
@@ -103,8 +126,8 @@ export function SessionScreen() {
           {isDay(session.day) && <DayDisc day={session.day} size="sm" />}
           {isCali && <SessionDisc session={session} />}
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[28px] font-bold leading-none">{isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`}</h1>
-            <p className="text-[13px] text-muted">{active ? 'In progress' : 'Editing a finished workout'} · {formatDuration(elapsed)} · {pluralize(totalSets, 'set')}</p>
+            <h1 className="font-display text-[28px] font-bold leading-none">{planInfo?.name ?? (isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`)}</h1>
+            <p className="text-[13px] text-muted">{active ? (planInfo ? planStatusLine(planInfo) : 'In progress') : 'Editing a finished workout'} · {formatDuration(elapsed)} · {pluralize(totalSets, 'set')}</p>
           </div>
         </div>
       </header>

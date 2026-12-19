@@ -84,7 +84,7 @@ export function CaliSettingsScreen() {
           <div className="overflow-hidden rounded-2xl bg-surface">
             <Choice
               label="Rest between the two exercises of a pair"
-              hint="Half rests half as long between them, then the full rest after the pair."
+              hint="Half: A1, half the rest, A2, half the rest. Full: all of it after each exercise."
               value={cali.pairRest}
               options={[{ id: 'half', label: 'Half' }, { id: 'full', label: 'Full' }]}
               onChange={(pairRest) => save({ pairRest })}

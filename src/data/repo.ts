@@ -119,7 +119,9 @@ export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
 }
 
 /** The calisthenics fields a new workout can start with. */
-export type CaliSessionFields = Partial<Pick<Session, 'caliFocus' | 'format' | 'planId' | 'planSessionKey' | 'blockNumber' | 'blockWeek'>>;
+export type CaliSessionFields = Partial<Pick<Session, 'caliFocus' | 'format' | 'planId' | 'planSessionKey' | 'blockNumber' | 'blockWeek'>> & { isDeload?: true };
+/** The plan fields of one exercise in a new workout (repo.cali.startPlanSession). */
+export type PlanEntryFields = Pick<Entry, 'slotKey' | 'group' | 'ladderId' | 'slot'>;
 
 /** The Coach's rows in `kv`. */
 const COACH_KEYS = ['coach.enabled', 'coach.passcode', 'coach.latest', 'coach.history'] as const;
@@ -422,14 +424,17 @@ export function createRepo(d: GymDB) {
     await Promise.all(rows.map((e, i) => (e.order === i ? null : d.entries.update(e.id, { order: i }))));
   }
 
-  /** A new open workout with these exercises in order. `extra` carries the calisthenics fields of a 'cali' workout (see repo.cali). */
-  async function startSession(day: SessionDay, exerciseIds: string[], now = new Date(), extra: CaliSessionFields = {}): Promise<string> {
+  /**
+   * A new open workout with these exercises in order. `extra` carries the calisthenics fields of a 'cali' workout, and
+   * `entryFields` the plan slot of each exercise (see repo.cali).
+   */
+  async function startSession(day: SessionDay, exerciseIds: string[], now = new Date(), extra: CaliSessionFields = {}, entryFields: readonly PlanEntryFields[] = []): Promise<string> {
     const id = newId();
     const date = isoDateLocal(now);
     const until = ((await d.kv.get('settings'))?.value as Partial<Settings> | undefined)?.deloadUntil;
     await d.transaction('rw', d.sessions, d.entries, async () => {
       await d.sessions.add({ id, day, startedAt: isoDateTimeLocal(now), endedAt: null, status: 'active', isDeload: until != null && date <= until, ...extra });
-      await d.entries.bulkAdd(exerciseIds.map((exerciseId, order) => ({ id: newId(), sessionId: id, exerciseId, order, date })));
+      await d.entries.bulkAdd(exerciseIds.map((exerciseId, order) => ({ id: newId(), sessionId: id, exerciseId, order, date, ...entryFields[order] })));
     });
     return id;
   }
@@ -537,7 +542,10 @@ export function createRepo(d: GymDB) {
         await d.entries.add({
           id, sessionId: entry.sessionId, exerciseId: newExerciseId, order: entry.order + 0.5, date: entry.date,
           swappedFromId: entry.swappedFromId ?? entry.exerciseId,
+          // In a plan workout the new exercise takes over the slot: its sets, rest and place in the pair.
+          ...(entry.slotKey ? { slotKey: entry.slotKey } : {}), ...(entry.group ? { group: entry.group } : {}), ...(entry.slot ? { slot: entry.slot } : {}),
         });
+        if (entry.group) await d.entries.update(entryId, { group: undefined });
         await renumber(entry.sessionId);
         return id;
       });

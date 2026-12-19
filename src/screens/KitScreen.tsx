@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { EquipmentGraphic } from '@/components/equipment/EquipmentGraphic';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -15,6 +16,8 @@ const BARS: KitItemId[] = ['pullup_bar', 'dip_bars', 'low_bar', 'rings', 'vertic
 /** Settings → My equipment (spec 17.2): what you have, your bands from most to least help, and the weights you can add. */
 export function KitScreen() {
   const { kit, ready } = useKit();
+  // Opened from the plan wizard, Back returns to it.
+  const back = (useLocation().state as { back?: string } | null)?.back ?? '/settings';
   const save = (patch: Partial<KitState>) => void repo.cali.saveKit({ ...kit, ...patch });
   const has = (id: KitItemId) => id === 'floor' || kit.items.includes(id);
   const toggle = (id: KitItemId) => save({ items: has(id) ? kit.items.filter((x) => x !== id) : [...kit.items, id] });
@@ -55,7 +58,7 @@ export function KitScreen() {
 
   return (
     <div className="pb-6">
-      <PageHeader title="My equipment" back="/settings" subtitle="Tick what you can train with" />
+      <PageHeader title="My equipment" back={back} subtitle="Tick what you can train with" />
       {ready && (
         <div className="space-y-7 px-4 pt-5">
           {group('At home', AT_HOME)}

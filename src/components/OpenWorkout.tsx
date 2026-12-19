@@ -70,7 +70,7 @@ export function OpenWorkoutDialogs({ w, today }: { w: OpenWorkout; today: string
           if (active) nav(workoutPath(active));
         }}
       >
-        You have a {active ? label(active.day).toLowerCase() : ''} workout open. Resume it, and tap Finish workout when you are done.
+        You have a {active?.day === 'cali' ? 'calisthenics' : active ? label(active.day).toLowerCase() : ''} workout open. Resume it, and tap Finish workout when you are done.
       </ConfirmDialog>
 
       {active && lastSetAt && (

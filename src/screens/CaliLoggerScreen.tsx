@@ -23,6 +23,7 @@ import { useExercises, useFormNote, useGym, useNow, usePreviousPerformance, useS
 import { DEFAULT_CALI_SETTINGS, repo, type EntryWithSets } from '@/data/repo';
 import { MAX_REPS, MAX_SECONDS, MAX_WEIGHT_KG } from '@/domain/constants';
 import { caliSetText, caliSetsText } from '@/domain/cali/format';
+import { nextInPair, pairOf, pairRestS } from '@/domain/cali/pairs';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
 import { formatDateShort } from '@/domain/format';
 import { repsLabel, repsStep } from '@/domain/inputs';
@@ -81,6 +82,13 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
   const lastSetAt = entries.flatMap((e) => e.sets).reduce((m, s) => Math.max(m, Date.parse(s.completedAt)), 0);
   const rest = lastSetAt > 0 && open ? now - lastSetAt : null;
 
+  // Pairs (spec 8.4): half the rest after each exercise, and the partner's turn next.
+  const inPair = pairOf(entries, entry.id) != null;
+  const justLogged = open && lastSetAt > 0 && entry.sets.some((s) => Date.parse(s.completedAt) === lastSetAt);
+  const partner = inPair && justLogged ? nextInPair(entries, entry.id) : null;
+  const partnerEx = partner && partner.id !== entry.id ? byId.get(partner.exerciseId) : undefined;
+  const slotRest = rx?.restS ?? settings.restSeconds ?? REST_DEFAULT_SECONDS;
+
   /** Move up or step down for today (the swap mechanism: replace when no sets yet, else add after). */
   const switchTo = async (exerciseId: string) => {
     const id = await repo.swapEntry(entry.id, exerciseId);
@@ -103,7 +111,7 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
   const amountLabel = repsLabel(exercise);
 
   return (
-    <div className="pb-52" data-day={exercise.day}>
+    <div className={partnerEx ? 'pb-64' : 'pb-52'} data-day={exercise.day}>
       <PageHeader title={exercise.name} back={`/session/${session.id}`} day={exercise.day} />
 
       <CaliLoggerHeader
@@ -186,11 +194,16 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
 
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto max-w-[480px] space-y-2 p-3">
+          {partner && partnerEx && (
+            <button onClick={() => nav(`/session/${session.id}/log/${partner.id}`, { replace: true })} className="h-12 w-full truncate rounded-xl border-2 border-ink px-3 text-[16px] font-bold" data-testid="next-in-pair">
+              Next: {partner.slotKey ? `${partner.slotKey} · ` : ''}{partnerEx.name}
+            </button>
+          )}
           <button onClick={() => void logWith(reps, repsRight)} disabled={d.saving || d.noValue} className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-day text-[20px] font-bold text-on-day disabled:opacity-40">
             <IconCheck size={24} /> Log set {nextNumber}
           </button>
           <div className="flex items-center justify-between gap-3 px-1 text-[13px] text-muted">
-            <RestClock sinceMs={rest} restSeconds={rx?.restS ?? settings.restSeconds ?? REST_DEFAULT_SECONDS} />
+            <RestClock sinceMs={rest} restSeconds={inPair ? pairRestS(slotRest, cali.pairRest) : slotRest} />
             <button onClick={() => void doneNext()} className="h-12 rounded-xl border border-line px-4 text-[15px] font-semibold text-ink">Done · next exercise</button>
           </div>
         </div>

@@ -92,7 +92,8 @@ describe('kit availability (logic 3.4)', () => {
   it('says what is missing in plain words', () => {
     const label = (id: KitItemId) => KIT_BY_ID.get(id)!.label.toLowerCase();
     expect(needsText([['rings']], label)).toBe(`Needs ${label('rings')}`);
-    expect(needsText([['low_bar', 'rings'], ['raised_surface']], label)).toBe(`Needs ${label('low_bar')} or ${label('rings')} and ${label('raised_surface')}`);
+    expect(needsText([['low_bar', 'rings'], ['raised_surface']], label)).toBe(`Needs ${label('low_bar')} or ${label('rings')}, plus ${label('raised_surface')}`);
+    expect(needsText([['pullup_bar'], ['dip_bars']], label)).toBe(`Needs ${label('pullup_bar')} and ${label('dip_bars')}`);
     expect(needsText([], label)).toBe('');
   });
 });

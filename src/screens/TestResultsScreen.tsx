@@ -1,17 +1,16 @@
 // Level test results `/cali/test/:sessionId` (calisthenics spec 13.4): the strength profile radar with its text, each test's result
 // and change, your starting steps with Move up (never down, CA-18), your training level, and Done.
+import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
 import { ProfileList, StrengthRadar } from '@/components/cali/StrengthRadar';
-import { useTestReport } from '@/data/caliHooks';
+import { useActivePlan, useTestReport } from '@/data/caliHooks';
 import { LEVEL_NAMES } from '@/data/caliSeed';
 import { useExercises } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { dayScope } from '@/domain/cali/focus';
 import { formatDateLong } from '@/domain/format';
-import type { StartingStep } from '@/domain/cali/tests';
-
-const LEVEL_WORD = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' } as const;
+import { TRAINING_LEVEL_WORD, type StartingStep } from '@/domain/cali/tests';
 
 export function TestResultsScreen() {
   const { sessionId } = useParams();
@@ -20,6 +19,8 @@ export function TestResultsScreen() {
   const back = (useLocation().state as { from?: string } | null)?.from ?? '/';
   const report = useTestReport(sessionId);
   const { byId } = useExercises();
+  const plan = useActivePlan();
+  const [updated, setUpdated] = useState(false);
   const scope = dayScope('cali', 'test');
   const name = (id: string) => byId.get(id)?.name ?? id;
   const lower = (id: string) => name(id).toLowerCase();
@@ -76,8 +77,8 @@ export function TestResultsScreen() {
 
       {report.level && (
         <section className="mt-6 px-4" data-testid="training-level">
-          <h2 className="font-display text-[22px] font-bold">Training level: {LEVEL_WORD[report.level]}</h2>
-          <p className="mt-1 text-[15px] text-muted">When you make a plan, it will use about {report.typicalSets} sets per main exercise.</p>
+          <h2 className="font-display text-[22px] font-bold">Training level: {TRAINING_LEVEL_WORD[report.level]}</h2>
+          <p className="mt-1 text-[15px] text-muted">{plan ? 'At this level a plan uses' : 'When you make a plan, it will use'} about {report.typicalSets} sets per main exercise.</p>
         </section>
       )}
 
@@ -90,7 +91,19 @@ export function TestResultsScreen() {
         </section>
       )}
 
-      <div className="mt-8 px-4">
+      {plan && report.isLatest && report.level && (
+        <div className="mt-8 px-4">
+          {updated || plan.level === report.level ? (
+            <p className="rounded-2xl bg-surface p-4 text-[15px]" role="status" data-testid="plan-updated">
+              {updated ? 'Plan updated. ' : ''}{plan.name} uses your {TRAINING_LEVEL_WORD[plan.level ?? 'beginner'].toLowerCase()} level and your current steps.
+            </p>
+          ) : (
+            <button onClick={() => void repo.cali.updatePlanLevel().then(() => setUpdated(true))} className="h-14 w-full rounded-2xl border-2 border-day text-[17px] font-semibold">Update my plan</button>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 px-4">
         <button onClick={() => nav(back, { replace: true })} className="h-14 w-full rounded-2xl bg-btn text-[17px] font-semibold text-on-btn">Done</button>
       </div>
     </div>

@@ -7,9 +7,10 @@ import { SuggestionCard } from '@/components/SuggestionCard';
 import { WeighInSheet } from '@/components/WeighInSheet';
 import { ModeSwitch } from './ModeSwitch';
 import { LaddersStrip } from './LaddersStrip';
+import { MakePlanCard, NextUpCard } from './NextUpCard';
 import { TestCard } from './TestCard';
 import { OpenWorkoutDialogs, ResumeCard, useOpenWorkout } from '@/components/OpenWorkout';
-import { useTestCard } from '@/data/caliHooks';
+import { usePlanView, useTestCard } from '@/data/caliHooks';
 import { useBodyLogs, useSessionRows, useSettings, useSuggestions } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { bodyweightOn } from '@/domain/body';
@@ -20,8 +21,7 @@ import { homeSuggestions } from '@/domain/rules/engine';
 import { isoDateLocal } from '@/domain/time';
 
 /**
- * The calisthenics Home (calisthenics spec 4.1), C1 version: resume card, a plain "train freely" line where the plan card
- * comes in C4, the six focus discs, suggestions (shared with the gym), This week, last calisthenics session, weigh-in and
+ * The calisthenics Home (calisthenics spec 4.1): resume card, Next up from your plan (or Make a plan), the six focus discs, suggestions (shared with the gym), This week, last calisthenics session, weigh-in and
  * reminders. The ladders strip (C2b) sits between suggestions and This week; the GTG card (C5) joins it there. The
  * level test card (C3b) is under the discs before your first workout (spec 4.5); later it sits after This week, like the retest.
  */
@@ -47,6 +47,7 @@ export function CaliHome({ both }: { both: boolean }) {
   }, [caliRows]);
 
   const testCard = useTestCard();
+  const plan = usePlanView();
   const isNew = caliRows.length === 0;
 
   const start = (focus: HomeFocus) => (w.active ? w.setBlocked(true) : nav(`/cali/start/${focus}`));
@@ -64,7 +65,9 @@ export function CaliHome({ both }: { both: boolean }) {
 
       {w.active && <ResumeCard w={w} />}
 
-      <p data-testid="train-freely" className="mt-4 text-[15px] text-muted">Train freely with the discs below.</p>
+      {plan && <NextUpCard view={plan} blocked={!!w.active} onBlocked={() => w.setBlocked(true)} />}
+      {plan === null && <MakePlanCard />}
+      <p data-testid="train-freely" className="mt-4 text-[15px] text-muted">Or train freely with the discs below.</p>
 
       <div className="mt-4 grid grid-cols-3 gap-x-3 gap-y-4" data-testid="focus-discs">
         {HOME_FOCUSES.map((f) => {
@@ -116,7 +119,7 @@ export function CaliHome({ both }: { both: boolean }) {
 
       {isNew && (
         <p className="mt-6 rounded-2xl bg-surface p-4 text-[15px] text-muted">
-          Pick a focus. Tick the exercises you can do with your equipment, then log each set or hold.
+          {plan ? 'Start your plan, or pick' : 'Make a plan, or pick'} a focus. Tick the exercises you can do with your equipment, then log each set or hold.
         </p>
       )}
 

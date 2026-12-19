@@ -183,3 +183,17 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Screens | src/components/progress/TestsTab.tsx (`/progress/tests`), src/components/cali/TestCard.tsx on CaliHome, Retest reminder in CaliSettingsScreen |
 | For C4 | `testCard` passes `block: null` to `testHomeCard`; give it the plan's block there |
 | Tests | tests/cali/c3b.domain.test.ts, c3b.data.test.ts; C3b steps in scripts/walkthrough.mjs |
+
+## Built in C4a (2026-12-19)
+
+| What | Where |
+| --- | --- |
+| Plans (pure) | src/domain/cali/plan.ts (`PlanEnv`, `pickTemplate`, `generatePlan`, `planRotation`, `planSessions`, `nextUp`, `lastDone`, `blockWeek`, `isDeloadWeek`, `blockOver`, `planStatusLine`, `breakSince`, `weekStrip`, `placeOn`, `usableStep`, `prescribeSlot`, `stepChange`, `estimateMinutes`, `trimToMinutes`) |
+| Sessions of a plan (pure) | src/domain/cali/planSession.ts (`resolveSession`, `resolvePlan`, `skillLock`; types `ResolvedSession`, `ResolvedSlot`, `DroppedSlot`) |
+| Pairs (pure) | src/domain/cali/pairs.ts (`cardBlocks`, `pairOf`, `nextInPair`, `pairRestS`) |
+| Prescriptions | src/domain/cali/prescribe.ts: rule ids `C12` (welcome back) and `OWN` (own range), `prescribeOwnRange`, `setsRangeText`; `Prescription.ladderId` and `stepIdx` may be null |
+| Stored fields | `Plan.level`, `Entry.slot` (`sets`, `restS`, `hold?`) in src/types/index.ts; optional, not indexed; kv `cali.goal` |
+| Repo | `repo.cali.planView`, `previewPlan`, `createPlan`, `archivePlan`, `updatePlanLevel`, `startNewBlock`, `startPlanSession`, `planSessionInfo`, `lockedGoals`, `getGoal`; `testCard` uses the plan's block; `repo.startSession(..., entryFields)`; `swapEntry` hands the slot to the new entry |
+| Hooks | `usePlanView`, `useActivePlan`, `usePlanPreview`, `useLockedGoals`, `usePlanSessionInfo` in caliHooks.ts |
+| Screens | src/screens/PlanWizardScreen.tsx (`/cali/plan/new`), PlanScreen.tsx (`/cali/plan`); src/components/cali/NextUpCard.tsx, PlanSessionCard.tsx; pairs in EntryCard, SessionScreen and CaliLoggerScreen; Next up on SummaryScreen; Update my plan on TestResultsScreen |
+| Tests | tests/cali/c4a.domain.test.ts, c4a.data.test.ts; C4a steps in scripts/walkthrough.mjs |

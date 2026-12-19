@@ -16,8 +16,9 @@ export function missingKit(ex: Pick<Exercise, 'cali'>, kit: KitLike): KitItemId[
   return ex.cali.needs.filter((group) => !group.some((item) => has(kit, item))).map((g) => [...g]);
 }
 
-/** "Needs rings or a pull-up bar and a raised surface". `label` gives the kit item's name in lower case with its article. */
+/** "Needs low bar or gymnastic rings, plus bench, step or sturdy box"; "and" when there are no choices to keep apart. `label` gives the kit item's name in lower case with its article. */
 export function needsText(missing: readonly (readonly KitItemId[])[], label: (id: KitItemId) => string): string {
   if (missing.length === 0) return '';
-  return `Needs ${missing.map((g) => g.map(label).join(' or ')).join(' and ')}`;
+  const groups = missing.map((g) => g.map(label).join(' or '));
+  return `Needs ${groups.join(groups.some((t) => / or /.test(t)) ? ', plus ' : ' and ')}`;
 }

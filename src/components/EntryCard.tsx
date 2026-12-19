@@ -36,6 +36,10 @@ interface Props {
     target?: string;
     /** On the main card of a transition: "Finish with: push-ups × 15". On the linked card: what it finishes. */
     transition?: string;
+    /** "New step" or "Easier step" in a plan workout (spec 14.7). */
+    tag?: string;
+    /** Part of a pair (spec 7.3): its label, where it sits in the block, and on the first card the "Alternate" line. */
+    pair?: { label: string | null; at: 'first' | 'middle' | 'last'; line?: string };
   };
 }
 
@@ -44,6 +48,8 @@ export function EntryCard({ sessionId, entry, exercise: ex, swappedFrom, liRef, 
   const status = entryStatus(entry);
   const shown = entry.sets.slice(0, 4).map((s) => formatSet(s, ex));
   const dragging = dragDy !== undefined;
+  const pair = cali?.pair;
+  const joined = !pair || dragging ? 'rounded-2xl' : pair.at === 'first' ? 'mb-0! rounded-t-2xl' : pair.at === 'last' ? 'rounded-b-2xl border-t-0' : 'mb-0! border-t-0';
   const style: CSSProperties | undefined = dragging ? { transform: `translateY(${dragDy}px)`, zIndex: 25, position: 'relative' } : undefined;
 
   return (
@@ -51,12 +57,15 @@ export function EntryCard({ sessionId, entry, exercise: ex, swappedFrom, liRef, 
       ref={liRef}
       data-day={ex.day}
       style={style}
-      className={`overflow-hidden rounded-2xl border bg-surface ${dragging ? 'border-ink shadow-xl' : dropHere ? 'border-ink' : 'border-line'} ${dropHere ? 'ring-2 ring-ink/30' : ''}`}
+      data-pair={pair?.at}
+      className={`overflow-hidden ${joined} border bg-surface ${dragging ? 'border-ink shadow-xl' : dropHere ? 'border-ink' : 'border-line'} ${dropHere ? 'ring-2 ring-ink/30' : ''}`}
     >
+      {pair?.line && <p className="border-b border-line bg-raised px-3 py-2 text-[13px] font-semibold" data-testid="pair-line">{pair.line}</p>}
       <Link to={`/session/${sessionId}/log/${entry.id}`} className="flex items-center gap-3 p-3">
         <ExerciseThumb exercise={ex} width={72} />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold leading-snug">{ex.name}</p>
+          <p className="font-semibold leading-snug">{pair?.label && <span className="num mr-1.5 text-[17px] font-bold text-day" data-testid="pair-label">{pair.label}</span>}{ex.name}</p>
+          {cali?.tag && <p className="text-[12px] font-semibold text-day" data-testid="step-change">{cali.tag}</p>}
           {swappedFrom && <p className="text-[12px] font-semibold text-day">Swapped in for {swappedFrom.name}</p>}
           {cali?.step && <StepBadge ladder={cali.step.ladder} idx={cali.step.idx} ready={cali.step.ready} />}
           {cali?.target && <p className="num text-[13px] font-semibold" data-testid="card-target">{cali.target}</p>}

@@ -97,3 +97,25 @@ export const CALI_SAFETY_TEXT =
 
 /** Difficulty given to your own calisthenics exercise: Moderate, so it shows even with advanced skills hidden. */
 export const CUSTOM_CALI_DIFFICULTY = 5;
+
+/** Plans (logic 10.3, 10.4): the most sets a goal may push a slot to, the fewest trimming leaves, and the time to spare before sets are added. */
+export const CALI_MAX_SLOT_SETS = 5;
+export const CALI_TRIM_MIN_SETS = 2;
+export const CALI_TOP_UP_SPARE_MIN = 10;
+/** Skill slots rest at least this long (logic 10.3). */
+export const CALI_SKILL_REST_MIN_S = 120;
+/** First session back: one set fewer, but not under this (logic 10.7). */
+export const CALI_WELCOME_BACK_MIN_SETS = 2;
+/** Plan wizard defaults (spec 3.2) and the days you can choose. */
+export const CALI_PLAN_DAYS = [2, 3, 4, 5, 6] as const;
+export const CALI_DEFAULT_DAYS = 3;
+export const CALI_DEFAULT_MINUTES = 45;
+/** A block made or started up to this weekday (3 = Wednesday) begins this Monday, later in the week next Monday (decision C4a). */
+export const CALI_BLOCK_THIS_WEEK_UNTIL = 3;
+/** Without any of these the no-bar plan is used (logic 10.1). */
+export const CALI_PULL_KIT = ['pullup_bar', 'rings', 'low_bar'] as const;
+/** The six-day plan puts these goal skills on Push and the others on Pull (decision C4a, from the seed slot notes). */
+export const CALI_PUSH_SKILL_LADDERS: readonly string[] = ['handstand_ladder', 'planche_ladder', 'l_sit_ladder'];
+/** Until the interval timers (C5) a circuit, EMOM or AMRAP is a list: rounds as sets, with this rest. AMRAP has no set rounds. */
+export const CALI_LIST_REST_S = 60;
+export const CALI_AMRAP_LIST_ROUNDS = { beginner: 3, intermediate: 4, advanced: 5 } as const;

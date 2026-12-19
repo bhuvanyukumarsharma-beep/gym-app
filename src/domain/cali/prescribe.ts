@@ -27,6 +27,7 @@ import {
   CALI_REP_STEP,
   CALI_REST_BY_ROLE,
   CALI_TRANSITION_MAX_SESSIONS,
+  CALI_WELCOME_BACK_MIN_SETS,
 } from './constants';
 import { exercisePhrase } from './format';
 import { placeOf } from './ladderEdits';
@@ -44,14 +45,15 @@ import {
 } from './ladders';
 import type { Exercise, IsoDate, Ladder, LadderStep, MuscleId, PainMark, PrescriptionSnapshot, TrainingLevel } from '@/types';
 
-export type CaliRuleId = 'C5' | 'DELOAD' | 'CALIBRATE' | 'TRANSITION' | 'C1' | 'AFTER_TOP' | 'C4' | 'FORM' | 'C2' | 'BAND' | 'LOAD';
+export type CaliRuleId = 'C5' | 'DELOAD' | 'C12' | 'OWN' | 'CALIBRATE' | 'TRANSITION' | 'C1' | 'AFTER_TOP' | 'C4' | 'FORM' | 'C2' | 'BAND' | 'LOAD';
 
 export interface Prescription {
   /** May differ from today's exercise when moving up or down. */
   exerciseId: string;
-  ladderId: string;
+  /** Null for an exercise on no ladder (a plan's fixed exercise). */
+  ladderId: string | null;
   /** Index of the prescribed exercise's step on the (effective) ladder. */
-  stepIdx: number;
+  stepIdx: number | null;
   sets: number;
   unit: 'reps' | 's';
   range: { min: number; max: number };
@@ -85,6 +87,10 @@ export interface PrescribeInput {
   bodyweightKg: number | null;
   /** From a plan slot (C4); without one, free-workout defaults (LOGIC 5.7). */
   slot?: { sets: number; restS: number };
+  /** The plan keeps this exercise (a support slot, a fixed exercise): progress in its range, never up or down a step. */
+  hold?: boolean;
+  /** First session back after a break (LOGIC 10.7): your last numbers, one set fewer. */
+  comingBack?: boolean;
   muscleLabel?: (id: MuscleId) => string;
 }
 
@@ -149,6 +155,13 @@ function painOn(ex: Exercise, marks: readonly PainMark[], today: IsoDate): PainM
   return hits.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0] ?? null;
 }
 
+/** Sets today: fewer in a deload week, one fewer on the first session back (never under 2, or under what was planned). */
+function setsToday(input: Pick<PrescribeInput, 'deload' | 'comingBack'>, base: number): number {
+  if (input.deload) return Math.max(1, Math.round(base * CALI_DELOAD_SET_FACTOR));
+  if (input.comingBack) return Math.min(base, Math.max(CALI_WELCOME_BACK_MIN_SETS, base - 1));
+  return base;
+}
+
 const unitWord = (step: LadderStep) => (step.range.unit === 's' ? ' s' : '');
 const listText = (vals: number[], step: LadderStep) => vals.map((v) => `${v}${unitWord(step)}`).join(', ');
 
@@ -162,11 +175,30 @@ function windowText(step: LadderStep, list: StepSession[], ctx: LadderCtx): stri
   return tail === n ? `in your last ${n} sessions` : `in ${n} of your last ${recent.length} sessions`;
 }
 
+const progressWhy = (last: number[], step: LadderStep) =>
+  step.range.unit === 's' ? `Last time ${listText(last, step)}. A few more seconds on each hold.` : `Last time ${listText(last, step)}. One more rep on your lowest set.`;
+const WELCOME_BACK_WHY = 'Welcome back: the same numbers as last time, with one set fewer. Next session goes on from here.';
+/** Last time's values for today's sets, never over the top of the range. */
+const sameAgain = (last: number[], sets: number, step: LadderStep) => toSets(last, sets, step.range.min).map((v) => Math.min(v, step.range.max));
+
 /** The band you used last on this step (the last banded set), or undefined. */
 function lastBand(s: StepSession | undefined): string | undefined {
   if (!s) return undefined;
   for (let i = s.sets.length - 1; i >= 0; i--) if (s.sets[i].set.band) return s.sets[i].set.band;
   return undefined;
+}
+
+const DELOAD_WHY = 'Deload week: fewer sets, no pushing to the limit.';
+
+/** R0: the same numbers as last time at most, with the caution line. */
+function painRx(pain: PainMark, input: Pick<PrescribeInput, 'muscleLabel'>, last: number[], sets: number, step: LadderStep): Pick<Prescription, 'targets' | 'ruleId' | 'why' | 'caution'> {
+  const where = pain.kind === 'joint' ? jointLabel(pain.locationId as Exercise['jointStress'][number], pain.side) : (input.muscleLabel ?? ((m: string) => m.replace(/_/g, ' ')))(pain.locationId as MuscleId).toLowerCase();
+  return {
+    targets: sameAgain(last, sets, step),
+    ruleId: 'C5',
+    why: [`You marked pain in your ${where} recently, so no increase this time: the same numbers as last time at most.`],
+    caution: 'Stop if it hurts. If it lasts or limits movement, get it checked by a physio or doctor.',
+  };
 }
 
 /**
@@ -179,8 +211,7 @@ export function prescribe(input: PrescribeInput): Prescription | null {
   const { ladder, index: idx } = place;
   const step = ladder.steps[idx];
   const today = ctx.today;
-  const baseSets = input.slot?.sets ?? CALI_FREE_SETS;
-  const sets = deload ? Math.max(1, Math.round(baseSets * CALI_DELOAD_SET_FACTOR)) : baseSets;
+  const sets = setsToday(input, input.slot?.sets ?? CALI_FREE_SETS);
   const restS = input.slot?.restS ?? defaultRest(ex, ladder);
   const list = stepSessions(step, ctx.history);
   const lastS = list[list.length - 1];
@@ -209,21 +240,11 @@ export function prescribe(input: PrescribeInput): Prescription | null {
 
   // R0. Pain on a joint this exercise loads, or on its main muscle: keep the step, no increase.
   const pain = painOn(ex, input.pain, today);
-  if (pain) {
-    const where = pain.kind === 'joint' ? jointLabel(pain.locationId as Exercise['jointStress'][number], pain.side) : (input.muscleLabel ?? ((m: string) => m.replace(/_/g, ' ')))(pain.locationId as MuscleId).toLowerCase();
-    const capped = toSets(last, sets, step.range.min).map((v) => Math.min(v, step.range.max));
-    return {
-      ...base,
-      targets: capped,
-      ruleId: 'C5',
-      why: [`You marked pain in your ${where} recently, so no increase this time: the same numbers as last time at most.`],
-      caution: 'Stop if it hurts. If it lasts or limits movement, get it checked by a physio or doctor.',
-    };
-  }
+  if (pain) return { ...base, ...painRx(pain, input, last, sets, step) };
 
   // R1. Deload week.
   if (deload) {
-    return { ...base, targets: fill(sets, step.range.min), ruleId: 'DELOAD', why: ['Deload week: fewer sets, no pushing to the limit.'] };
+    return { ...base, targets: fill(sets, step.range.min), ruleId: 'DELOAD', why: [DELOAD_WHY] };
   }
 
   // R2. Nothing logged on this step yet, or you set it as your step since: find your level.
@@ -237,6 +258,16 @@ export function prescribe(input: PrescribeInput): Prescription | null {
           ? 'First time on this step: find your level. Stop each hold before your shape breaks.'
           : 'First time on this step: find your level. Stop each set 1 to 2 reps before your form breaks.'];
     return { ...base, targets: fill(sets, start), ruleId: 'CALIBRATE', why };
+  }
+
+  // LOGIC 10.7: the first session back keeps your last numbers, with no increase and no change of step.
+  if (input.comingBack) return { ...base, targets: sameAgain(last, sets, step), ruleId: 'C12', why: [WELCOME_BACK_WHY] };
+
+  // A step the plan holds: double progression in its range, nothing else.
+  if (input.hold) {
+    const atTop = last.length > 0 && last.every((v) => v >= step.range.max);
+    const why = atTop ? 'You are at the top of the range. Keep these numbers: your plan keeps this exercise.' : progressWhy(last, step);
+    return { ...base, targets: doubleProgression(step, last, sets, 'mid'), ruleId: 'C2', why: [why] };
   }
 
   const prevStep = idx > 0 ? ladder.steps[idx - 1] : undefined;
@@ -360,14 +391,40 @@ export function prescribe(input: PrescribeInput): Prescription | null {
 
   // R7. Normal progress: double progression.
   const targets = doubleProgression(step, last, sets, rangeBias);
-  const why = [
-    step.range.unit === 's'
-      ? `Last time ${listText(last, step)}. A few more seconds on each hold.`
-      : `Last time ${listText(last, step)}. One more rep on your lowest set.`,
-  ];
+  const why = [progressWhy(last, step)];
   const lowCap = step.range.min + Math.ceil((step.range.max - step.range.min) * CALI_RANGE_BIAS_LOW_SHARE);
   if (rangeBias === 'low' && lowCap < step.range.max && targets.some((v) => v >= lowCap)) why.push('For strength, moving up a step beats very high reps.');
   return { ...base, targets, ruleId: 'C2', why };
+}
+
+/**
+ * The target for a plan's exercise that is on no ladder (face pulls, stretches, burpees): its own rep range, one more rep on
+ * the lowest set each session up to the top. Null for an exercise measured in metres.
+ */
+export function prescribeOwnRange(input: Omit<PrescribeInput, 'ladders' | 'level' | 'rangeBias' | 'hold'>): Prescription | null {
+  const { exercise: ex, ctx, deload } = input;
+  if (ex.measure === 'distance_m') return null;
+  const own = ex.repRangeOverride ?? { min: ex.repMin, max: ex.repMax };
+  const step: LadderStep = {
+    exerciseId: ex.id,
+    stage: 'beginner',
+    range: { ...own, unit: ex.measure === 'time_s' ? 's' : 'reps' },
+    standard: { sets: 1, value: own.max, sessions: 1, ...(ex.unilateral ? { perSide: true } : {}) },
+  };
+  const sets = setsToday(input, input.slot?.sets ?? CALI_FREE_SETS);
+  const list = stepSessions(step, ctx.history);
+  const last = cleanValues(step, list[list.length - 1]);
+  const base = {
+    exerciseId: ex.id, ladderId: null, stepIdx: null, sets, unit: step.range.unit, range: range(step), perSide: ex.unilateral,
+    restS: input.slot?.restS ?? defaultRest(ex, null), last, ...(ex.cali?.tempo ? { tempo: ex.cali.tempo } : {}),
+  };
+  const pain = painOn(ex, input.pain, ctx.today);
+  if (pain) return { ...base, ...painRx(pain, input, last, sets, step) };
+  if (deload) return { ...base, targets: fill(sets, own.min), ruleId: 'DELOAD', why: [DELOAD_WHY] };
+  if (last.length === 0) return { ...base, targets: fill(sets, own.min), ruleId: 'CALIBRATE', why: ['First time on this exercise: start at the bottom of its range and stop before your form breaks.'] };
+  if (input.comingBack) return { ...base, targets: sameAgain(last, sets, step), ruleId: 'C12', why: [WELCOME_BACK_WHY] };
+  const atTop = last.every((v) => v >= own.max);
+  return { ...base, targets: doubleProgression(step, last, sets, 'mid'), ruleId: 'OWN', why: [atTop ? 'You are at the top of the range. Keep these numbers.' : progressWhy(last, step)] };
 }
 
 type Base = Omit<Prescription, 'targets' | 'ruleId' | 'why'>;
@@ -473,6 +530,9 @@ export function targetSentence(p: Prescription, names: { name: (id: string) => s
   return `${head}${last}${aim}`;
 }
 
+/** "3 × 8–12" or "2 × 15–45 s", for the plan screen; a transition counts its "finish with" sets. */
+export const setsRangeText = (p: Pick<Prescription, 'sets' | 'range' | 'unit' | 'mixed'>): string => `${p.sets + (p.mixed?.sets ?? 0)} × ${rangeText(p)}`;
+
 /** The short line on a session card (spec 7.3): "Target 3 × 8–12 · aim 10, 9, 9". */
 export function targetLine(p: Pick<Prescription, 'sets' | 'range' | 'unit' | 'targets'>): string {
   return `Target ${p.sets} × ${rangeText(p)} · aim ${p.targets.map((v) => amount(v, p.unit)).join(', ')}`;
@@ -525,6 +585,8 @@ export function sameSnapshot(a: PrescriptionSnapshot | undefined, b: Prescriptio
 export const RX_LABEL: Record<CaliRuleId, string> = {
   C5: 'Go easy: pain',
   DELOAD: 'Deload week',
+  C12: 'Welcome back',
+  OWN: 'Add a rep',
   CALIBRATE: 'First time on this step',
   TRANSITION: 'Mixing old and new step',
   C1: 'Ready to move up',
@@ -540,6 +602,8 @@ export const RX_LABEL: Record<CaliRuleId, string> = {
 export const RX_EXPLAIN: Record<CaliRuleId, string> = {
   C5: 'With recent pain on a joint or muscle this exercise uses, the target never goes up. A pain mark of 2 or more counts for 14 days.',
   DELOAD: 'Every fourth week has fewer sets and easier targets, so you recover and come back stronger.',
+  C12: 'After 10 days or more without calisthenics, the first session back uses your last numbers with one set fewer, so you ease in.',
+  OWN: 'This exercise is on no ladder, so it stays the same: one more rep on your lowest set each session (or a few seconds on each hold), up to the top of its range.',
   CALIBRATE: 'With nothing logged on this step yet, the target starts at the bottom of its range. Your first session sets the level.',
   TRANSITION: 'While a new step is still below its range, you do part of the work on it and finish with the step before, for up to 4 sessions.',
   C1: 'A step is done when you meet its standard (sets × reps or seconds, all clean) in 2 of your last 3 sessions on it.',

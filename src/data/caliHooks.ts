@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DEFAULT_KIT, LADDERS } from './caliSeed';
 import { repo } from './repo';
+import type { PlanInput } from './caliRepo';
 import type { WhatsNewState } from '@/domain/cali/mode';
 import type { CaliFocus, KitState } from '@/types';
 
@@ -91,4 +92,29 @@ export function useTestCard() {
 /** True once you have finished a calisthenics workout. Undefined until loaded. */
 export function useHasTrainedCali() {
   return useLiveQuery(() => repo.cali.hasTrained(), []);
+}
+
+// ---------- plans (C4) ----------
+/** The active plan worked out for today, or null without one. Undefined until loaded. */
+export function usePlanView() {
+  return useLiveQuery(() => repo.cali.planView(new Date()), []);
+}
+/** The active plan itself, or null. Undefined until loaded. */
+export function useActivePlan() {
+  return useLiveQuery(() => repo.cali.getActivePlan(), []);
+}
+/** The plan these answers give, before it is saved. Undefined until worked out. */
+export function usePlanPreview(input: PlanInput) {
+  const { goalId, days, minutes } = input;
+  const on = input.preferredDays.join(',');
+  return useLiveQuery(() => repo.cali.previewPlan({ goalId, days, minutes, preferredDays: on ? on.split(',').map(Number) : [] }, new Date()), [goalId, days, minutes, on]);
+}
+const NO_GOALS: ReadonlySet<string> = new Set();
+/** Goals marked "Needs a base first". Empty until loaded. */
+export function useLockedGoals(): ReadonlySet<string> {
+  return useLiveQuery(() => repo.cali.lockedGoals(new Date()), []) ?? NO_GOALS;
+}
+/** A plan workout's name, week and the session after it; null outside a plan. Undefined until loaded. */
+export function usePlanSessionInfo(sessionId: string | undefined, enabled: boolean) {
+  return useLiveQuery(async () => (sessionId && enabled ? repo.cali.planSessionInfo(sessionId) : null), [sessionId, enabled]);
 }
