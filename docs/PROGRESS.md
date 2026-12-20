@@ -34,7 +34,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C2 | Ladders, prescriptions and the skill tree | Done (C2a and C2b) | 2026-12-17 | 915 |
 | C3 | Level tests and placement | Done (C3a and C3b) | 2026-12-19 | 979 |
 | C4 | Plans and onboarding | Done (C4a plans, C4b onboarding and plan editor) | 2026-12-20 | 1095 |
-| C5 | Formats, timers, warm-ups and GTG | not started | | |
+| C5 | Formats, timers, warm-ups and GTG | Done | 2026-12-20 | 1188 |
 | C6 | Progress, records, feed, weekly report and recap | not started | | |
 | C7 | Suggestion rules and safety | not started | | |
 | C8 | Drawings, info sheets and glossary | not started | | |
@@ -245,6 +245,17 @@ M5b:
 - [x] Change goal from Calisthenics settings and the plan's ⋯ menu: keeps the plan when it fits, else offers a new one
 - [x] Skill practice: a card on Home on days that aren't yours, and in Other session; it never moves the plan on
 - [x] Tests: `tests/cali/c4b.domain.test.ts`, `c4b.data.test.ts` (CA-16, CA-22). Walkthrough: 446 checks and 187 screenshots in each theme, on an empty profile (welcome to plan, editor, plans list) and on one with gym data from before calisthenics (What's new → Both → test → plan → skill practice), all new screens also at 360 px. Gym screenshots compared with a same-day run of the C4a build: only clock times and the order of same-day ties differ. The checks of `a11y.mjs` (now also the welcome steps, plan editor and its sheets, at 390 and 360 px) find nothing; `offline.mjs` now waits for the page instead of looking once, which failed on the C4a build too
+
+### C5 — Calisthenics: formats, timers, warm-ups, greasing the groove
+- [x] Warm-up card on calisthenics workouts: tick each item, or a guided player with a countdown for holds and side changes; also before a level test
+- [x] Cool-down card after the last exercise, with the same ticks
+- [x] Easy first set: one optional lighter set before the first hard exercise; it never counts as a working set
+- [x] Interval timer `/session/:id/timer` for circuit, EMOM, AMRAP and Tabata: get-ready countdown, beeps, pause, skip, Done or Fewer… after each set, rounds and extra reps for AMRAP
+- [x] The timer never logs a set you didn't confirm; unanswered sets are listed at the end. Leaving, a reload or another app pauses it and keeps your place
+- [x] Conditioning plans use the timer; a free calisthenics workout can choose a format in the picker
+- [x] Greasing the groove: setup `/cali/gtg`, one-tap card on Home, a choice in the plan wizard and the welcome flow; a practice row in History
+- [x] Calisthenics settings → Timers, with a note that sound follows the browser
+- [x] Tests: `tests/cali/c5.domain.test.ts` (71), `c5.data.test.ts` (20). Walkthrough: 503 checks in each theme (`scripts/walkthrough-c5.mjs` holds the new stories), new screens also at 360 px. Gym screenshots compared with a same-day run of the C4b build: only clock times, the order of same-day ties and frames caught mid-animation differ. `a11y.mjs` (now also the timer, warm-up player and GTG), `check-contrast.mjs` and `offline.mjs` find nothing
 
 ## Decisions log
 
@@ -465,10 +476,19 @@ M5b:
 | 2026-12-20 | Skill practice shows on days that aren't your training days, until you finish a plan session or the practice that day; it stays hidden until you can train the skill, and the plan says why | Approved in the C4b plan |
 | 2026-12-20 | Skipping the welcome flow leaves the training mode open: gym Home with the Set up calisthenics card. The flow never opens by itself again | Approved in the C4b plan |
 | 2026-12-20 | A new kv key `cali.onboarding` (which test leads back to which page) isn't in backups; `cali.safetyAcknowledgedAt` and `cali.welcomeSeen` are | It only matters while you are making a plan |
+| 2026-12-20 | `Session.formatPlan` (optional, not indexed) keeps the rounds, minutes and rest a workout started with; no Dexie version change and older backups still import | Approved in the C5 plan |
+| 2026-12-20 | Greasing the groove shows in History but stays out of targets, records and workout counts. A GTG day is saved as finished from its first tap; a day with no sets left is removed | Approved in the C5 plan (1, 2) |
+| 2026-12-20 | EMOM, AMRAP and Tabata sets show your step but never move it up or down; circuit sets count in full | Approved in the C5 plan (3) |
+| 2026-12-20 | Timed targets: EMOM about half your best set, with work up to 40 s of the minute; AMRAP 5 for pulling (3 when half your best is under 5), 10 for pushing and core, 15 for legs, never above your best; Tabata 20 s, reps optional | Approved in the C5 plan (4, 6); the split by area fills a gap in LOGIC |
+| 2026-12-20 | "Best set" for timed targets looks at the last 4 weeks, level tests included; timed, GTG, warm-up and banded sets don't count | Easy or assisted sets would pull the targets down |
+| 2026-12-20 | The timer logs only what you confirm, and going to another app pauses it | Approved in the C5 plan (5); a phone may stop a page's timer in the background |
+| 2026-12-20 | A deload week cuts rounds and minutes to 60%; EMOM and AMRAP minutes also shrink to fit your session length | LOGIC gives the set cut but not one for formats |
+| 2026-12-20 | A free circuit rests 15 s between exercises, as the plans do | It was 0 s |
+| 2026-12-20 | kv `cali.gtg` is in backups; `cali.timerRun` is not | The place in a timer only matters during that workout |
 
 ## Known issues
-- Calisthenics (C4b): the greasing-the-groove extra waits for C5.
-- Calisthenics (C4a): conditioning plans (circuit, EMOM, AMRAP) show as a plain list with rounds as sets until the formats come in C5. In the plan editor their sets and rest come from the rounds, so they can't be changed per exercise.
+- Calisthenics (C5): beeps, vibration and keeping the screen on during the timer and the warm-up player can't be tested here. Check them on the phone, also with the ringer on silent.
+- Calisthenics (C5): in the plan editor, the sets and rest of a circuit, EMOM or AMRAP come from its rounds, so they can't be changed per exercise.
 - The shared page header cuts the tails of letters such as g and y in titles (since M1, gym and calisthenics). A fix touches every gym screen, so it waits for an OK.
 - Calisthenics: the Balance tab's workouts-per-week chart doesn't show calisthenics workouts (the count is there as `cali`); C6 decides how to show it.
 - Calisthenics (C2): pain (R0) cautions and keeps last time's numbers; the C5 suggestion card comes with C7. Prerequisites are shown but don't lock steps until C7. The Progress exercise page has no ladder chart yet (C6).
@@ -476,12 +496,12 @@ M5b:
 - Calisthenics (C2b): putting an exercise you already logged on a ladder updates its "new step" record at the next stats rebuild (finishing or editing a workout, or Settings → Rebuild statistics).
 - Calisthenics (C2a): if you step down (R5) and then log the easier step, that becomes your working step; the next workout prescribes it until you meet its standard again. That follows LOGIC 4.1, but it can feel slow; review in C7.
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
-- Calisthenics (C1b): no warm-up or cool-down card or timed formats yet (C5). Too hard ignores prerequisites until C7.
+- Calisthenics (C1b): Too hard ignores prerequisites until C7.
 - Calisthenics (C1a): the glossary "?" buttons next to words in the app come with C8.
 - Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's and to 1,247 KB (331 KB gzipped) with C4b's; the test screens could load on demand if it matters.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's and to 1,299 KB (345 KB gzipped) with C5's; the test screens could load on demand if it matters.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

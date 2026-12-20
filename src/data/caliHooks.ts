@@ -128,6 +128,25 @@ export function useSafetyAcknowledged() {
 export function useTestReturn(sessionId: string | undefined) {
   return useLiveQuery(async () => (sessionId ? repo.cali.getTestReturn(sessionId) : null), [sessionId]);
 }
+// ---------- timed workouts and greasing the groove (C5) ----------
+// These are `async` on purpose: Dexie only follows reads that come after an await when the query function itself is async.
+/** Your place in this workout's interval timer, or null. Undefined until loaded. */
+export function useTimerRun(sessionId: string | undefined) {
+  return useLiveQuery(async () => (sessionId ? repo.cali.getTimerRun(sessionId) : null), [sessionId]);
+}
+/** The GTG setup, on or off; null before the first one. Undefined until loaded. */
+export function useGtg() {
+  return useLiveQuery(async () => repo.cali.getGtg(), []);
+}
+/** The GTG card on calisthenics Home for this day, or null while GTG is off. Undefined until loaded. */
+export function useGtgState(today: string) {
+  return useLiveQuery(async () => repo.cali.gtgState(new Date()), [today]);
+}
+/** Exercises you can do GTG with, your goal's first, each with a suggested set size. Undefined until loaded. */
+export function useGtgChoices() {
+  return useLiveQuery(async () => repo.cali.gtgChoices(new Date()), []);
+}
+
 const NO_GOALS: ReadonlySet<string> = new Set();
 /** Goals marked "Needs a base first". Empty until loaded. */
 export function useLockedGoals(): ReadonlySet<string> {

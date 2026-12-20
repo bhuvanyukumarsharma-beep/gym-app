@@ -10,6 +10,8 @@ interface Props {
   exercise: Exercise;
   byId: ReadonlyMap<string, Exercise>;
   bandLabel: (id: string) => string;
+  /** A timed workout's target in its own words: "7 reps, 5 times". */
+  timedText?: string;
   /** Switch today's entry to the prescribed exercise. Absent in a finished workout. */
   onSwitch?: (exerciseId: string) => void;
 }
@@ -18,7 +20,7 @@ interface Props {
  * The calisthenics target card (spec 8.1): "Target: 3 × 8–12. Last time 10, 9, 8. Aim for 10, 9, 9." with Why?, in the same look
  * as the gym target card. Moving up or down names the new step and offers to switch today's exercise.
  */
-export function CaliTargetCard({ prescription: p, exercise, byId, bandLabel, onSwitch }: Props) {
+export function CaliTargetCard({ prescription: p, exercise, byId, bandLabel, timedText, onSwitch }: Props) {
   const [why, setWhy] = useState(false);
   const name = (id: string) => {
     const ex = byId.get(id);
@@ -46,7 +48,7 @@ export function CaliTargetCard({ prescription: p, exercise, byId, bandLabel, onS
             )}
           </>
         ) : (
-          <p className="mt-1 text-[17px] font-semibold leading-snug" data-testid="target-sentence">{targetSentence(p, { name, bandLabel })}</p>
+          <p className="mt-1 text-[17px] font-semibold leading-snug" data-testid="target-sentence">{timedText ? `Target: ${timedText}.` : targetSentence(p, { name, bandLabel })}</p>
         )}
         {p.tempo && <p className="mt-1 text-[14px] text-muted">Tempo: {p.tempo}</p>}
         {p.caution && <p className="mt-2 rounded-xl bg-raised px-3 py-2 text-[14px]" role="note">{p.caution}</p>}

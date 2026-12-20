@@ -10,6 +10,7 @@ import { ProfileScreen } from '@/screens/ProfileScreen';
 import { RecapScreen } from '@/screens/RecapScreen';
 import { ReportScreen } from '@/screens/ReportScreen';
 import { TargetsScreen } from '@/screens/TargetsScreen';
+import { IntervalTimerScreen } from '@/screens/IntervalTimerScreen';
 import { HistoryScreen } from '@/screens/HistoryScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { MuscleScreen } from '@/screens/MuscleScreen';
@@ -33,6 +34,7 @@ import { CoachScreen } from '@/screens/CoachScreen';
 import { AddExercisesRoute } from '@/screens/AddExercisesRoute';
 import { CaliPickerScreen } from '@/screens/CaliPickerScreen';
 import { CaliSettingsScreen } from '@/screens/CaliSettingsScreen';
+import { GtgScreen } from '@/screens/GtgScreen';
 import { GlossaryScreen } from '@/screens/GlossaryScreen';
 import { KitScreen } from '@/screens/KitScreen';
 
@@ -125,6 +127,7 @@ export default function App() {
           <Route path="cali/plan/new" element={<PlanWizardScreen />} />
           <Route path="cali/plan/:id/edit" element={<PlanEditorScreen />} />
           <Route path="cali/plans" element={<PlansScreen />} />
+          <Route path="cali/gtg" element={<GtgScreen />} />
           <Route path="welcome" element={<WelcomeScreen />} />
           <Route path="cali/skills" element={<SkillTreeScreen />} />
           <Route path="cali/ladder/:id" element={<LadderScreen />} />
@@ -132,6 +135,7 @@ export default function App() {
           <Route path="cali/test/run/:sessionId" element={<TestRunScreen />} />
           <Route path="cali/test/:sessionId" element={<TestResultsScreen />} />
           <Route path="session/:sessionId" element={<SessionScreen />} />
+          <Route path="session/:sessionId/timer" element={<IntervalTimerScreen />} />
           <Route path="session/:sessionId/add" element={<AddExercisesRoute />} />
           <Route path="session/:sessionId/log/:entryId" element={<LogRoute />} />
           <Route path="session/:sessionId/summary" element={<SummaryScreen />} />

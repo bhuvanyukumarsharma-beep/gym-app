@@ -1,7 +1,9 @@
 import { useExercises } from '@/data/hooks';
 import { dayScope } from '@/domain/cali/focus';
 import { stepBadge } from '@/domain/cali/ladders';
+import { formatLine, formatTargetText } from '@/domain/cali/formats';
 import { setsRangeText } from '@/domain/cali/prescribe';
+import { isTimed } from '@/domain/cali/schedule';
 import type { ResolvedSession } from '@/domain/cali/planSession';
 import { LADDER_BY_ID } from '@/data/caliSeed';
 import { useLadderStatuses } from '@/data/caliHooks';
@@ -20,6 +22,7 @@ export function PlanSessionCard({ session: s, next }: { session: ResolvedSession
         <span className="shrink-0 text-[14px] text-muted">About {s.minutes} min</span>
       </div>
       {next && <p className="text-[13px] font-semibold text-muted">Next up</p>}
+      {s.formatPlan && <p className="text-[14px] font-semibold" data-testid="plan-format">{formatLine(s.format, s.formatPlan)}</p>}
       <ul className="mt-2 space-y-2">
         {s.slots.map((slot) => {
           const ladder = slot.ladderId ? ladderOf(slot.ladderId) : undefined;
@@ -31,9 +34,10 @@ export function PlanSessionCard({ session: s, next }: { session: ResolvedSession
                 <span className="block text-[13px] text-muted">
                   {[ladder && slot.stepIdx != null ? stepBadge(slot.stepIdx, ladder) : null, slot.optional ? 'Optional' : null, slot.stepChange === 'up' ? 'New step' : null].filter(Boolean).join(' · ')}
                 </span>
+                {isTimed(s.format) && <span className="block text-[14px] font-semibold">{formatTargetText(s.format, slot.prescription)}</span>}
                 {slot.note && <span className="block text-[13px] text-muted">{slot.note}</span>}
               </span>
-              <span className="num shrink-0 text-[16px] font-bold">{setsRangeText(slot.prescription)}</span>
+              {!isTimed(s.format) && <span className="num shrink-0 text-[16px] font-bold">{setsRangeText(slot.prescription)}</span>}
             </li>
           );
         })}

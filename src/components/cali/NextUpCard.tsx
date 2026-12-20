@@ -9,6 +9,7 @@ import { useExercises } from '@/data/hooks';
 import { repo } from '@/data/repo';
 import { CALI_FOCUS_LABEL, dayScope } from '@/domain/cali/focus';
 import { exercisePhrase } from '@/domain/cali/format';
+import { formatLine } from '@/domain/cali/formats';
 import { planStatusLine } from '@/domain/cali/plan';
 import type { ResolvedSession } from '@/domain/cali/planSession';
 import { formatDateWeekday } from '@/domain/format';
@@ -60,7 +61,7 @@ export function NextUpCard({ view, blocked, onBlocked, onPlanScreen }: Props) {
           <p className="text-[13px] font-semibold text-muted">Next up</p>
           <h2 className="font-display text-[26px] font-bold leading-tight" data-testid="next-up-name">{next.name}</h2>
           <p className="text-[14px] font-semibold" data-testid="next-up-status">{planStatusLine(view)}</p>
-          <p className="text-[14px] text-muted">About {next.minutes} min</p>
+          <p className="text-[14px] text-muted">{[next.formatPlan ? formatLine(next.format, next.formatPlan) : null, `About ${next.minutes} min`].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
       <p className="mt-3 text-[15px]" data-testid="next-up-exercises">

@@ -45,7 +45,7 @@ import {
 } from './ladders';
 import type { Exercise, IsoDate, Ladder, LadderStep, MuscleId, PainMark, PrescriptionSnapshot, TrainingLevel } from '@/types';
 
-export type CaliRuleId = 'C5' | 'DELOAD' | 'C12' | 'OWN' | 'CALIBRATE' | 'TRANSITION' | 'C1' | 'AFTER_TOP' | 'C4' | 'FORM' | 'C2' | 'BAND' | 'LOAD';
+export type CaliRuleId = 'C5' | 'DELOAD' | 'C12' | 'OWN' | 'CALIBRATE' | 'TRANSITION' | 'C1' | 'AFTER_TOP' | 'C4' | 'FORM' | 'C2' | 'BAND' | 'LOAD' | 'FORMAT';
 
 export interface Prescription {
   /** May differ from today's exercise when moving up or down. */
@@ -156,7 +156,7 @@ function painOn(ex: Exercise, marks: readonly PainMark[], today: IsoDate): PainM
 }
 
 /** Sets today: fewer in a deload week, one fewer on the first session back (never under 2, or under what was planned). */
-function setsToday(input: Pick<PrescribeInput, 'deload' | 'comingBack'>, base: number): number {
+export function setsToday(input: Pick<PrescribeInput, 'deload' | 'comingBack'>, base: number): number {
   if (input.deload) return Math.max(1, Math.round(base * CALI_DELOAD_SET_FACTOR));
   if (input.comingBack) return Math.min(base, Math.max(CALI_WELCOME_BACK_MIN_SETS, base - 1));
   return base;
@@ -596,6 +596,7 @@ export const RX_LABEL: Record<CaliRuleId, string> = {
   C2: 'Add a rep',
   BAND: 'Change band',
   LOAD: 'Added weight',
+  FORMAT: 'Against the clock',
 };
 
 /** The rule's one-line reason, under the Why? lines (LOGIC 5.3). */
@@ -613,4 +614,5 @@ export const RX_EXPLAIN: Record<CaliRuleId, string> = {
   C2: 'Within a step, one more rep on your lowest set each session (or a few seconds on each hold), up to the top of the range.',
   BAND: 'On band-assisted steps, the band is part of the target: lighter once you meet the standard, stronger after two sessions below the range.',
   LOAD: 'With added weight, targets follow the same rules as your gym lifts: more reps first, then the next weight you can make.',
+  FORMAT: 'EMOM, AMRAP and Tabata sets are kept easy enough to repeat. They show which step you are on, but they don\'t move you up or down.',
 };

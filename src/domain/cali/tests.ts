@@ -7,6 +7,7 @@ import {
   CALI_TEST_STEP_HOLD_S, CALI_TEST_STEP_REPS_BOTH, CALI_TEST_STEP_REPS_ONE_SIDE, CALI_TRAINING_LEVEL_ADVANCED, CALI_TRAINING_LEVEL_INTERMEDIATE,
 } from './constants';
 import { stepIds, type LadderStatus } from './ladders';
+import { cooldownItems } from './warmup';
 import type { CaliSettings, Exercise, IsoDate, KitState, Ladder, LadderStep, LevelTest, PlanTemplate, StepStage, TestResult, TrainingLevel, WarmupBlock } from '@/types';
 
 /** The order tests run in (LOGIC 9.3): dead hang, pull-ups (or rows), push-ups, dips, squat step, hollow hold, then skills. */
@@ -296,9 +297,8 @@ export function nextTest(order: readonly string[], done: ReadonlySet<string>): s
 }
 
 /** The warm-up for a test (SPEC 13.2): the general block and the wrist, shoulder and leg blocks, minus items for kit you lack. */
-export function testWarmup(blocks: readonly WarmupBlock[], kit: Pick<KitState, 'items'>): WarmupBlock[] {
-  return blocks.map((b) => ({ ...b, items: b.items.filter((i) => !i.ifKit || kit.items.includes(i.ifKit)) })).filter((b) => b.items.length > 0);
-}
+export const testWarmup = (blocks: readonly WarmupBlock[], kit: Pick<KitState, 'items'>): WarmupBlock[] =>
+  blocks.map((b) => ({ ...b, items: cooldownItems(b.items, kit) })).filter((b) => b.items.length > 0);
 
 /** What a step of a highest-step test asks for, and the set saved for it: 5 each side, 20 reps, or a 10 s hold. */
 export function stepTestSet(step: Pick<LadderStep, 'range'>, ex: Pick<Exercise, 'unilateral'> | undefined): { reps: number | null; seconds?: number; text: string } {

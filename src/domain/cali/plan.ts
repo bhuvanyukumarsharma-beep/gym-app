@@ -8,7 +8,7 @@ import {
 } from './constants';
 import type { CaliHistory } from './history';
 import { placeOf } from './ladderEdits';
-import { availableExerciseOf, lastLadderSession, stepSessions, workingStep, type LadderCtx } from './ladders';
+import { availableExerciseOf, lastLadderSession, trainedSessions, workingStep, type LadderCtx } from './ladders';
 import { prescribe, prescribeOwnRange, type Prescription } from './prescribe';
 import type {
   CaliFocus, Exercise, Goal, IsoDate, IsoDateTime, KitState, Ladder, MuscleId, PainMark, Plan, PlanTemplate, PrereqOverrides, Session, TemplateSession,
@@ -190,9 +190,9 @@ export function planStatusLine(v: { week: number; deload: boolean }): string {
 }
 
 export type Break = 'short' | 'long' | null;
-/** How long since your last calisthenics workout (LOGIC 10.7): 'short' from 10 days, 'long' from 28. Null with no workout yet. */
+/** How long since your last calisthenics workout (LOGIC 10.7): 'short' from 10 days, 'long' from 28. Null with no workout yet. Easy GTG sets don't count. */
 export function breakSince(history: Pick<CaliHistory, 'sessions'>, today: IsoDate): Break {
-  const last = history.sessions.filter((s) => s.day === 'cali').map((s) => s.startedAt.slice(0, 10)).sort().pop();
+  const last = history.sessions.filter((s) => s.day === 'cali' && s.caliFocus !== 'gtg').map((s) => s.startedAt.slice(0, 10)).sort().pop();
   if (!last) return null;
   const gap = daysBetween(last as IsoDate, today);
   return gap >= CALI_LONG_BREAK_DAYS ? 'long' : gap >= CALI_WELCOME_BACK_DAYS ? 'short' : null;
@@ -290,7 +290,7 @@ export function stepChange(ladder: Ladder, idx: number, ctx: Pick<LadderCtx, 'hi
   const last = lastLadderSession(ladder, ctx.history);
   if (!last) return null;
   for (let i = ladder.steps.length - 1; i >= 0; i--) {
-    if (stepSessions(ladder.steps[i], ctx.history).some((s) => s.sessionId === last.sessionId)) return idx > i ? 'up' : idx < i ? 'down' : null;
+    if (trainedSessions(ladder.steps[i], ctx.history).some((s) => s.sessionId === last.sessionId)) return idx > i ? 'up' : idx < i ? 'down' : null;
   }
   return null;
 }

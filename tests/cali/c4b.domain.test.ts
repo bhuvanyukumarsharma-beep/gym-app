@@ -221,7 +221,7 @@ describe('the welcome flow (SPEC 3)', () => {
   });
   it('reads your answers from the address, with safe defaults', () => {
     const read = (q: string) => readAnswers(new URLSearchParams(q), known);
-    expect(read('')).toEqual({ mode: null, goalId: null, templateId: null, days: 3, minutes: 45, preferredDays: [1, 3, 5], skillPractice: false });
+    expect(read('')).toEqual({ mode: null, goalId: null, templateId: null, days: 3, minutes: 45, preferredDays: [1, 3, 5], skillPractice: false, gtg: false });
     expect(read('mode=nope&goal=nope&days=9&min=7&on=0,2,x,9')).toMatchObject({ mode: null, goalId: null, days: 3, minutes: 45, preferredDays: [2] });
     expect(read('goal=handstand&days=4&min=30&on=&practice=1')).toMatchObject({ goalId: 'handstand', days: 4, minutes: 30, preferredDays: [], skillPractice: true });
     expect(read('goal=muscle&practice=1').skillPractice).toBe(false);

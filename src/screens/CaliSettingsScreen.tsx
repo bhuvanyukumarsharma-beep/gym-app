@@ -4,9 +4,9 @@ import { PageHeader } from '@/components/PageHeader';
 import { GoalSheet } from '@/components/cali/plan/GoalSheet';
 import { IconChevron } from '@/components/ui/Icons';
 import { Toggle } from '@/components/ui/Toggle';
-import { useActivePlan, useCaliGoal } from '@/data/caliHooks';
+import { useActivePlan, useCaliGoal, useGtg } from '@/data/caliHooks';
 import { GOAL_BY_ID } from '@/data/caliSeed';
-import { useSettings } from '@/data/hooks';
+import { useExercises, useSettings } from '@/data/hooks';
 import { DEFAULT_CALI_SETTINGS, repo } from '@/data/repo';
 import { CALI_SAFETY_TEXT } from '@/domain/cali/constants';
 import type { CaliSettings } from '@/types';
@@ -46,6 +46,8 @@ export function CaliSettingsScreen() {
   const plan = useActivePlan();
   const savedGoal = useCaliGoal();
   const goal = GOAL_BY_ID.get(plan?.goalId ?? savedGoal ?? '');
+  const gtg = useGtg();
+  const { byId } = useExercises();
   const [choosing, setChoosing] = useState(false);
   const save = (patch: Partial<CaliSettings>) => void repo.saveSettings({ cali: { ...cali, ...patch } });
 
@@ -86,7 +88,7 @@ export function CaliSettingsScreen() {
         </section>
 
         <section>
-          <h2 className="mb-2 font-display text-[20px] font-bold">Hold timer</h2>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Timers</h2>
           <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
             <Choice
               label="Count"
@@ -102,9 +104,10 @@ export function CaliSettingsScreen() {
               options={[{ id: 0, label: 'None' }, { id: 3, label: '3 s' }, { id: 5, label: '5 s' }]}
               onChange={(countInS) => save({ countInS })}
             />
-            <Toggle label="Sounds" hint="Beeps for the count-in and when a timer ends." on={cali.sounds} onChange={(sounds) => save({ sounds })} />
+            <Toggle label="Sounds" hint="Beeps for the count-in, before each change and when a timer ends." on={cali.sounds} onChange={(sounds) => save({ sounds })} />
             <Toggle label="Vibration" hint="A buzz when a timer ends, where your phone allows it." on={cali.vibration} onChange={(vibration) => save({ vibration })} />
           </div>
+          <p className="mt-2 px-1 text-[13px] text-muted" data-testid="sound-note">Sounds come from your browser, so they follow your phone’s volume and silent switch. Some phones stay quiet or don’t vibrate; the numbers on screen always count.</p>
         </section>
 
         <section>
@@ -118,6 +121,17 @@ export function CaliSettingsScreen() {
               onChange={(pairRest) => save({ pairRest })}
             />
           </div>
+        </section>
+
+        <section>
+          <h2 className="mb-2 font-display text-[20px] font-bold">Extra practice</h2>
+          <Link to="/cali/gtg" data-testid="gtg-row-link" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-2">
+            <span>
+              <span className="block font-semibold">Greasing the groove</span>
+              <span className="block text-[13px] text-muted">{gtg?.on ? `On · ${byId.get(gtg.exerciseId)?.name ?? ''}, ${gtg.dailySets} sets a day` : 'Off · one easy set now and then through the day'}</span>
+            </span>
+            <IconChevron size={18} className="shrink-0 text-muted" />
+          </Link>
         </section>
 
         <section>

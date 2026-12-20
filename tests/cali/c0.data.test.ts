@@ -275,9 +275,9 @@ describe('backup with calisthenics (spec 18.6)', () => {
     expect(strip(await db.entries.toArray())).toEqual(before.entries);
     expect(strip(await db.sets.toArray())).toEqual(before.sets);
     expect(strip((await db.kv.toArray()).filter((x) => x.key.startsWith('cali.') || x.key === 'settings'))).toEqual(before.kv);
-    // stats are rebuilt with the same weights: the GTG entry counts 0 sets for volume
+    // a GTG day has no statistics at all, so nothing counts it (decision C5)
     const gtgEntry = (await db.entries.toArray()).find((e) => e.exerciseId === 'negative_pull_up')!;
-    expect((await db.entryStats.get(gtgEntry.id))?.volumeSets).toBe(0);
+    expect(await db.entryStats.get(gtgEntry.id)).toBeUndefined();
     expect(await db.kv.get('caliSeedVersion')).toBeDefined();
   });
 

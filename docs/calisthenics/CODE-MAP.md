@@ -210,3 +210,19 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Screens | src/screens/WelcomeScreen.tsx (`/welcome`), PlanEditorScreen.tsx (`/cali/plan/:id/edit`), PlansScreen.tsx (`/cali/plans`); PlanWizardScreen.tsx rebuilt on the shared steps |
 | Components | src/components/cali/wizard/ (`steps.tsx`, `PlanResult.tsx`), src/components/cali/plan/ (`SessionEditor`, `SlotSheet`, `AddSlotSheet`, `RotationEditor`, `GoalSheet`), SafetyNoteSheet.tsx (`useSafetyNote`), SkillPracticeCard.tsx, KitEditor.tsx (from KitScreen), src/components/RestoreBackup.tsx |
 | Tests | tests/cali/c4b.domain.test.ts, c4b.data.test.ts; C4b `story` blocks at the end of scripts/walkthrough.mjs (`skipWelcome` and `understand` helpers at the top) |
+
+## Built in C5 (2026-12-20)
+
+| What | Where |
+| --- | --- |
+| Formats and targets (pure) | src/domain/cali/formats.ts (`defaultFormatPlan`, `templateFormatPlan`, `fitFormatPlan`, `formatPlanToday`, `bestClean`, `prescribeTimed`, `timerSlots`, text helpers); `againstClock`, `trainedSessions` in ladders.ts; `setsToday` in prescribe.ts |
+| Timer (pure) | src/domain/cali/schedule.ts (`intervalSchedule`, `scheduleSeconds`, `amrapToSets`), intervalTimer.ts (`intervalReducer`, `intervalView`, `intervalCues`, `resumeAfterReload`, `openSets`) |
+| Warm-up, cool-down, easy first set (pure) | src/domain/cali/warmup.ts (`buildWarmup`, `cooldownItems`, `warmupPhases`, `itemsPassed`, `rampSet`); `testWarmup` in tests.ts |
+| Greasing the groove (pure) | src/domain/cali/gtg.ts (`gtgSuggestedSize`, `gtgExercises`, `gtgToday`, `gtgWarnings`, `gtgCardText`, `gtgHistoryText`) |
+| Thresholds | `CALI_TIMER_*`, `CALI_TABATA_*`, `CALI_EMOM_*`, `CALI_AMRAP_REPS`, `CALI_FORMAT_*`, `CALI_CIRCUIT_REST_S`, `CALI_RAMP_SHARE`, `CALI_GTG_*`, `CALI_WARMUP_LEAD_S` in constants.ts |
+| Stored fields | `Session.formatPlan` (`FormatPlan` in src/types/index.ts; optional, not indexed); kv `cali.gtg`, and `cali.timerRun` (not backed up) |
+| Repo | `repo.cali.setTicks`, `logTimed`, `saveAmrap`, `getTimerRun`, `saveTimerRun`, `endTimerRun`, `startGtg`, `gtgChoices`, `gtgState`, `logGtgSet` |
+| Hooks | `useTimerRun`, `useGtg`, `useGtgState`, `useGtgChoices` in caliHooks.ts; `SessionRow.gtg` in hooks.ts |
+| Screens | src/screens/IntervalTimerScreen.tsx (`/session/:sessionId/timer`), GtgScreen.tsx (`/cali/gtg`) |
+| Components | src/components/cali/timer/ (`useIntervalRun`, `PhaseClock`, `TimerReady`, `FewerSheet`, `TimerResults`), src/components/cali/session/ (`WarmupCard`, `WarmupPlayer`, `CaliSessionCards`, `RampSetButton`, `cardExtras`), FormatSheet.tsx, GtgCard.tsx, `GtgToggle` in wizard/steps.tsx |
+| Tests | tests/cali/c5.domain.test.ts, c5.data.test.ts; stories in scripts/walkthrough-c5.mjs, run by scripts/walkthrough.mjs |

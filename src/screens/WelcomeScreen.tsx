@@ -110,7 +110,7 @@ export function WelcomeScreen() {
         {step === 'level' && <LevelStep onTest={() => safety.guard(() => void test())} onSkip={() => safety.guard(() => go('plan'))} />}
         {step === 'plan' && (
           <PlanResult
-            input={{ goalId: a.goalId!, templateId: a.templateId, days: a.days, minutes: a.minutes, preferredDays: a.preferredDays, skillPractice: a.skillPractice, mode: a.mode }}
+            input={{ goalId: a.goalId!, templateId: a.templateId, days: a.days, minutes: a.minutes, preferredDays: a.preferredDays, skillPractice: a.skillPractice, gtg: a.gtg, mode: a.mode }}
             here={`/welcome${query('plan')}`}
             onChange={() => go('goal')}
             onDone={finish}

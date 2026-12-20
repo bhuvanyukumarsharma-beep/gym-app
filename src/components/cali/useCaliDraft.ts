@@ -12,6 +12,8 @@ interface Args {
   prev: { ready: boolean; value: PastPerformance | undefined };
   /** undefined while loading, null when there is no prescription. */
   rxData: EntryRx | null | undefined;
+  /** Adding to a greasing the groove day: its sets stay out of your numbers. */
+  gtg?: boolean;
 }
 
 /**
@@ -19,7 +21,7 @@ interface Args {
  * target for the next set (refilled after each set, so three prescribed sets take three taps); without one, once per
  * exercise from the last set today, else the same set last time.
  */
-export function useCaliDraft({ entry, exercise, kit, prev, rxData }: Args) {
+export function useCaliDraft({ entry, exercise, kit, prev, rxData, gtg }: Args) {
   const isHold = exercise.measure === 'time_s';
   const usesBands = !!exercise.cali?.needs.some((g) => g.includes('bands')) && kit.bands.length > 0;
   const rx = rxData?.prescription ?? null;
@@ -74,6 +76,7 @@ export function useCaliDraft({ entry, exercise, kit, prev, rxData }: Args) {
         weightKg: showWeight && weight > 0 ? weight : null,
         ...(usesBands && band ? { band } : {}),
         ...(formBroke ? { formBroke: true } : {}),
+        ...(gtg ? { gtg: true } : {}),
       };
       const field = isHold ? 'seconds' : 'reps';
       if (sides) await repo.logSides(entry.id, base, left, right, new Date(), field);

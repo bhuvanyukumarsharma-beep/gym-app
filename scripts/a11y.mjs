@@ -61,7 +61,7 @@ const scan = () => {
 const routes = [
   '/', '/history', '/progress/exercises', '/progress/muscles', '/progress/balance', '/progress/weight', '/progress/records', '/progress/photos', '/progress/recaps', '/progress/feed',
   '/settings', '/settings/gym', '/settings/profile', '/settings/targets', '/report', '/start/push', '/start/other', '/exercise/new', '/muscle/lats',
-  '/welcome', '/welcome?step=train', '/welcome?step=kit&mode=both', '/welcome?step=goal&mode=both', '/welcome?step=days&mode=both&goal=handstand', '/cali/plans', '/settings/calisthenics',
+  '/welcome', '/welcome?step=train', '/welcome?step=kit&mode=both', '/welcome?step=goal&mode=both', '/welcome?step=days&mode=both&goal=handstand', '/cali/plans', '/settings/calisthenics', '/cali/gtg', '/welcome?step=days&mode=both&goal=push_ups_30',
 ];
 
 for (const scheme of ['light', 'dark']) {
@@ -121,6 +121,31 @@ for (const scheme of ['light', 'dark']) {
   await look('add exercise');
   await page.getByRole('radio', { name: 'Exercise' }).click();
   await look('add a fixed exercise');
+
+  // A timed workout: format choice, warm-up card and player, the interval timer and the sets to confirm (C5).
+  await page.goto(prod + '/cali/start/full');
+  await page.getByLabel('Search exercises').fill('Push-Up');
+  await page.locator('li:has(button[aria-label="About Push-Up"]) button[aria-pressed]').first().click();
+  await page.getByTestId('format-choice').click();
+  await page.locator('[data-format="emom"]').click();
+  await look('format choice');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: /^Start workout/ }).click();
+  await page.getByTestId('warmup-card').waitFor();
+  await look('timed workout');
+  await page.getByRole('button', { name: 'Start warm-up timer' }).click();
+  await look('warm-up player');
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Start timer' }).click();
+  await page.getByTestId('timer-ready').waitFor();
+  await look('timer: ready');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('[data-testid="interval-timer"][data-phase="work"]').waitFor({ timeout: 15_000 });
+  await look('timer: work');
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  await page.getByRole('button', { name: 'End timer' }).click();
+  await page.getByTestId('timer-end').waitFor();
+  await look('timer: sets to confirm');
 
   // Keyboard: focus moves, is visible, and a sheet keeps it.
   await page.goto(prod + `/session/${ids.session}/log/${ids.entry}`);

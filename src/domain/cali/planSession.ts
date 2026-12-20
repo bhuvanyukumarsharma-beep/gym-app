@@ -1,7 +1,8 @@
 // Resolving a plan session (docs/calisthenics/LOGIC.md 10.2–10.4): each slot's exercise and target today, what was left out and
 // why, and about how long it takes. Pure; done on the plan screen and again every time a session starts.
-import { CALI_AMRAP_LIST_ROUNDS, CALI_LIST_REST_S, CALI_MAX_SLOT_SETS, CALI_PUSH_SKILL_LADDERS, CALI_SECONDS_PER_REP, CALI_SKILL_REST_MIN_S } from './constants';
+import { CALI_MAX_SLOT_SETS, CALI_PUSH_SKILL_LADDERS, CALI_SECONDS_PER_REP, CALI_SKILL_REST_MIN_S, CALI_WARMUP_MIN } from './constants';
 import { exercisePhrase } from './format';
+import { fitFormatPlan, formatPlanToday, prescribeTimed, templateFormatPlan, timedSets } from './formats';
 import { isAvailable, missingKit, needsText } from './kit';
 import { placeOf } from './ladderEdits';
 import { prereqStatuses } from './ladderView';
@@ -10,7 +11,8 @@ import {
   SKILL_PRACTICE_KEY, estimateMinutes, isEditedSession, planSessions, prescribeSlot, skillPracticeSession, stepChange, trimToMinutes, usableStep, type Break, type PlanEnv, type RxOpts, type TimedSlot,
 } from './plan';
 import type { Prescription } from './prescribe';
-import type { CaliFocus, Exercise, Goal, KitItemId, Ladder, Plan, SessionFormat, TemplateSession, TemplateSlot, TrainingLevel } from '@/types';
+import { isTimed, scheduleSeconds, type IntervalSlot, type TimedFormat } from './schedule';
+import type { CaliFocus, Exercise, FormatPlan, Goal, KitItemId, Ladder, Plan, SessionFormat, TemplateSession, TemplateSlot, TrainingLevel } from '@/types';
 
 export interface ResolvedSlot {
   key: string;
@@ -40,6 +42,8 @@ export interface ResolvedSession {
   name: string;
   focus: CaliFocus;
   format: SessionFormat;
+  /** A circuit's rounds, or an EMOM's or AMRAP's minutes, today. */
+  formatPlan?: FormatPlan;
   slots: ResolvedSlot[];
   dropped: DroppedSlot[];
   minutes: number;
@@ -56,7 +60,7 @@ export interface ResolveOpts {
 }
 
 /** Seconds of work in one set of this prescription, both sides. */
-const workSeconds = (p: Pick<Prescription, 'targets' | 'unit' | 'perSide'>): number =>
+export const workSeconds = (p: Pick<Prescription, 'targets' | 'unit' | 'perSide'>): number =>
   (p.targets.reduce((a, b) => a + b, 0) / Math.max(1, p.targets.length)) * (p.unit === 'reps' ? CALI_SECONDS_PER_REP : 1) * (p.perSide ? 2 : 1);
 
 const and = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -86,13 +90,10 @@ function goalSkillFor(plan: Plan, session: TemplateSession, goal: Goal | undefin
   return skill ?? (plan.templateId === 'ul4_plus_skill' && session.focus === 'skill' ? 'handstand_ladder' : null);
 }
 
-/** Rounds of a circuit, EMOM or AMRAP shown as sets until the timers arrive (C5); null for an ordinary session. */
-function listRounds(session: TemplateSession, level: TrainingLevel): number | null {
+/** A circuit, EMOM, AMRAP or Tabata session's format and normal size; null for an ordinary session. */
+function timedFormat(session: TemplateSession, level: TrainingLevel): { type: TimedFormat; plan: FormatPlan } | null {
   const f = session.format;
-  if (!f || f.type === 'straight' || f.type === 'pairs') return null;
-  if (f.rounds) return f.rounds[level];
-  if (f.type === 'emom' && f.minutes) return Math.max(1, Math.round(f.minutes[level] / session.slots.length));
-  return CALI_AMRAP_LIST_ROUNDS[level];
+  return f && isTimed(f.type) ? { type: f.type, plan: templateFormatPlan(f, level) } : null;
 }
 
 type Filled = Omit<ResolvedSlot, 'prescription' | 'stepChange'> & TimedSlot;
@@ -128,8 +129,8 @@ class SlotFiller {
 
   private sets(slot: TemplateSlot, ladderId: string | null, hold: boolean): number {
     const { level, rangeBias } = this.rx;
-    const rounds = listRounds(this.session, level);
-    if (rounds != null) return rounds;
+    const format = timedFormat(this.session, level);
+    if (format) return timedSets(format.type, format.plan, 0, this.session.slots.length);
     const base = slot.sets[level];
     if (this.edited) return base;
     const more = (slot.role === 'strength' && rangeBias === 'high' && level !== 'beginner' ? 1 : 0) + (ladderId && !hold && this.goal?.emphasis.includes(ladderId) ? 1 : 0);
@@ -143,7 +144,7 @@ class SlotFiller {
   private put(slot: TemplateSlot, start: Exercise, ladderId: string | null, hold: boolean, extra: Partial<Filled> = {}): boolean {
     const { env } = this;
     const sets = this.sets(slot, ladderId, hold);
-    const restS = listRounds(this.session, this.rx.level) != null ? CALI_LIST_REST_S : slot.role === 'skill' && !this.edited ? Math.max(slot.restS, CALI_SKILL_REST_MIN_S) : slot.restS;
+    const restS = slot.role === 'skill' && !this.edited ? Math.max(slot.restS, CALI_SKILL_REST_MIN_S) : slot.restS;
     const steer: RxOpts = { ...this.rx, deload: false };
     let exercise = start;
     let keep = hold;
@@ -237,6 +238,9 @@ export function resolveSession(plan: Plan, sessionKey: string, env: PlanEnv, opt
   for (const slot of session.slots) filler.fill(slot);
   const { filled, dropped } = filler;
 
+  const format = timedFormat(session, level);
+  if (format) return timedSession(session, format, filler, { plan, env, rx, edited, fit: opts.fit !== false && !edited });
+
   const fit = opts.fit === false || edited || practice ? { slots: filled, dropped: [] as string[] } : trimToMinutes(filled, plan.minutes, level);
   for (const key of fit.dropped) {
     const ex = env.ctx.exercises.get(filled.find((x) => x.key === key)!.exerciseId)!;
@@ -265,6 +269,31 @@ export function resolveSession(plan: Plan, sessionKey: string, env: PlanEnv, opt
     over: !practice && minutes > plan.minutes,
     ...(edited ? { edited: true as const } : {}),
   };
+}
+
+/** A circuit, EMOM, AMRAP or Tabata (LOGIC 10.10): the same exercises, with the size and the targets of the format. */
+function timedSession(
+  session: TemplateSession,
+  { type, plan: normal }: { type: TimedFormat; plan: FormatPlan },
+  { filled, dropped }: SlotFiller,
+  { plan, env, rx, edited, fit }: { plan: Plan; env: PlanEnv; rx: RxOpts; edited: boolean; fit: boolean },
+): ResolvedSession {
+  const toSlots = (list: readonly { key: string; restS: number; workS: number }[]): IntervalSlot[] => list.map((s) => ({ key: s.key, label: '', restS: s.restS, workS: s.workS }));
+  const size = fit ? fitFormatPlan(type, normal, toSlots(filled), plan.minutes) : normal;
+  const formatPlan = formatPlanToday(size, rx);
+  const slots = filled.map(({ workS: _workS, pair: _pair, ...s }, index): ResolvedSlot => {
+    const ladder = env.ladders.find((l) => l.id === s.ladderId);
+    const spec = { exercise: env.ctx.exercises.get(s.exerciseId)!, ladderId: s.ladderId, sets: s.sets, restS: s.restS };
+    return {
+      ...s,
+      sets: timedSets(type, size, index, filled.length),
+      prescription: prescribeTimed(env, spec, rx, { format: type, plan: formatPlan, index, count: filled.length })!,
+      stepChange: ladder && s.stepIdx != null && !s.hold ? stepChange(ladder, s.stepIdx, env.ctx) : null,
+    };
+  });
+  const seconds = scheduleSeconds(type, { ...formatPlan, slots: toSlots(slots.map((s) => ({ key: s.key, restS: s.restS, workS: workSeconds(s.prescription) }))) });
+  const minutes = CALI_WARMUP_MIN + Math.round(seconds / 60);
+  return { key: session.key, name: session.name, focus: session.focus, format: type, formatPlan, slots, dropped, minutes, over: minutes > plan.minutes, ...(edited ? { edited: true as const } : {}) };
 }
 
 /** A slot as the time estimate reads it: today's sets, with a transition's "finish with" sets counted in. */

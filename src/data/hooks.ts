@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { DEFAULT_SETTINGS, repo, type EntryWithSets, type PastPerformance, type PickerStatRow } from './repo';
 import { bodyweightOn } from '@/domain/body';
+import { gtgHistoryText } from '@/domain/cali/gtg';
 import { rowStats, sessionStats, type SessionStats } from '@/domain/session';
 import { applyPainCut, computeTarget } from '@/domain/rules/target';
 import type { TargetResult } from '@/domain/rules/types';
@@ -62,6 +63,8 @@ export interface SessionRow {
   exerciseNames: string[];
   /** Some exercise in it set a record (any of its stored prFlags). */
   hasNewBest: boolean;
+  /** A greasing the groove day: "GTG: 6 sets of pull-ups" (calisthenics spec 11). It has no statistics. */
+  gtg?: string;
 }
 
 /**
@@ -78,8 +81,9 @@ export function useSessionRows() {
     const out: SessionRow[] = [];
     for (const session of sessions.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))) {
       const mine = (entriesBySession.get(session.id) ?? []).sort((a, b) => a.order - b.order);
-      if (session.status === 'active') {
-        // The open workout has no stored statistics yet: total it from its own sets.
+      const gtg = session.caliFocus === 'gtg';
+      if (session.status === 'active' || gtg) {
+        // The open workout has no stored statistics yet, and a GTG day never has any: total them from their own sets.
         const sets = await db.sets.where('entryId').anyOf(mine.map((e) => e.id)).toArray();
         const withSets = mine.map((e) => ({ exerciseId: e.exerciseId, sets: sets.filter((x) => x.entryId === e.id) }));
         const bodyLogs = await db.bodyLogs.toArray();
@@ -88,6 +92,11 @@ export function useSessionRows() {
           stats: sessionStats(withSets, exById, bodyweightOn(session.startedAt.slice(0, 10), bodyLogs)),
           exerciseNames: withSets.filter((e) => e.sets.length > 0).map((e) => exById.get(e.exerciseId)?.name ?? e.exerciseId),
           hasNewBest: false,
+          ...(gtg ? { gtg: gtgHistoryText(mine.flatMap((e) => {
+            const exercise = exById.get(e.exerciseId);
+            const n = sets.filter((x) => x.entryId === e.id && x.side !== 'r').length;
+            return exercise && n > 0 ? [{ exercise, sets: n }] : [];
+          })) } : {}),
         });
         continue;
       }

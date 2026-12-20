@@ -6,6 +6,7 @@ import { InstallCard, UpdateCard } from '@/components/PwaCards';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { WeighInSheet } from '@/components/WeighInSheet';
 import { ModeSwitch } from './ModeSwitch';
+import { GtgCard } from './GtgCard';
 import { LaddersStrip } from './LaddersStrip';
 import { MakePlanCard, NextUpCard } from './NextUpCard';
 import { SafetyNoteSheet } from './SafetyNoteSheet';
@@ -24,7 +25,7 @@ import { isoDateLocal } from '@/domain/time';
 
 /**
  * The calisthenics Home (calisthenics spec 4.1): resume card, Next up from your plan (or Make a plan), the six focus discs, suggestions (shared with the gym), This week, last calisthenics session, weigh-in and
- * reminders. The ladders strip (C2b) sits between suggestions and This week; the GTG card (C5) joins it there. The
+ * reminders. The ladders strip (C2b) and the greasing the groove card (C5) sit between suggestions and This week. The
  * level test card (C3b) is under the discs before your first workout (spec 4.5); later it sits after This week, like the retest.
  */
 export function CaliHome({ both }: { both: boolean }) {
@@ -38,7 +39,7 @@ export function CaliHome({ both }: { both: boolean }) {
   const suggestions = homeSuggestions(useSuggestions(), today);
   const avgWeight = logsReady ? bodyweightOn(today, bodyLogs) : null;
 
-  const caliRows = useMemo(() => rows.filter((r) => r.session.day === 'cali' && r.session.status === 'finished' && r.stats.totalSets > 0), [rows]);
+  const caliRows = useMemo(() => rows.filter((r) => r.session.day === 'cali' && r.session.caliFocus !== 'gtg' && r.session.status === 'finished' && r.stats.totalSets > 0), [rows]);
   const lastByFocus = useMemo(() => {
     const m = new Map<string, { date: string; exercises: number }>();
     for (const r of caliRows) {
@@ -104,6 +105,7 @@ export function CaliHome({ both }: { both: boolean }) {
       )}
 
       <LaddersStrip hasHistory={caliRows.length > 0} />
+      <GtgCard today={today} />
 
       {rows.length > 0 && <div className="mt-5"><ThisWeekCard kind="cali" /></div>}
       {testCard && !isNew && <TestCard card={testCard} />}

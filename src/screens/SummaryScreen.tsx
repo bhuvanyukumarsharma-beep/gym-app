@@ -23,6 +23,8 @@ import { SessionDisc } from '@/components/SessionDisc';
 import { useCaliSummary, useKit, usePlanSessionInfo } from '@/data/caliHooks';
 import { caliBadges } from '@/domain/cali/records';
 import { nextLine } from '@/domain/cali/prescribe';
+import { amrapResultText, formatLine, formatPlanOf, formatTargetText } from '@/domain/cali/formats';
+import { isTimed } from '@/domain/cali/schedule';
 import type { Exercise, Ladder } from '@/types';
 import { dayScope, workoutLabel } from '@/domain/cali/focus';
 import { caliSetText, exercisePhrase, formatHold } from '@/domain/cali/format';
@@ -44,7 +46,9 @@ export function SummaryScreen() {
   const painMarks = usePainMarks(sessionId);
   const suggestions = useSuggestions();
   const { kit } = useKit();
-  const caliSum = useCaliSummary(sessionId, session?.day === 'cali' && session.status === 'finished');
+  // A greasing the groove day has no targets or ladder progress (spec 15).
+  const isGtg = session?.caliFocus === 'gtg';
+  const caliSum = useCaliSummary(sessionId, session?.day === 'cali' && !isGtg && session.status === 'finished');
 
   const planInfo = usePlanSessionInfo(sessionId, !!session?.planId);
 
@@ -82,14 +86,14 @@ export function SummaryScreen() {
 
   return (
     <div className="pb-32" data-day={dayScope(session.day, session.caliFocus)}>
-      <PageHeader title={fromFinish ? 'Workout saved' : planInfo ? planInfo.name : isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`} back={fromFinish ? '/' : '/history'} subtitle={`${formatDateLong(session.startedAt.slice(0, 10))} · ${timeOf(session.startedAt)}`} />
+      <PageHeader title={fromFinish ? 'Workout saved' : planInfo ? planInfo.name : isGtg ? 'GTG practice' : isCali ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : `${DAY_LABEL[session.day]} day`} back={fromFinish ? '/' : '/history'} subtitle={`${formatDateLong(session.startedAt.slice(0, 10))} · ${timeOf(session.startedAt)}`} />
 
       <section className="px-4 pt-4">
         <div className="flex items-center gap-3">
           {isDay(session.day) && <div className="w-16"><DayDisc day={session.day} /></div>}
           {isCali && <SessionDisc session={session} />}
           <div className="grid flex-1 grid-cols-2 gap-2" data-testid="summary-tiles">
-            <Tile label="Time" value={duration} />
+            {!isGtg && <Tile label="Time" value={duration} />}
             <Tile label="Exercises" value={String(stats.exercises)} />
             <Tile label="Sets" value={String(stats.workingSets)} />
             {!caliT && <Tile label="Volume" value={formatVolume(stats.volumeKg)} />}
@@ -98,6 +102,12 @@ export function SummaryScreen() {
           </div>
         </div>
       </section>
+
+      {isTimed(session.format) && (
+        <p className="mx-4 mt-4 rounded-xl bg-surface px-3 py-3 text-[15px] font-semibold" data-testid="summary-format">
+          {[formatLine(session.format, formatPlanOf(session)), session.amrapRounds != null ? amrapResultText(session.amrapRounds, session.amrapExtraReps ?? 0) : null].filter(Boolean).join(' · ')}
+        </p>
+      )}
 
       {fromFinish && planInfo?.next && (
         <p className="mx-4 mt-4 rounded-xl bg-surface px-3 py-3 text-[15px]" data-testid="summary-next-up"><span className="text-muted">Next up:</span> <span className="font-semibold">{planInfo.next}</span></p>
@@ -152,7 +162,7 @@ export function SummaryScreen() {
                 {session.status === 'finished' && e.sets.length > 0 && !isCali && <NextTarget exercise={ex} />}
                 {next && (
                   <p className="num mt-2 text-[14px] font-semibold" data-testid="next-line">
-                    {nextLine(next, next.exerciseId !== ex.id ? exercisePhrase(byId.get(next.exerciseId) ?? ex) : null)}
+                    {isTimed(session.format) && next.ruleId === 'FORMAT' ? `Next: ${formatTargetText(session.format, next)}` : nextLine(next, next.exerciseId !== ex.id ? exercisePhrase(byId.get(next.exerciseId) ?? ex) : null)}
                   </p>
                 )}
               </li>

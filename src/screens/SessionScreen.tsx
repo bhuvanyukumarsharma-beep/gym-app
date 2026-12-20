@@ -7,10 +7,10 @@ import { SessionDisc } from '@/components/SessionDisc';
 import { StepSwitchSheet } from '@/components/cali/StepSwitchSheet';
 import { dayScope, workoutLabel, workoutPath } from '@/domain/cali/focus';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
-import { caliSetText, exercisePhrase } from '@/domain/cali/format';
-import { cardBlocks, pairRestS } from '@/domain/cali/pairs';
-import { placeOn, planStatusLine, stepChange } from '@/domain/cali/plan';
-import { cardTargetLine } from '@/domain/cali/prescribe';
+import { caliSetText } from '@/domain/cali/format';
+import { planStatusLine } from '@/domain/cali/plan';
+import { CaliCooldown, CaliSessionTop } from '@/components/cali/session/CaliSessionCards';
+import { cardExtrasFor } from '@/components/cali/session/cardExtras';
 import { useLadderStatuses, usePlanSessionInfo, useRefreshSessionRx } from '@/data/caliHooks';
 import { EntryCard } from '@/components/EntryCard';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
@@ -78,44 +78,7 @@ export function SessionScreen() {
     // "Review after each workout": one request in the background. It never holds up the summary.
     if (kept) void reviewAfterWorkout();
   };
-  const blocks = isCali ? cardBlocks(entries) : [];
-  /** Cards of one pair join up, labelled A1 and A2, with "Alternate: A1, rest 45 s, A2, rest 45 s" on top (spec 7.3). */
-  const pairExtras = (entry: EntryWithSets) => {
-    const block = blocks.find((b) => b.group && b.entries.includes(entry));
-    if (!block) return {};
-    const at = block.entries.indexOf(entry);
-    const label = (e: EntryWithSets) => e.slotKey ?? block.group ?? '';
-    const turns = block.entries.filter((e) => !e.transitionOf).map((e) => `${label(e)}, rest ${pairRestS(e.prescription?.restS ?? e.slot?.restS ?? 0, pairRest)} s`);
-    return {
-      pair: {
-        label: entry.transitionOf ? null : label(entry),
-        at: at === 0 ? ('first' as const) : at === block.entries.length - 1 ? ('last' as const) : ('middle' as const),
-        ...(at === 0 ? { line: `Alternate: ${turns.join(', ')}` } : {}),
-      },
-    };
-  };
-  /** Step badge, target line and the transition line of a calisthenics card (spec 7.3). */
-  const caliCardExtras = (entry: EntryWithSets) => {
-    const place = ladderData ? placeOn(entry.exerciseId, ladderData.ladders, entry.ladderId) : null;
-    const status = place ? ladderData?.statuses.get(place.ladder.id) : undefined;
-    const main = entry.transitionOf ? entries.find((e) => e.id === entry.transitionOf) : undefined;
-    const linked = entries.find((e) => e.transitionOf === entry.id);
-    const phrase = (id: string) => {
-      const ex = byId.get(id);
-      return ex ? exercisePhrase(ex) : id;
-    };
-    const lp = linked?.prescription;
-    // Only in an open plan workout: once it is finished, its own sets are part of your history.
-    const change = active && entry.slot && !entry.slot.hold && place && ladderData ? stepChange(place.ladder, place.index, ladderData.ctx) : null;
-    return {
-      ...(change ? { tag: change === 'up' ? 'New step' : 'Easier step for now' } : {}),
-      ...pairExtras(entry),
-      ...(place ? { step: { ladder: place.ladder, idx: place.index, ready: !!status?.readyToMoveUp && status.workingIdx === place.index } } : {}),
-      ...(entry.prescription ? { target: cardTargetLine(entry.prescription, entry.exerciseId, phrase) } : {}),
-      ...(linked && lp ? { transition: `Finish with: ${phrase(linked.exerciseId)} × ${lp.targets[0]}${lp.unit === 's' ? ' s' : ''}` } : {}),
-      ...(main ? { transition: `Finishes ${phrase(main.exerciseId)}` } : {}),
-    };
-  };
+  const caliCardExtras = isCali ? cardExtrasFor({ session, entries, byId, ladderData, pairRest }) : undefined;
   const remove = (entry: EntryWithSets) => (entry.sets.length === 0 ? void repo.removeEntry(entry.id) : setRemoving(entry));
 
   return (
@@ -138,6 +101,8 @@ export function SessionScreen() {
           <button onClick={() => setNote(null)} className="h-10 shrink-0 rounded-xl border border-line px-3 text-[14px] font-semibold">OK</button>
         </div>
       )}
+
+      {isCali && session.caliFocus !== 'gtg' && <CaliSessionTop session={session} entries={entries} exercises={byId} />}
 
       <ul className="space-y-3 px-4 pt-4">
         {entries.map((entry, i) => {
@@ -163,12 +128,14 @@ export function SessionScreen() {
                 setsText: entry.sets.filter((s) => s.type !== 'warmup').map((s) => `${s.side ? `${s.side.toUpperCase()} ` : ''}${caliSetText(s, ex)}`).join(' · ') || 'Warm-up only',
                 onEasier: () => setStepFor({ entry, direction: 'easier' }),
                 onHarder: () => setStepFor({ entry, direction: 'harder' }),
-                ...caliCardExtras(entry),
+                ...caliCardExtras?.(entry),
               } : undefined}
             />
           );
         })}
       </ul>
+
+      {isCali && session.caliFocus !== 'gtg' && entries.length > 0 && <CaliCooldown session={session} exercises={byId} />}
 
       <div className="px-4 pt-4">
         <Link to={`/session/${session.id}/add`} className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-ink/40 font-semibold">

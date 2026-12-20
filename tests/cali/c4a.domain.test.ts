@@ -173,12 +173,11 @@ describe('resolveSession: filling slots (LOGIC 10.2)', () => {
     expect(new Set(short.slots.map((s) => s.sets))).toEqual(new Set([2]));
     expect(short.slots.map((s) => s.exerciseId)).toEqual(long.slots.map((s) => s.exerciseId));
   });
-  it('conditioning sessions keep their format and show rounds as sets until the timers arrive', () => {
+  it('conditioning sessions keep their format, with rounds as sets', () => {
     const p = plan('conditioning', 3);
     const r = at(p, 'C1', env());
     expect(r).toMatchObject({ format: 'circuit', focus: 'conditioning' });
-    expect(r.slots.every((s) => s.sets === 3 && s.restS === 60)).toBe(true);
-    expect([at(p, 'C2', env()).slots[0].sets, at(p, 'C3', env()).slots[0].sets]).toEqual([3, 3]);
+    expect(r.slots.every((s) => s.sets === 3 && s.restS === 15)).toBe(true);
   });
 });
 

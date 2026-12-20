@@ -92,7 +92,7 @@ export function TestRunScreen() {
     return (
       <div className="pb-10" data-day={scope}>
         {header('Warm-up')}
-        <TestWarmupCard blocks={testWarmup(WARMUPS, kit)} exercises={byId} onDone={() => void repo.cali.updateTestRun({ warmupDone: true })} />
+        <TestWarmupCard blocks={testWarmup(WARMUPS, kit)} exercises={byId} done={session?.warmupDone ?? []} onTicks={(ids) => void repo.cali.setTicks(run.sessionId, 'warmupDone', ids)} onDone={() => void repo.cali.updateTestRun({ warmupDone: true })} />
         {endDialog}
       </div>
     );

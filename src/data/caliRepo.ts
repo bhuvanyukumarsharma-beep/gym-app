@@ -22,17 +22,24 @@ import {
 } from '@/domain/cali/plan';
 import { copySessions, editableSession, goalChange, withGoal } from '@/domain/cali/planEdit';
 import { resolvePlan, resolveSession, skillLock, type ResolvedSession } from '@/domain/cali/planSession';
+import { formatPlanOf, prescribeTimed } from '@/domain/cali/formats';
+import { amrapToSets, isTimed, type Phase } from '@/domain/cali/schedule';
+import type { IntervalState } from '@/domain/cali/intervalTimer';
+import { gtgExercises, gtgSuggestedSize, gtgToday, gtgWarnings } from '@/domain/cali/gtg';
 import { fromSnapshot, planSessionRx, type RxEntry } from '@/domain/cali/sessionRx';
 import { exercisePhrase } from '@/domain/cali/format';
 import { startupMode, type WhatsNewState } from '@/domain/cali/mode';
 import { welcomeNeeded } from '@/domain/cali/onboarding';
 import { usualExercises } from '@/domain/session';
 import { USUAL_LOOKBACK_SESSIONS } from '@/domain/constants';
+import { CALI_CIRCUIT_REST_S, CALI_GTG_DEFAULT_SETS, CALI_GTG_MAX_SETS, CALI_GTG_MIN_SETS } from '@/domain/cali/constants';
 import type {
   CaliFocus,
   Entry,
   Exercise,
+  FormatPlan,
   Goal,
+  GtgSetup,
   IsoDate,
   Ladder,
   MuscleId,
@@ -54,8 +61,16 @@ import type {
 } from '@/types';
 
 /** The calisthenics fields a 'cali' workout may carry (a subset of Session). */
-type StartExtra = Partial<{ format: import('@/types').SessionFormat; planId: string; planSessionKey: string; blockNumber: number; blockWeek: number; isDeload: true }>;
+type StartExtra = Partial<{ format: import('@/types').SessionFormat; formatPlan: FormatPlan; planId: string; planSessionKey: string; blockNumber: number; blockWeek: number; isDeload: true }>;
 type StartSession = (day: SessionDay, exerciseIds: string[], now?: Date, extra?: { caliFocus?: CaliFocus } & StartExtra, entryFields?: readonly Pick<Entry, 'slotKey' | 'group' | 'ladderId' | 'slot'>[]) => Promise<string>;
+
+type LogInput = { type?: SetRow['type']; typeSource?: SetRow['typeSource']; weightKg: number | null; reps?: number | null; seconds?: number; note?: string; gtg?: boolean; band?: string; formBroke?: boolean };
+/** The shared workout writes this file uses: they also keep statistics and suggestions right. */
+interface WorkoutWrites {
+  startSession: StartSession;
+  logSet: (entryId: string, set: LogInput, now?: Date) => Promise<string>;
+  logSides: (entryId: string, base: LogInput, left: number, right: number, now?: Date, field?: 'reps' | 'seconds') => Promise<string[]>;
+}
 
 export const CALI_KV = {
   kit: 'cali.kit',
@@ -75,7 +90,25 @@ export const CALI_KV = {
   welcomeSeen: 'cali.welcomeSeen',
   /** A level test started from the welcome flow or the plan wizard: where its results lead back to (not backed up). */
   onboarding: 'cali.onboarding',
+  /** Greasing the groove: the exercise, set size and sets a day (SPEC 15.1). */
+  gtg: 'cali.gtg',
+  /** Your place in the interval timer (SPEC 9, not backed up). */
+  timerRun: 'cali.timerRun',
 } as const;
+
+/** Your place in a workout's interval timer: kept so leaving or a reload only pauses it. */
+export interface TimerRun {
+  sessionId: string;
+  phases: Phase[];
+  state: IntervalState;
+  /** When it was last saved, in ms. */
+  savedAt: number;
+}
+/** One set you confirmed on the timer. `unit` 's' on a reps exercise: a Tabata interval with no reps counted. */
+export interface TimedValue {
+  amount: number;
+  unit: 'reps' | 's';
+}
 
 /** The level test in progress (SPEC 13.2): kept so the flow survives a reload. */
 export interface TestRun {
@@ -100,7 +133,7 @@ export function normaliseKit(raw: Partial<KitState> | null | undefined): KitStat
   return { items: [...items], bands: bands.map((b) => ({ id: b.id, label: b.label.trim() })), addedWeightsKg: weights };
 }
 
-export function createCaliRepo(d: GymDB, startSession: StartSession) {
+export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: WorkoutWrites) {
   async function kvGet<T>(key: string): Promise<T | undefined> {
     return (await d.kv.get(key))?.value as T | undefined;
   }
@@ -235,12 +268,40 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
   }
   const modeNow = async (): Promise<TrainingMode> => (await kvGet<Partial<Settings>>('settings'))?.trainingMode ?? 'cali';
 
-  /** The prescription of one entry: its plan slot in a plan workout, else the free-workout default. */
-  function entryRx(env: LadderEnv, entry: Entry, ex: Exercise, session: Session, plan: Plan | undefined, o: { deload: boolean; back: Break }): Prescription | null {
+  /** One set (or a left and right pair) with these numbers. */
+  async function logAmount(entryId: string, ex: Exercise, v: TimedValue, base: LogInput, now: Date): Promise<string[]> {
+    const field = v.unit === 's' ? 'seconds' : 'reps';
+    const set: LogInput = { type: 'working', typeSource: 'manual', ...base };
+    if (ex.unilateral) return logSides(entryId, set, v.amount, v.amount, now, field);
+    return [await logSet(entryId, { ...set, reps: v.unit === 's' ? null : v.amount, ...(v.unit === 's' ? { seconds: v.amount } : {}) }, now)];
+  }
+
+  async function getGtg(): Promise<NonNullable<GtgSetup> | null> {
+    return (await kvGet<NonNullable<GtgSetup>>(CALI_KV.gtg)) ?? null;
+  }
+  /** Saves a checked setup: an exercise made for it, 3 to 10 sets a day, at least 1 rep. */
+  async function saveGtg(setup: NonNullable<GtgSetup>): Promise<void> {
+    const ex = await d.exercises.get(setup.exerciseId);
+    if (!ex?.cali?.gtgOk) return;
+    const dailySets = Math.min(CALI_GTG_MAX_SETS, Math.max(CALI_GTG_MIN_SETS, Math.round(setup.dailySets)));
+    await kvPut(CALI_KV.gtg, { exerciseId: ex.id, setSize: Math.max(1, Math.round(setup.setSize)), dailySets, on: setup.on });
+  }
+
+  /** The prescription of one entry: its plan slot in a plan workout, the format's target in a timed one, else the free-workout default. */
+  function entryRx(env: LadderEnv, entry: Entry, ex: Exercise, session: Session, plan: Plan | undefined, o: { deload: boolean; back: Break }, all: readonly Entry[]): Prescription | null {
+    const level = plan?.level ?? 'beginner';
+    const rangeBias = GOAL_BY_ID.get(plan?.goalId ?? '')?.rangeBias ?? 'mid';
+    if (isTimed(session.format)) {
+      const own = all.filter((e) => !e.transitionOf).sort((a, b) => a.order - b.order);
+      const spec = { exercise: ex, ladderId: entry.ladderId ?? null, sets: entry.slot?.sets ?? 0, restS: entry.slot?.restS ?? (session.format === 'circuit' ? CALI_CIRCUIT_REST_S : 0) };
+      return prescribeTimed(env, spec, session.planId ? { level, rangeBias, ...o } : { level, rangeBias, deload: false, back: null }, {
+        format: session.format, plan: formatPlanOf(session), index: own.findIndex((e) => e.id === entry.id), count: Math.max(1, own.length),
+      });
+    }
     if (!session.planId) return rxFor(env, ex, false);
     if (!entry.slot) return rxFor(env, ex, o.deload);
     const { sets, restS, hold } = entry.slot;
-    return prescribeSlot(env, { exercise: ex, ladderId: entry.ladderId ?? null, sets, restS, hold }, { level: plan?.level ?? 'beginner', rangeBias: GOAL_BY_ID.get(plan?.goalId ?? '')?.rangeBias ?? 'mid', ...o });
+    return prescribeSlot(env, { exercise: ex, ladderId: entry.ladderId ?? null, sets, restS, hold }, { level, rangeBias, ...o });
   }
   /** What applies while a workout is open: a plan workout marked as a deload gets deload targets, and a break its easier start. */
   const openRx = (env: LadderEnv, session: Session) => ({ deload: session.isDeload, back: breakSince(env.ctx.history, env.ctx.today) });
@@ -273,7 +334,7 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     const rows: RxEntry[] = entries.map((e) => ({ id: e.id, exerciseId: e.exerciseId, order: e.order, transitionOf: e.transitionOf, prescription: e.prescription, setCount: counts.get(e.id) ?? 0 }));
     const plan = planSessionRx(rows, (e) => {
       const ex = env.ctx.exercises.get(e.exerciseId);
-      return ex ? entryRx(env, entryById.get(e.id)!, ex, session, planRow, openRx(env, session)) : null;
+      return ex ? entryRx(env, entryById.get(e.id)!, ex, session, planRow, openRx(env, session), entries) : null;
     });
     if (plan.snapshots.length + plan.add.length + plan.remove.length + plan.detach.length === 0) return;
     await d.transaction('rw', d.entries, async () => {
@@ -335,10 +396,10 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       await kvPut(CALI_KV.tryDismissed, true);
     },
 
-    /** Per exercise: the sets of the last finished workout it had sets in, and that date. One pass, for the picker rows (spec 6.2). */
+    /** Per exercise: the sets of the last finished workout it had sets in (not GTG days), and that date. One pass, for the picker rows (spec 6.2). */
     async lastSets(): Promise<Map<string, { date: IsoDate; sets: SetRow[] }>> {
       const [sessions, entries, sets] = await Promise.all([d.sessions.where('status').equals('finished').toArray(), d.entries.toArray(), d.sets.toArray()]);
-      const startedAt = new Map(sessions.map((s) => [s.id, s.startedAt]));
+      const startedAt = new Map(sessions.filter((s) => s.caliFocus !== 'gtg').map((s) => [s.id, s.startedAt]));
       const byEntry = new Map<string, SetRow[]>();
       for (const s of sets) byEntry.set(s.entryId, [...(byEntry.get(s.entryId) ?? []), s]);
       const out = new Map<string, { date: IsoDate; sets: SetRow[]; at: string }>();
@@ -434,6 +495,8 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       const plan = await planFrom(input, await ladderEnv(now), now);
       await this.savePlan(plan, now);
       await kvPut(CALI_KV.goal, plan.goalId);
+      const gtgId = input.gtg ? GOAL_BY_ID.get(plan.goalId)?.gtgExercise : undefined;
+      if (gtgId) await this.startGtg(gtgId, now);
       await d.kv.delete(CALI_KV.onboarding); // the plan is made: a test's results no longer lead back to it
       return plan;
     },
@@ -467,7 +530,7 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
         r.slots.map((s) => s.exerciseId),
         now,
         {
-          caliFocus: r.focus, format: r.format, planId, planSessionKey: r.key, blockNumber: plan.blockNumber, blockWeek: blockWeek(plan, env.ctx.today),
+          caliFocus: r.focus, format: r.format, ...(r.formatPlan ? { formatPlan: r.formatPlan } : {}), planId, planSessionKey: r.key, blockNumber: plan.blockNumber, blockWeek: blockWeek(plan, env.ctx.today),
           ...(deload ? { isDeload: true as const } : {}),
         },
         r.slots.map((s) => ({
@@ -661,7 +724,7 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       const stored = () => (entry.prescription && (place || entry.slot) ? fromSnapshot(entry.prescription, ex.id, place?.ladder.id ?? null, place?.index ?? null) : null);
       if (!session || session.status === 'finished') prescription = stored();
       else if (entry.transitionOf && entry.prescription && place) prescription = stored();
-      else prescription = entryRx(env, entry, ex, session, session.planId ? await d.plans.get(session.planId) : undefined, openRx(env, session));
+      else prescription = entryRx(env, entry, ex, session, session.planId ? await d.plans.get(session.planId) : undefined, openRx(env, session), await d.entries.where('sessionId').equals(session.id).toArray());
       return { entry, prescription, ladder: place?.ladder ?? null, stepIdx: place?.index ?? null, status };
     },
 
@@ -689,7 +752,7 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
       for (const e of entries) {
         const ex = env.ctx.exercises.get(e.exerciseId);
         if (!ex || e.transitionOf) continue;
-        const p = session ? entryRx(env, e, ex, session, planRow, { deload: false, back: null }) : rxFor(env, ex, false);
+        const p = session ? entryRx(env, e, ex, session, planRow, { deload: false, back: null }, entries) : rxFor(env, ex, false);
         if (p) next.set(e.id, p);
         const place = placeOf(ex.id, env.ladders);
         if (!place) continue;
@@ -711,6 +774,92 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
         if (p) out.set(id, p);
       }
       return out;
+    },
+
+    // ---------- warm-up, timed workouts (SPEC 7.2, 9) ----------
+    /** The warm-up or cool-down items you ticked. They are never logged as sets. */
+    async setTicks(sessionId: string, which: 'warmupDone' | 'cooldownDone', exerciseIds: string[]): Promise<void> {
+      await d.sessions.update(sessionId, which === 'warmupDone' ? { warmupDone: exerciseIds } : { cooldownDone: exerciseIds });
+    },
+    /** Logs the sets you confirmed on the timer, with the band or added weight of the target. Only into an open workout. */
+    async logTimed(entryId: string, values: readonly TimedValue[], now = new Date()): Promise<void> {
+      const entry = await d.entries.get(entryId);
+      const session = entry && (await d.sessions.get(entry.sessionId));
+      const ex = entry && (await d.exercises.get(entry.exerciseId));
+      if (!entry || !ex || session?.status !== 'active') return;
+      const rx = entry.prescription;
+      for (const v of values) await logAmount(entryId, ex, v, { weightKg: rx?.addedKg ?? null, ...(rx?.band ? { band: rx.band } : {}) }, now);
+    },
+    /** An AMRAP's result (SPEC 9): kept on the workout and turned into sets per exercise (CA-24). */
+    async saveAmrap(sessionId: string, rounds: number, extraReps: number, now = new Date()): Promise<void> {
+      const entries = (await d.entries.where('sessionId').equals(sessionId).sortBy('order')).filter((e) => e.prescription);
+      await d.sessions.update(sessionId, { amrapRounds: rounds, amrapExtraReps: extraReps });
+      const result = amrapToSets(rounds, extraReps, entries.map((e) => ({ key: e.id, target: e.prescription!.targets[0] ?? 0 })));
+      for (const [i, { key, values }] of result.entries()) await this.logTimed(key, values.map((amount) => ({ amount, unit: entries[i].prescription!.unit })), now);
+    },
+    /** Your place in this workout's timer, or null. */
+    async getTimerRun(sessionId: string): Promise<TimerRun | null> {
+      const run = await kvGet<TimerRun>(CALI_KV.timerRun);
+      return run?.sessionId === sessionId && (await d.sessions.get(sessionId))?.status === 'active' ? run : null;
+    },
+    async saveTimerRun(run: TimerRun): Promise<void> {
+      await kvPut(CALI_KV.timerRun, run);
+    },
+    async endTimerRun(): Promise<void> {
+      await d.kv.delete(CALI_KV.timerRun);
+    },
+
+    // ---------- greasing the groove (SPEC 15, LOGIC 10.9) ----------
+    getGtg,
+    saveGtg,
+    /** Turns it on for an exercise you can do, half your best set at a time. */
+    async startGtg(exerciseId: string, now = new Date()): Promise<void> {
+      const env = await ladderEnv(now);
+      const ex = gtgExercises([...env.ctx.exercises.values()], env.ctx.kit, exerciseId).find((e) => e.id === exerciseId);
+      if (ex) await saveGtg({ exerciseId, setSize: gtgSuggestedSize(ex, env.ctx.history, env.ctx.today, env.ladders), dailySets: (await getGtg())?.dailySets ?? CALI_GTG_DEFAULT_SETS, on: true });
+    },
+    /** The setup screen: what you can choose, your goal's exercise first, each with a suggested set size. */
+    async gtgChoices(now = new Date()): Promise<{ exercise: Exercise; size: number }[]> {
+      const env = await ladderEnv(now);
+      const goal = GOAL_BY_ID.get((await activePlan())?.goalId ?? (await kvGet<string>(CALI_KV.goal)) ?? '');
+      return gtgExercises([...env.ctx.exercises.values()], env.ctx.kit, goal?.gtgExercise).map((exercise) => ({ exercise, size: gtgSuggestedSize(exercise, env.ctx.history, env.ctx.today, env.ladders) }));
+    },
+    /** The Home card: today's sets of your exercise. Null while GTG is off. */
+    async gtgState(now = new Date()): Promise<GtgState | null> {
+      // Read the tables directly, not through another async function: after one of those, Dexie no longer follows the reads
+      // below, and the card would not refresh after a tap.
+      const setup = ((await d.kv.get(CALI_KV.gtg))?.value ?? null) as GtgSetup;
+      const exercise = setup?.on ? await d.exercises.get(setup.exerciseId) : undefined;
+      if (!setup || !exercise) return null;
+      const session = gtgToday(await d.sessions.where('day').equals('cali').toArray(), isoDateLocal(now));
+      const entries = session ? await d.entries.where('sessionId').equals(session.id).toArray() : [];
+      const mine = entries.find((e) => e.exerciseId === exercise.id);
+      const sets = mine ? await d.sets.where('entryId').equals(mine.id).sortBy('order') : [];
+      return { setup, exercise, done: sets.filter((s) => s.side !== 'r').length, warnings: gtgWarnings(sets) };
+    },
+    /**
+     * One GTG set into today's session, made on the first tap and finished from the start, so it never blocks another workout
+     * (decision C5). A set tomorrow goes into a new one (CA-25). Returns the new set ids, for Undo; null while GTG is off.
+     */
+    async logGtgSet(o: { amount?: number; formBroke?: boolean }, now = new Date()): Promise<string[] | null> {
+      const setup = await getGtg();
+      const ex = setup?.on ? await d.exercises.get(setup.exerciseId) : undefined;
+      if (!setup || !ex) return null;
+      const at = isoDateTimeLocal(now);
+      const today = isoDateLocal(now);
+      const entryId = await d.transaction('rw', d.sessions, d.entries, async () => {
+        const open = gtgToday(await d.sessions.where('day').equals('cali').toArray(), today);
+        const sessionId = open?.id ?? newId();
+        if (open) await d.sessions.update(sessionId, { endedAt: at });
+        else await d.sessions.add({ id: sessionId, day: 'cali', startedAt: at, endedAt: at, status: 'finished', isDeload: false, caliFocus: 'gtg' });
+        const entries = await d.entries.where('sessionId').equals(sessionId).toArray();
+        const mine = entries.find((e) => e.exerciseId === ex.id);
+        if (mine) return mine.id;
+        const id = newId();
+        await d.entries.add({ id, sessionId, exerciseId: ex.id, order: entries.length, date: today });
+        return id;
+      });
+      return logAmount(entryId, ex, { amount: o.amount ?? setup.setSize, unit: ex.measure === 'time_s' ? 's' : 'reps' }, { weightKg: null, gtg: true, ...(o.formBroke ? { formBroke: true } : {}) }, now);
     },
 
     // ---------- level tests (SPEC 13, LOGIC 9) ----------
@@ -813,9 +962,16 @@ export function createCaliRepo(d: GymDB, startSession: StartSession) {
     },
     /** Have you finished a calisthenics workout yet (tests count)? Progress shows the Tests tab from then on (SPEC 16.1). */
     async hasTrained(): Promise<boolean> {
-      return (await d.sessions.where('day').equals('cali').filter((s) => s.status === 'finished').count()) > 0;
+      return (await d.sessions.where('day').equals('cali').filter((s) => s.status === 'finished' && s.caliFocus !== 'gtg').count()) > 0;
     },
   };
+}
+
+export interface GtgState {
+  setup: NonNullable<GtgSetup>;
+  exercise: Exercise;
+  done: number;
+  warnings: string[];
 }
 
 export interface TestProgress {
@@ -853,6 +1009,8 @@ export interface PlanInput {
   /** A plan you chose yourself; otherwise the goal picks it. */
   templateId?: string | null;
   skillPractice?: boolean;
+  /** Turn on greasing the groove for the goal's exercise (SPEC 14.2). */
+  gtg?: boolean;
   /** The training mode you are choosing in the welcome flow, before it is saved. */
   mode?: TrainingMode | null;
 }

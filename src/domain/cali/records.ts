@@ -24,7 +24,8 @@ export function caliStat(sets: readonly CaliSet[], ex: Pick<Exercise, 'measure'>
       holdBestS = Math.max(holdBestS ?? 0, s.seconds ?? 0);
       continue;
     }
-    const reps = s.reps ?? 0;
+    if (s.reps == null) continue; // a Tabata interval with no reps counted
+    const reps = s.reps;
     const key = repKey(s);
     repsBest[key] = Math.max(repsBest[key] ?? 0, reps);
     const kg = s.weightKg ?? 0;

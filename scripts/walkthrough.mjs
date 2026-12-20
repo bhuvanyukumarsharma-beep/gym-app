@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { c5Stories } from './walkthrough-c5.mjs';
 
 const base = (process.argv[2] ?? 'http://localhost:4173').replace(/\/$/, '');
 const root = base + '/';
@@ -2460,6 +2461,9 @@ await story('owner', async ({ p, snap, wait, at, next }) => {
   ok(/stays on this phone/.test(await p.getByTestId('about-privacy').innerText()), 'Settings → About: your data stays on this phone, and the safety note');
   await snap('c4b-settings-about');
 });
+
+// ---- C5: warm-up, timed workouts, greasing the groove ----
+await c5Stories({ story, ok, base, root });
 
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

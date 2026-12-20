@@ -2,9 +2,10 @@
 // yourself, days and minutes.
 import type { ReactNode } from 'react';
 import { Toggle } from '@/components/ui/Toggle';
-import { useLockedGoals } from '@/data/caliHooks';
+import { useGtgChoices, useLockedGoals } from '@/data/caliHooks';
 import { GOALS, GOAL_BY_ID, TEMPLATES, TEMPLATE_BY_ID } from '@/data/caliSeed';
 import { CALI_SESSION_MINUTES } from '@/domain/cali/constants';
+import { exercisePhrase } from '@/domain/cali/format';
 import { dayChoices, templateChoices, type PlanAnswers } from '@/domain/cali/onboarding';
 import { TRAINING_LEVEL_WORD } from '@/domain/cali/tests';
 import type { PlanTemplate, TrainingMode } from '@/types';
@@ -112,6 +113,19 @@ export function SkillPracticeToggle({ goalId, on, onChange }: { goalId: string |
   );
 }
 
+/** Greasing the groove as an extra (spec 14.2), for a goal with an exercise for it that your equipment allows. */
+export function GtgToggle({ goalId, on, onChange }: { goalId: string | null; on: boolean; onChange: (on: boolean) => void }) {
+  const choices = useGtgChoices();
+  const id = GOAL_BY_ID.get(goalId ?? '')?.gtgExercise;
+  const ex = choices?.find((c) => c.exercise.id === id)?.exercise;
+  if (!ex) return null;
+  return (
+    <div className="overflow-hidden rounded-2xl bg-surface" data-testid="gtg-toggle">
+      <Toggle label={`Grease the groove with ${exercisePhrase(ex)}`} hint="One easy set now and then through the day, from a card on Home. It stays out of your plan and your numbers." on={on} onChange={onChange} />
+    </div>
+  );
+}
+
 /** Changes to the answers, as address parameters. null removes one. */
 export type Patch = Record<string, string | null>;
 
@@ -126,6 +140,7 @@ export function DaysStep({ answers: a, set }: { answers: PlanAnswers; set: (patc
       <ChoiceChips label="Minutes a session" value={a.minutes} options={CALI_SESSION_MINUTES} onPick={(m) => set({ min: String(m) })} />
       <WeekdayChips days={a.preferredDays} onChange={(on) => set({ on: on.join(',') })} />
       <SkillPracticeToggle goalId={a.goalId} on={a.skillPractice} onChange={(on) => set({ practice: on ? '1' : null })} />
+      <GtgToggle goalId={a.goalId} on={a.gtg} onChange={(on) => set({ gtg: on ? '1' : null })} />
     </section>
   );
 }

@@ -4,13 +4,16 @@ import type { Exercise, IsoDate, SetRow } from '@/types';
 
 type SetLike = Pick<SetRow, 'type' | 'reps' | 'seconds' | 'weightKg' | 'side'>;
 
+/** Holds, and a Tabata interval where you didn't count the reps. */
+const inSeconds = (s: Pick<SetRow, 'reps' | 'seconds'>, ex: Pick<Exercise, 'measure'>): boolean => ex.measure === 'time_s' || (s.reps == null && s.seconds != null);
+
 /** Working sets as "8, 8, 7", holds as "20 s, 18 s", added weight once in front ("+10 kg × 5, 5"), per side "L 8, R 7". */
 export function caliSetsText(sets: readonly SetLike[], ex: Pick<Exercise, 'measure'>): string {
   const work = sets.filter((s) => s.type !== 'warmup');
   const out: string[] = [];
   let prevLoad: string | null = null;
   for (const s of work) {
-    const amount = ex.measure === 'time_s' ? `${s.seconds ?? 0} s` : String(s.reps ?? 0);
+    const amount = inSeconds(s, ex) ? `${s.seconds ?? 0} s` : String(s.reps ?? 0);
     const side = s.side ? `${s.side.toUpperCase()} ` : '';
     const load = s.weightKg && s.weightKg > 0 ? `+${formatKg(s.weightKg)} kg` : '';
     out.push(load && load !== prevLoad ? `${load} × ${side}${amount}` : `${side}${amount}`);
@@ -58,6 +61,6 @@ export function formatHold(seconds: number): string {
 
 /** One set as the logger and summary show it: "8", "20 s", "1 min 15 s", "+10 kg × 8". The side and band go alongside. */
 export function caliSetText(s: Pick<SetRow, 'reps' | 'seconds' | 'weightKg'>, ex: Pick<Exercise, 'measure'>): string {
-  const amount = ex.measure === 'time_s' ? formatHold(s.seconds ?? 0) : String(s.reps ?? 0);
+  const amount = inSeconds(s, ex) ? formatHold(s.seconds ?? 0) : String(s.reps ?? 0);
   return s.weightKg && s.weightKg > 0 ? `+${formatKg(s.weightKg)} kg × ${amount}` : amount;
 }

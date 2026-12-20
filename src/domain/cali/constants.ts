@@ -66,6 +66,9 @@ export const CALI_LONG_BREAK_DAYS = 28;
 export const CALI_GTG_FRACTION = 0.5;
 export const CALI_GTG_DEFAULT_SETS = 5;
 export const CALI_GTG_MIN_GAP_MIN = 60;
+/** Sets a day you can choose (logic 10.9). */
+export const CALI_GTG_MIN_SETS = 3;
+export const CALI_GTG_MAX_SETS = 10;
 /** Rules (logic 11). */
 export const CALI_STALL_SESSIONS = 4;
 export const CALI_STALL_MIN_DAYS = 14;
@@ -116,9 +119,33 @@ export const CALI_BLOCK_THIS_WEEK_UNTIL = 3;
 export const CALI_PULL_KIT = ['pullup_bar', 'rings', 'low_bar'] as const;
 /** The six-day plan puts these goal skills on Push and the others on Pull (decision C4a, from the seed slot notes). */
 export const CALI_PUSH_SKILL_LADDERS: readonly string[] = ['handstand_ladder', 'planche_ladder', 'l_sit_ladder'];
-/** Until the interval timers (C5) a circuit, EMOM or AMRAP is a list: rounds as sets, with this rest. AMRAP has no set rounds. */
-export const CALI_LIST_REST_S = 60;
-export const CALI_AMRAP_LIST_ROUNDS = { beginner: 3, intermediate: 4, advanced: 5 } as const;
+/** The guided warm-up (spec 7.2): seconds to get into a hold, and to change sides. */
+export const CALI_WARMUP_LEAD_S = 5;
+/** Interval timer (logic 10.10): time to get ready before the first phase, and the last seconds that beep. */
+export const CALI_TIMER_LEAD_S = 10;
+export const CALI_TIMER_COUNT_S = 3;
+/** Tabata (logic 10.10): 20 s on, 10 s off, 8 times, with a minute between exercises. */
+export const CALI_TABATA_WORK_S = 20;
+export const CALI_TABATA_REST_S = 10;
+export const CALI_TABATA_INTERVALS = 8;
+export const CALI_TABATA_BETWEEN_S = 60;
+/** An EMOM set takes at most this long, so every minute has rest in it. */
+export const CALI_EMOM_MAX_WORK_S = 40;
+/** EMOM and Tabata sets: this share of your best recent set (the plan's note: "About half your best set."). */
+export const CALI_EMOM_SHARE = 0.5;
+/** AMRAP reps a round, from the plan's notes: pulls 5 (3 when half your best is under 5), pushes and core 10, legs 15. */
+export const CALI_AMRAP_REPS = { pull: 5, pullHard: 3, push: 10, core: 10, legs: 15 } as const;
+/** A free timed workout starts from these (spec 5). */
+export const CALI_FORMAT_ROUNDS = 3;
+export const CALI_FORMAT_MINUTES = 10;
+export const CALI_ROUND_REST_S = 90;
+export const CALI_CIRCUIT_REST_S = 15;
+export const CALI_FORMAT_MAX_ROUNDS = 10;
+export const CALI_FORMAT_MAX_MINUTES = 30;
+/** Trimming never cuts an EMOM or AMRAP under this many minutes. */
+export const CALI_FORMAT_MIN_MINUTES = 4;
+/** The easy first set (logic 10.8): this share of the target. */
+export const CALI_RAMP_SHARE = 0.5;
 /** The plan editor: the most sets for one exercise, and rest in these steps (spec 14.4). */
 export const CALI_EDIT_MAX_SETS = 10;
 export const CALI_EDIT_REST_STEP_S = 15;

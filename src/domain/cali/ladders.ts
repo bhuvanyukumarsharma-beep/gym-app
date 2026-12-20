@@ -4,7 +4,7 @@ import { addDays, daysBetween } from '../chart';
 import { CALI_CURRENT_STEP_WINDOW_DAYS, CALI_GRAD_WINDOW_SESSIONS, CALI_MIN_SETS_FOR_STEP, CALI_STALL_MIN_DAYS, CALI_STALL_SESSIONS } from './constants';
 import { isAvailable, missingKit, needsText } from './kit';
 import type { CaliHistory } from './history';
-import type { Exercise, IsoDate, KitItemId, KitState, Ladder, LadderStep, Session, SetRow } from '@/types';
+import type { Exercise, IsoDate, KitItemId, KitState, Ladder, LadderStep, Session, SessionFormat, SetRow } from '@/types';
 
 export interface LadderCtx {
   history: CaliHistory;
@@ -60,6 +60,9 @@ export interface LadderStatus {
 // ---------- reading the history ----------
 const sessionIndex = new WeakMap<CaliHistory, Map<string, Session>>();
 const stepCache = new WeakMap<CaliHistory, Map<string, StepSession[]>>();
+/** Sets done against the clock are easy on purpose: they show which step you are on, but never move you up or down (decision C5). */
+const AGAINST_CLOCK: ReadonlySet<SessionFormat> = new Set<SessionFormat>(['emom', 'amrap', 'tabata']);
+export const againstClock = (s: Pick<Session, 'format'> | undefined): boolean => s?.format != null && AGAINST_CLOCK.has(s.format);
 
 function sessionsById(h: CaliHistory): Map<string, Session> {
   let m = sessionIndex.get(h);
@@ -81,14 +84,19 @@ function counts(set: SetRow, session: Session | undefined): boolean {
 /** The ids that count as this step: its exercise and its alts. */
 export const stepIds = (step: Pick<LadderStep, 'exerciseId' | 'alts'>): string[] => [step.exerciseId, ...(step.alts ?? [])];
 
-/** Every workout in which this step (or an alt) has counting sets, oldest first. Cached per history. */
-export function stepSessions(step: Pick<LadderStep, 'exerciseId' | 'alts'>, h: CaliHistory): StepSession[] {
+/** Every workout in which this step (or an alt) has sets that judge it, oldest first: not EMOM, AMRAP or Tabata sets. */
+export const stepSessions = (step: Pick<LadderStep, 'exerciseId' | 'alts'>, h: CaliHistory): StepSession[] => sessionsOf(step, h, false);
+/** The same with EMOM, AMRAP and Tabata sets: which step you are on, and when you last trained it. */
+export const trainedSessions = (step: Pick<LadderStep, 'exerciseId' | 'alts'>, h: CaliHistory): StepSession[] => sessionsOf(step, h, true);
+
+/** Cached per history. */
+function sessionsOf(step: Pick<LadderStep, 'exerciseId' | 'alts'>, h: CaliHistory, withClock: boolean): StepSession[] {
   let cache = stepCache.get(h);
   if (!cache) {
     cache = new Map();
     stepCache.set(h, cache);
   }
-  const key = stepIds(step).join('|');
+  const key = `${withClock ? 'all#' : ''}${stepIds(step).join('|')}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const byId = sessionsById(h);
@@ -96,6 +104,7 @@ export function stepSessions(step: Pick<LadderStep, 'exerciseId' | 'alts'>, h: C
   for (const id of stepIds(step)) {
     for (const e of h.entriesByExercise.get(id) ?? []) {
       const session = byId.get(e.sessionId);
+      if (!withClock && againstClock(session)) continue;
       const sets = e.sets.filter((s) => counts(s, session)).map((set) => ({ set, exerciseId: e.exerciseId }));
       if (sets.length === 0) continue;
       const cur = out.get(e.sessionId);
@@ -207,7 +216,7 @@ function setCount(sets: readonly StepSet[]): number {
 export function lastLadderSession(ladder: Ladder, h: CaliHistory): StepSession | null {
   let last: StepSession | null = null;
   for (const step of ladder.steps) {
-    const list = stepSessions(step, h);
+    const list = trainedSessions(step, h);
     const s = list[list.length - 1];
     if (s && (!last || Date.parse(s.startedAt) > Date.parse(last.startedAt))) last = s;
   }
@@ -228,7 +237,7 @@ export function workingStep(ladder: Ladder, ctx: LadderCtx): { idx: number; sour
   const since = addDays(ctx.today, -CALI_CURRENT_STEP_WINDOW_DAYS);
   const hardest = (from: IsoDate | null): number => {
     for (let i = ladder.steps.length - 1; i >= 0; i--) {
-      const sets = stepSessions(ladder.steps[i], h).filter((s) => s.date <= ctx.today && (from == null || s.date >= from)).flatMap((s) => s.sets);
+      const sets = trainedSessions(ladder.steps[i], h).filter((s) => s.date <= ctx.today && (from == null || s.date >= from)).flatMap((s) => s.sets);
       if (setCount(sets) >= CALI_MIN_SETS_FOR_STEP) return i;
     }
     return -1;

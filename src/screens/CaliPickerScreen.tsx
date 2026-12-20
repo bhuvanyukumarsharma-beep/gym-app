@@ -4,6 +4,7 @@ import { DayDisc } from '@/components/DayDisc';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { PickerRow } from '@/components/PickerRow';
 import { IconBack, IconChevron, IconPlus, IconSearch } from '@/components/ui/Icons';
+import { FormatSheet } from '@/components/cali/FormatSheet';
 import { LadderScopeList } from '@/components/cali/LadderScopeList';
 import { useActiveSession, useExercises, useSession, useSessionEntries, useSettings } from '@/data/hooks';
 import { useAdvancedSkillIds, useCaliLastSets, useCaliUsual, useKit, useLadderStatuses } from '@/data/caliHooks';
@@ -12,14 +13,16 @@ import { repo } from '@/data/repo';
 import { muscleLabel } from '@/data/seed';
 import { CALI_FOCUS_LABEL, CALI_FOCUS_SCOPE } from '@/domain/cali/focus';
 import { caliLastLine } from '@/domain/cali/format';
+import { formatLine, type FormatChoice } from '@/domain/cali/formats';
 import { needsText } from '@/domain/cali/kit';
+import { isTimed } from '@/domain/cali/schedule';
 import { FOCUS_FAMILIES, caliPickerGroups, isHomeFocus, type CaliPickerRow, type HomeFocus } from '@/domain/cali/picker';
 import { placeOf } from '@/domain/cali/ladderEdits';
 import { ladderPickRows, stepStatusText } from '@/domain/cali/ladderView';
 import { pluralize } from '@/domain/format';
 import { toggleUsual } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
-import { peekPickerDraft, pickerDraftKey, usePickerDraft } from '@/state/pickerDraft';
+import { peekPickerDraft, peekPickerFormat, pickerDraftKey, usePickerDraft } from '@/state/pickerDraft';
 import type { Exercise } from '@/types';
 
 /** A group with more rows than this starts collapsed (the gym rule, spec 6.1). */
@@ -52,12 +55,15 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
   const [info, setInfo] = useState<Exercise | undefined>();
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [choice, setChoice] = useState<FormatChoice>(() => peekPickerFormat(draftKey) ?? { format: 'straight', plan: {} });
+  const [choosing, setChoosing] = useState(false);
   const usualIds = useCaliUsual(focus);
 
-  // Already running a workout? Starting another from the address bar goes back to it.
+  // Already running a workout? Starting another from the address bar goes back to it. Not while this screen starts one itself:
+  // it opens that workout when its targets are ready, and a second jump could pull you back out of the timer.
   useEffect(() => {
-    if (mode === 'start' && active) nav(`/session/${active.id}`, { replace: true });
-  }, [mode, active, nav]);
+    if (mode === 'start' && active && !busy) nav(`/session/${active.id}`, { replace: true });
+  }, [mode, active, busy, nav]);
 
   const inWorkout = useMemo(() => new Set(entries.map((e) => e.exerciseId)), [entries]);
   const q = query.trim();
@@ -103,7 +109,7 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
 
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const addNew = () => {
-    usePickerDraft.getState().save(draftKey, picked);
+    usePickerDraft.getState().save(draftKey, picked, choice);
     nav(`/exercise/new?mode=cali&focus=${focus}&name=${encodeURIComponent(q)}`);
   };
   const go = async () => {
@@ -111,7 +117,7 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
     setBusy(true);
     try {
       if (mode === 'start') {
-        const id = await repo.cali.startCaliSession(focus, picked);
+        const id = await repo.cali.startCaliSession(focus, picked, new Date(), isTimed(choice.format) ? { format: choice.format, formatPlan: choice.plan } : {});
         nav(`/session/${id}`, { replace: true });
       } else if (sessionId) {
         await repo.addExercises(sessionId, picked);
@@ -150,7 +156,7 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
   const label = CALI_FOCUS_LABEL[focus];
 
   return (
-    <div className="pb-28">
+    <div className={mode === 'start' ? 'pb-44' : 'pb-28'}>
       <div className="safe-top sticky top-0 z-20 border-b border-line bg-bg" data-day={CALI_FOCUS_SCOPE[focus]}>
         <div className="flex items-center gap-2 px-3 pb-2 pt-2">
           <button onClick={() => nav(back)} aria-label="Back" className="grid size-11 shrink-0 place-items-center rounded-full"><IconBack /></button>
@@ -232,13 +238,20 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
       )}
 
       <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
-        <div className="mx-auto max-w-[480px] p-3">
+        <div className="mx-auto max-w-[480px] space-y-2 p-3">
+          {mode === 'start' && (
+            <button onClick={() => setChoosing(true)} data-testid="format-choice" className="flex h-12 w-full items-center justify-between gap-3 rounded-xl border border-line px-4 text-[15px]">
+              <span className="text-muted">Format</span>
+              <span className="flex min-w-0 items-center gap-1 font-semibold"><span className="truncate">{formatLine(choice.format, choice.plan) ?? 'Straight sets'}</span><IconChevron size={18} className="shrink-0 text-muted" /></span>
+            </button>
+          )}
           <button onClick={go} disabled={picked.length === 0 || busy} className="h-14 w-full rounded-2xl bg-btn text-[17px] font-bold text-on-btn disabled:opacity-40">
             {picked.length === 0 ? 'Tick exercises to start' : mode === 'start' ? `Start workout · ${pluralize(picked.length, 'exercise')}` : `Add ${picked.length} to workout`}
           </button>
         </div>
       </div>
 
+      <FormatSheet open={choosing} choice={choice} onChange={setChoice} onClose={() => setChoosing(false)} />
       <ExerciseInfoSheet exercise={info} open={!!info} onClose={() => setInfo(undefined)} />
     </div>
   );

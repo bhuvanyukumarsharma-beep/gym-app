@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { peekPickerDraft, pickerDraftKey, usePickerDraft } from '@/state/pickerDraft';
+import { peekPickerDraft, peekPickerFormat, pickerDraftKey, usePickerDraft } from '@/state/pickerDraft';
 
 beforeEach(() => usePickerDraft.getState().clear());
 
@@ -36,5 +36,25 @@ describe('picker ticks survive a trip to the Add exercise form', () => {
     usePickerDraft.getState().save(key, ticks);
     ticks.push('b');
     expect(peekPickerDraft(key)).toEqual(['a']);
+  });
+});
+
+describe('the chosen calisthenics format survives the same trip (C5)', () => {
+  const emom = { format: 'emom', plan: { minutes: 8 } } as const;
+
+  it('gives back the format for the same picker only, and is gone after clear', () => {
+    const key = pickerDraftKey('start', 'cali-pull');
+    usePickerDraft.getState().save(key, ['pull_up'], emom);
+    expect(peekPickerFormat(key)).toEqual(emom);
+    expect(peekPickerFormat(pickerDraftKey('start', 'cali-push'))).toBeNull();
+    usePickerDraft.getState().clear();
+    expect(peekPickerFormat(key)).toBeNull();
+  });
+
+  it('a later save without a format forgets the old one', () => {
+    const key = pickerDraftKey('start', 'cali-pull');
+    usePickerDraft.getState().save(key, ['pull_up'], emom);
+    usePickerDraft.getState().save(key, ['pull_up']);
+    expect(peekPickerFormat(key)).toBeNull();
   });
 });

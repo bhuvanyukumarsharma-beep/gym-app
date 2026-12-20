@@ -119,14 +119,14 @@ export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
 }
 
 /** The calisthenics fields a new workout can start with. */
-export type CaliSessionFields = Partial<Pick<Session, 'caliFocus' | 'format' | 'planId' | 'planSessionKey' | 'blockNumber' | 'blockWeek'>> & { isDeload?: true };
+export type CaliSessionFields = Partial<Pick<Session, 'caliFocus' | 'format' | 'formatPlan' | 'planId' | 'planSessionKey' | 'blockNumber' | 'blockWeek'>> & { isDeload?: true };
 /** The plan fields of one exercise in a new workout (repo.cali.startPlanSession). */
 export type PlanEntryFields = Pick<Entry, 'slotKey' | 'group' | 'ladderId' | 'slot'>;
 
 /** The Coach's rows in `kv`. */
 const COACH_KEYS = ['coach.enabled', 'coach.passcode', 'coach.latest', 'coach.history'] as const;
 /** Kept out of backups: the passcode never leaves this phone, and today's cached review is already in the history. */
-const NOT_BACKED_UP: ReadonlySet<string> = new Set(['coach.passcode', 'coach.latest', 'cali.testRun', 'cali.onboarding']);
+const NOT_BACKED_UP: ReadonlySet<string> = new Set(['coach.passcode', 'coach.latest', 'cali.testRun', 'cali.onboarding', 'cali.timerRun']);
 /** The library versions: they describe the app's seed on this phone, not your data. */
 const SEED_KEYS: ReadonlySet<string> = new Set(['seedVersion', 'caliSeedVersion']);
 
@@ -152,7 +152,16 @@ function readCoachHistory(raw: unknown): CoachHistoryItem[] {
 export function createRepo(d: GymDB) {
   const sortByOrder = <T extends { order: number }>(rows: T[]) => rows.sort((a, b) => a.order - b.order);
 
-  /** For each session: the exercises that have at least one logged set, in session order. */
+  /**
+   * Leaves out greasing-the-groove days (calisthenics spec 15, decision C5): those easy sets are no "last time", target, trend or
+   * workout. They only show in History and on the GTG card.
+   */
+  async function withoutGtg(entries: Entry[]): Promise<Entry[]> {
+    const gtg = new Set((await d.sessions.where('day').equals('cali').toArray()).filter((s) => s.caliFocus === 'gtg').map((s) => s.id));
+    return gtg.size === 0 ? entries : entries.filter((e) => !gtg.has(e.sessionId));
+  }
+  const entriesOfExercise = async (exerciseId: string): Promise<Entry[]> => withoutGtg(await d.entries.where('exerciseId').equals(exerciseId).toArray());
+
   /** Entries newest first: by date, then by when their workout started (two workouts on one day), then by order in the workout. */
   async function newestFirst(entries: Entry[]): Promise<Entry[]> {
     const sessions = await d.sessions.bulkGet([...new Set(entries.map((e) => e.sessionId))]);
@@ -165,7 +174,7 @@ export function createRepo(d: GymDB) {
   async function pastFor(exerciseId: string, opts: { exceptSessionId?: string; upToDate?: IsoDate; count?: number } = {}): Promise<PastEntry[]> {
     const count = opts.count ?? 8;
     const entries = await newestFirst(
-      (await d.entries.where('exerciseId').equals(exerciseId).toArray()).filter((e) => e.sessionId !== opts.exceptSessionId && (opts.upToDate == null || e.date <= opts.upToDate)),
+      (await entriesOfExercise(exerciseId)).filter((e) => e.sessionId !== opts.exceptSessionId && (opts.upToDate == null || e.date <= opts.upToDate)),
     );
     const out: PastEntry[] = [];
     for (const e of entries) {
@@ -275,6 +284,7 @@ export function createRepo(d: GymDB) {
     await refreshSuggestions(WHEN.painSaved, { exerciseIds: entry ? [entry.exerciseId] : [], now });
   }
 
+  /** For each session: the exercises that have at least one logged set, in session order. */
   async function loggedExercises(sessionIds: string[]): Promise<Map<string, string[]>> {
     const entries = sortByOrder(await d.entries.where('sessionId').anyOf(sessionIds).toArray());
     const sets = await d.sets.where('entryId').anyOf(entries.map((e) => e.id)).toArray();
@@ -297,7 +307,7 @@ export function createRepo(d: GymDB) {
 
   /**
    * Works out the stored statistics (EntryStat) for these exercises from `fromDate` on ('' = from the start).
-   * Only finished workouts with sets have stats. Earlier stats are read from the table, so PR flags always compare
+   * Only finished workouts with sets have stats; a GTG day has none, so nothing counts it. Earlier stats are read from the table, so PR flags always compare
    * against everything strictly earlier (by date, then session start, then order). Stats for entries that no
    * longer count (deleted, no sets) are removed.
    */
@@ -317,7 +327,7 @@ export function createRepo(d: GymDB) {
       for (const s of sets) byEntry.set(s.entryId, [...(byEntry.get(s.entryId) ?? []), s]);
 
       const valid = entries
-        .filter((e) => sessions.get(e.sessionId)?.status === 'finished' && (byEntry.get(e.id)?.length ?? 0) > 0)
+        .filter((e) => sessions.get(e.sessionId)?.status === 'finished' && sessions.get(e.sessionId)?.caliFocus !== 'gtg' && (byEntry.get(e.id)?.length ?? 0) > 0)
         .sort((a, b) => {
           if (a.date !== b.date) return a.date < b.date ? -1 : 1;
           const sa = sessions.get(a.sessionId)!.startedAt;
@@ -412,7 +422,7 @@ export function createRepo(d: GymDB) {
   async function recheckIfFinished(entryId: string): Promise<void> {
     const entry = await d.entries.get(entryId);
     const session = entry && (await d.sessions.get(entry.sessionId));
-    if (entry && session?.status === 'finished') {
+    if (entry && session?.status === 'finished' && session.caliFocus !== 'gtg') {
       await applyWarmups([entryId]);
       await recomputeStats([entry.exerciseId], entry.date);
       await refreshSuggestions(WHEN.sessionDone, { exerciseIds: [entry.exerciseId] });
@@ -439,9 +449,42 @@ export function createRepo(d: GymDB) {
     return id;
   }
 
+  async function logSet(entryId: string, s: NewSet, now = new Date()): Promise<string> {
+    const id = newId();
+    const order = await d.sets.where('entryId').equals(entryId).count();
+    await d.sets.add({
+      id, entryId, order, type: s.type ?? 'working', typeSource: s.typeSource ?? 'auto',
+      weightKg: s.weightKg, reps: s.reps ?? null, seconds: s.seconds, metres: s.metres, rir: s.rir,
+      side: s.side, note: s.note,
+      ...(s.gtg ? { gtg: true } : {}), ...(s.band ? { band: s.band } : {}), ...(s.formBroke ? { formBroke: true } : {}),
+      completedAt: isoDateTimeLocal(now),
+    });
+    await d.entries.update(entryId, { doneAt: undefined }); // another set means the exercise is not done any more
+    await recheckIfFinished(entryId);
+    return id;
+  }
+
+  /** One "set" of a one-side-at-a-time exercise with different left and right numbers: two rows, left then right. */
+  async function logSides(entryId: string, base: NewSet, left: number, right: number, now = new Date(), field: 'reps' | 'seconds' | 'metres' = 'reps'): Promise<string[]> {
+    const order = await d.sets.where('entryId').equals(entryId).count();
+    const completedAt = isoDateTimeLocal(now);
+    const rows: SetRow[] = (['l', 'r'] as const).map((side, i) => ({
+      id: newId(), entryId, order: order + i, type: base.type ?? 'working', typeSource: base.typeSource ?? 'auto',
+      weightKg: base.weightKg, reps: field === 'reps' ? (side === 'l' ? left : right) : null,
+      seconds: field === 'seconds' ? (side === 'l' ? left : right) : undefined,
+      metres: field === 'metres' ? (side === 'l' ? left : right) : undefined,
+      side, completedAt,
+      ...(base.note ? { note: base.note } : {}), ...(base.gtg ? { gtg: true } : {}), ...(base.band ? { band: base.band } : {}), ...(base.formBroke ? { formBroke: true } : {}),
+    }));
+    await d.sets.bulkAdd(rows);
+    await d.entries.update(entryId, { doneAt: undefined });
+    await recheckIfFinished(entryId);
+    return rows.map((r) => r.id);
+  }
+
   return {
-    // ---------- calisthenics (C0: data only, no screens yet) ----------
-    cali: createCaliRepo(d, startSession),
+    // ---------- calisthenics ----------
+    cali: createCaliRepo(d, { startSession, logSet, logSides }),
 
     // ---------- setup ----------
     /** Loads the exercise library, and rebuilds the statistics once when the way they are calculated has changed. */
@@ -687,38 +730,8 @@ export function createRepo(d: GymDB) {
     },
 
     // ---------- sets ----------
-    async logSet(entryId: string, s: NewSet, now = new Date()): Promise<string> {
-      const id = newId();
-      const order = await d.sets.where('entryId').equals(entryId).count();
-      await d.sets.add({
-        id, entryId, order, type: s.type ?? 'working', typeSource: s.typeSource ?? 'auto',
-        weightKg: s.weightKg, reps: s.reps ?? null, seconds: s.seconds, metres: s.metres, rir: s.rir,
-        side: s.side, note: s.note,
-        ...(s.gtg ? { gtg: true } : {}), ...(s.band ? { band: s.band } : {}), ...(s.formBroke ? { formBroke: true } : {}),
-        completedAt: isoDateTimeLocal(now),
-      });
-      await d.entries.update(entryId, { doneAt: undefined }); // another set means the exercise is not done any more
-      await recheckIfFinished(entryId);
-      return id;
-    },
-
-    /** One "set" of a one-side-at-a-time exercise with different left and right numbers: two rows, left then right. */
-    async logSides(entryId: string, base: NewSet, left: number, right: number, now = new Date(), field: 'reps' | 'seconds' | 'metres' = 'reps'): Promise<string[]> {
-      const order = await d.sets.where('entryId').equals(entryId).count();
-      const completedAt = isoDateTimeLocal(now);
-      const rows: SetRow[] = (['l', 'r'] as const).map((side, i) => ({
-        id: newId(), entryId, order: order + i, type: base.type ?? 'working', typeSource: base.typeSource ?? 'auto',
-        weightKg: base.weightKg, reps: field === 'reps' ? (side === 'l' ? left : right) : null,
-        seconds: field === 'seconds' ? (side === 'l' ? left : right) : undefined,
-        metres: field === 'metres' ? (side === 'l' ? left : right) : undefined,
-        side, completedAt,
-        ...(base.band ? { band: base.band } : {}), ...(base.formBroke ? { formBroke: true } : {}),
-      }));
-      await d.sets.bulkAdd(rows);
-      await d.entries.update(entryId, { doneAt: undefined });
-      await recheckIfFinished(entryId);
-      return rows.map((r) => r.id);
-    },
+    logSet,
+    logSides,
 
     /** Editing a set's type yourself makes it manual, so the automatic warm-up rule leaves it alone. */
     async updateSet(id: string, patch: Partial<Omit<SetRow, 'id' | 'entryId'>>): Promise<void> {
@@ -735,13 +748,22 @@ export function createRepo(d: GymDB) {
       const rest = sortByOrder(await d.sets.where('entryId').equals(s.entryId).toArray());
       await Promise.all(rest.map((r, i) => (r.order === i ? null : d.sets.update(r.id, { order: i }))));
       await recheckIfFinished(s.entryId);
+      if (s.gtg) await this.dropEmptyGtgDay(s.entryId);
+    },
+
+    /** A GTG day is finished from its first set, so one with no sets left goes away, as an empty workout does on Finish. */
+    async dropEmptyGtgDay(entryId: string): Promise<void> {
+      const sessionId = (await d.entries.get(entryId))?.sessionId;
+      if (!sessionId || (await d.sessions.get(sessionId))?.caliFocus !== 'gtg') return;
+      const ids = (await d.entries.where('sessionId').equals(sessionId).toArray()).map((e) => e.id);
+      if ((await d.sets.where('entryId').anyOf(ids).count()) === 0) await this.deleteSession(sessionId);
     },
 
     // ---------- history lookups ----------
     /** The most recent earlier workout that included this exercise (with at least one set). */
     async previousPerformance(exerciseId: string, session: Pick<Session, 'id' | 'startedAt'>): Promise<PastPerformance | undefined> {
       const date = session.startedAt.slice(0, 10);
-      const entries = await newestFirst((await d.entries.where('exerciseId').equals(exerciseId).toArray()).filter((e) => e.sessionId !== session.id && e.date <= date));
+      const entries = await newestFirst((await entriesOfExercise(exerciseId)).filter((e) => e.sessionId !== session.id && e.date <= date));
       for (const e of entries) {
         const sets = sortByOrder(await d.sets.where('entryId').equals(e.id).toArray());
         if (sets.length > 0) return { date: e.date, sessionId: e.sessionId, sets };
@@ -762,7 +784,8 @@ export function createRepo(d: GymDB) {
     /** Per exercise: sessions in the last 56 days, last date, and the top set from last time. One pass, for the picker. */
     async pickerStats(now = new Date()): Promise<Map<string, PickerStatRow>> {
       const cutoff = isoDateLocal(new Date(now.getTime() - PICKER_RECENT_DAYS * 86_400_000));
-      const [entries, sets] = await Promise.all([d.entries.toArray(), d.sets.toArray()]);
+      const [all, sets] = await Promise.all([d.entries.toArray(), d.sets.toArray()]);
+      const entries = await withoutGtg(all);
       const byEntry = new Map<string, SetRow[]>();
       for (const s of sets) byEntry.set(s.entryId, [...(byEntry.get(s.entryId) ?? []), s]);
       const recent = new Map<string, Set<string>>();
@@ -788,7 +811,7 @@ export function createRepo(d: GymDB) {
 
     /** Your last few workouts of one exercise (only ones with sets), newest first. */
     async recentPerformances(exerciseId: string, count = 3): Promise<PastPerformance[]> {
-      const entries = await newestFirst(await d.entries.where('exerciseId').equals(exerciseId).toArray());
+      const entries = await newestFirst(await entriesOfExercise(exerciseId));
       const out: PastPerformance[] = [];
       for (const e of entries) {
         if (out.length >= count) break;

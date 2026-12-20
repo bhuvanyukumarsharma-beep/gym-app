@@ -24,7 +24,7 @@ export function GoalSheet({ open, onClose }: { open: boolean; onClose: () => voi
     if (!plan || !other) return;
     const q = answersToQuery({
       mode: null, goalId: other, templateId: null, days: plan.daysPerWeek, minutes: plan.minutes, preferredDays: plan.preferredDays,
-      skillPractice: plan.skillPractice && GOAL_BY_ID.get(other)?.skillLadder != null,
+      skillPractice: plan.skillPractice && GOAL_BY_ID.get(other)?.skillLadder != null, gtg: false,
     });
     nav(`/cali/plan/new?${q}&step=3`);
   };

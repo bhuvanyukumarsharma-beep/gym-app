@@ -20,6 +20,8 @@ export interface PlanAnswers {
   minutes: number;
   preferredDays: number[];
   skillPractice: boolean;
+  /** Grease the groove on the goal's exercise (SPEC 14.2). */
+  gtg: boolean;
 }
 
 const MODES: readonly TrainingMode[] = ['gym', 'cali', 'both'];
@@ -45,6 +47,7 @@ export function readAnswers(q: URLSearchParams, known: { goals: Goals; templates
     minutes: oneOf(q.get('min'), CALI_SESSION_MINUTES, CALI_DEFAULT_MINUTES),
     preferredDays: on === null ? spreadDays(days) : on.split(',').map(Number).filter((d) => d >= 1 && d <= 7),
     skillPractice: q.get('practice') === '1' && goal?.skillLadder != null,
+    gtg: q.get('gtg') === '1' && goal?.gtgExercise != null,
   };
 }
 
@@ -57,6 +60,7 @@ export function answersToQuery(a: PlanAnswers): string {
   q.set('min', String(a.minutes));
   q.set('on', a.preferredDays.join(','));
   if (a.skillPractice) q.set('practice', '1');
+  if (a.gtg) q.set('gtg', '1');
   return q.toString();
 }
 

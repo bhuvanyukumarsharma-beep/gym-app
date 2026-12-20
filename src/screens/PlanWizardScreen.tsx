@@ -55,7 +55,7 @@ export function PlanWizardScreen() {
         {step === 2 && <DaysStep answers={a} set={set} />}
         {step === 3 && a.goalId && (
           <PlanResult
-            input={{ goalId: a.goalId, templateId: a.templateId, days: a.days, minutes: a.minutes, preferredDays: a.preferredDays, skillPractice: a.skillPractice }}
+            input={{ goalId: a.goalId, templateId: a.templateId, days: a.days, minutes: a.minutes, preferredDays: a.preferredDays, skillPractice: a.skillPractice, gtg: a.gtg }}
             here={`/cali/plan/new${at(3)}`}
             onChange={() => go(1)}
             onDone={() => nav('/', { replace: true })}

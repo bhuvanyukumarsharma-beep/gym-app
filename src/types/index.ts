@@ -162,6 +162,8 @@ export interface Session {
   blockNumber?: number;
   /** 1–4. */
   blockWeek?: number;
+  /** How big a circuit, EMOM, AMRAP or Tabata is today. Absent on ordinary workouts. */
+  formatPlan?: FormatPlan;
   /** Exercise ids ticked in the warm-up card. */
   warmupDone?: string[];
   cooldownDone?: string[];
@@ -347,6 +349,12 @@ export type KitItemId =
   | 'floor' | 'wall' | 'raised_surface' | 'pullup_bar' | 'dip_bars' | 'low_bar' | 'rings'
   | 'parallettes' | 'bands' | 'added_weight' | 'ab_wheel' | 'foot_anchor' | 'slider' | 'vertical_pole';
 export type SessionFormat = 'straight' | 'pairs' | 'circuit' | 'emom' | 'amrap' | 'tabata';
+/** The size of a timed workout: a circuit's rounds and the rest between them, or an EMOM's or AMRAP's minutes. Tabata has none. */
+export interface FormatPlan {
+  rounds?: number;
+  minutes?: number;
+  restBetweenRoundsS?: number;
+}
 export type TrainingLevel = 'beginner' | 'intermediate' | 'advanced';
 
 export interface KitState {

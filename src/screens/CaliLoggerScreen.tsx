@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { KeypadSheet } from '@/components/KeypadSheet';
@@ -16,6 +16,7 @@ import { CaliTargetCard } from '@/components/cali/CaliTargetCard';
 import { CaliLoggerHeader } from '@/components/cali/CaliLoggerHeader';
 import { CaliSetExtras } from '@/components/cali/CaliSetExtras';
 import { useCaliDraft } from '@/components/cali/useCaliDraft';
+import { RampSetButton, rampFits } from '@/components/cali/session/RampSetButton';
 import { IconCheck } from '@/components/ui/Icons';
 import { NumberStepper } from '@/components/ui/NumberStepper';
 import { useEntryRx, useKit, useRefreshSessionRx } from '@/data/caliHooks';
@@ -23,7 +24,10 @@ import { useExercises, useFormNote, useGym, useNow, usePreviousPerformance, useS
 import { DEFAULT_CALI_SETTINGS, repo, type EntryWithSets } from '@/data/repo';
 import { MAX_REPS, MAX_SECONDS, MAX_WEIGHT_KG } from '@/domain/constants';
 import { caliSetText, caliSetsText } from '@/domain/cali/format';
+import { formatTargetText } from '@/domain/cali/formats';
 import { nextInPair, pairOf, pairRestS } from '@/domain/cali/pairs';
+import { isTimed } from '@/domain/cali/schedule';
+import { rampSet } from '@/domain/cali/warmup';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
 import { formatDateShort } from '@/domain/format';
 import { repsLabel, repsStep } from '@/domain/inputs';
@@ -57,7 +61,9 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
   const suggestions = useSuggestions();
   const now = useNow();
   const { byId } = useExercises();
-  const rxData = useEntryRx(entry.id);
+  const isGtg = session.caliFocus === 'gtg';
+  const liveRx = useEntryRx(entry.id);
+  const rxData = isGtg ? null : liveRx;
   const rx = rxData?.prescription ?? null;
   useWakeLock(settings.keepAwake && session.status === 'active');
   useRefreshSessionRx(session.id, session.status === 'active', entry.id);
@@ -65,7 +71,7 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
   const meta = exercise.cali!;
   const isHold = exercise.measure === 'time_s';
   const bandLabel = (id: string | undefined) => kit.bands.find((b) => b.id === id)?.label ?? (id ? 'Band' : '');
-  const d = useCaliDraft({ entry, exercise, kit, prev, rxData });
+  const d = useCaliDraft({ entry, exercise, kit, prev, rxData, gtg: isGtg });
   const { reps, setReps, repsRight, setRepsRight, sides, logWith } = d;
 
   const [info, setInfo] = useState(false);
@@ -75,6 +81,9 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
   const [editing, setEditing] = useState<{ set: SetRow; focusNote: boolean } | undefined>();
   const [keypad, setKeypad] = useState<Field | null>(null);
   const [bm, setBm] = useState<{ mode: 'felt' | 'pain'; after: 'next' | 'stay' } | null>(null);
+
+  const ramp = useMemo(() => (rx && rxData?.ladder && rx.exerciseId === exercise.id ? rampSet(rx, rxData.ladder, { exercises: byId, kit }) : null), [rx, rxData, exercise.id, byId, kit]);
+  const rampEx = ramp && rampFits(session, entry, rxData) ? byId.get(ramp.exerciseId) : undefined;
 
   const nextNumber = nextSetNumber(entry.sets);
   const open = session.status === 'active';
@@ -135,9 +144,11 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
             exercise={exercise}
             byId={byId}
             bandLabel={(id) => bandLabel(id)}
+            timedText={isTimed(session.format) && session.format !== 'circuit' ? formatTargetText(session.format, rx) : undefined}
             onSwitch={open ? (id) => void switchTo(id) : undefined}
           />
         )}
+        {ramp && rampEx && <RampSetButton entryId={entry.id} ramp={ramp} exercise={rampEx} own={rampEx.id === exercise.id} />}
         {!rx && <div className="rounded-2xl bg-surface p-3" data-testid="cali-last-time">
           <p className="text-[13px] font-semibold text-muted">{prev.value ? `Last time · ${formatDateShort(prev.value.date)}` : prev.ready ? 'First time logging this' : 'Last time'}</p>
           {prev.value ? (

@@ -21,6 +21,9 @@ export function HistoryScreen() {
   const chips = showHistoryChips(rows.map((r) => r.session.day));
   const list = chips ? rows.filter((r) => matchesHistoryKind(r.session.day, kind)) : rows;
 
+  // A greasing the groove day is not a workout (calisthenics spec 15): it is listed, but not counted.
+  const workouts = rows.filter((r) => !r.gtg).length;
+
   const months: { label: string; items: typeof rows }[] = [];
   for (const r of list.slice(0, shown)) {
     const label = monthLabel(r.session.startedAt.slice(0, 10));
@@ -31,7 +34,7 @@ export function HistoryScreen() {
 
   return (
     <div>
-      <PageHeader title="History" subtitle={rows.length ? `${rows.length} ${rows.length === 1 ? 'workout' : 'workouts'}` : undefined} />
+      <PageHeader title="History" subtitle={workouts ? pluralize(workouts, 'workout') : undefined} />
       {chips && (
         <div role="radiogroup" aria-label="Show" className="flex gap-2 px-4 pt-4" data-testid="history-chips">
           {KINDS.map((k) => (
@@ -46,7 +49,7 @@ export function HistoryScreen() {
         <section key={m.label} className="px-4 pt-5">
           <h2 className="mb-2 font-display text-[20px] font-bold">{m.label}</h2>
           <ul className="space-y-2">
-            {m.items.map(({ session, stats, exerciseNames, hasNewBest }) => (
+            {m.items.map(({ session, stats, exerciseNames, hasNewBest, gtg }) => (
               <li key={session.id}>
                 <Link
                   to={workoutPath(session)}
@@ -56,16 +59,18 @@ export function HistoryScreen() {
                   {isDay(session.day) ? <DayDisc day={session.day} size="sm" /> : session.day === 'cali' ? <SessionDisc session={session} /> : <span className="size-11 rounded-full bg-day" />}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">
-                      {session.day === 'cali' ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : DAY_LABEL[session.day]} · {formatDateShort(session.startedAt.slice(0, 10))}
+                      {gtg ? 'GTG practice' : session.day === 'cali' ? workoutLabel(session.day, session.caliFocus, (d) => DAY_LABEL[d]) : DAY_LABEL[session.day]} · {formatDateShort(session.startedAt.slice(0, 10))}
                       {session.status === 'active' && <span className="ml-2 rounded-full bg-day px-2 py-0.5 text-[11px] font-bold text-on-day">open</span>}
                       {hasNewBest && <span className="ml-2 rounded-full bg-ok px-2 py-0.5 text-[11px] font-bold text-on-ok">PR</span>}
                     </p>
+                    {gtg ? <p className="text-[13px] text-muted" data-testid="gtg-row">{gtg}</p> : <>
                     <p className="truncate text-[13px] text-muted">{exerciseNames.slice(0, 3).join(', ')}{exerciseNames.length > 3 ? ` +${exerciseNames.length - 3}` : ''}</p>
                     <p className="text-[13px] text-muted">
                       {pluralize(stats.exercises, 'exercise')}
                       {session.endedAt ? ` · ${formatMinutes(Date.parse(session.endedAt) - Date.parse(session.startedAt))}` : ''}
                       {' · '}{pluralize(stats.totalSets, 'set')}{session.day === 'cali' ? '' : ` · ${formatVolume(stats.volumeKg)}`}
                     </p>
+                    </>}
                   </div>
                   <IconChevron size={18} className="text-muted" />
                 </Link>
