@@ -21,11 +21,10 @@ import { isDay, sessionStats } from '@/domain/session';
 import { isoDateLocal } from '@/domain/time';
 import { SessionDisc } from '@/components/SessionDisc';
 import { useCaliSummary, useKit, usePlanSessionInfo } from '@/data/caliHooks';
-import { caliBadges } from '@/domain/cali/records';
+import { caliBadges, newStepName } from '@/domain/cali/records';
 import { nextLine } from '@/domain/cali/prescribe';
 import { amrapResultText, formatLine, formatPlanOf, formatTargetText } from '@/domain/cali/formats';
 import { isTimed } from '@/domain/cali/schedule';
-import type { Exercise, Ladder } from '@/types';
 import { dayScope, workoutLabel } from '@/domain/cali/focus';
 import { caliSetText, exercisePhrase, formatHold } from '@/domain/cali/format';
 import { caliTotals } from '@/domain/cali/summary';
@@ -250,18 +249,6 @@ export function SummaryScreen() {
       </ConfirmDialog>
     </div>
   );
-}
-
-/** The step a "New step" record unlocks: the next step's name, or the step itself when it was the top one. */
-function newStepName(rec: { ladderId: string; stepExerciseId: string } | undefined, ladders: readonly Ladder[] | undefined, byId: ReadonlyMap<string, Exercise>): string | null {
-  if (!rec || !ladders) return null;
-  const ladder = ladders.find((l) => l.id === rec.ladderId);
-  const idx = ladder ? ladder.steps.findIndex((s) => s.exerciseId === rec.stepExerciseId) : -1;
-  if (!ladder || idx < 0) return null;
-  const next = ladder.steps[idx + 1];
-  const ex = byId.get(next ? next.exerciseId : rec.stepExerciseId);
-  if (!ex) return null;
-  return next ? exercisePhrase(ex) : `${exercisePhrase(ex)} (top step done)`;
 }
 
 function Tile({ label, value }: { label: string; value: string }) {

@@ -152,3 +152,8 @@ export const CALI_EDIT_REST_STEP_S = 15;
 export const CALI_EDIT_REST_MAX_S = 300;
 /** Pair letters you can choose (spec 14.4). */
 export const CALI_PAIR_LETTERS = ['A', 'B', 'C', 'D', 'E'] as const;
+/** Progress (spec 16): an exercise's trend follows its added weight once at least this many of its last workouts used some. */
+export const CALI_ADDED_TREND_SESSIONS = 3;
+export const CALI_ADDED_TREND_MIN = 2;
+/** Points on the small line of an exercise row or a ladder card. */
+export const CALI_SPARK_POINTS = 8;

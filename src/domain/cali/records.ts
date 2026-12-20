@@ -1,7 +1,8 @@
 // Calisthenics records (docs/calisthenics/LOGIC.md 8). Kept on the stored statistics (EntryStat.cali) so the summary badges,
 // the PR wall (C6) and recaps read the same flags. The gym prFlags are left exactly as they were (brief rule 1).
 import { formatKg } from '../format';
-import type { CaliRecordFlag, CaliStat, Exercise, SetRow } from '@/types';
+import { exercisePhrase } from './format';
+import type { CaliRecordFlag, CaliStat, EntryStat, Exercise, Ladder, SetRow } from '@/types';
 
 type CaliSet = Pick<SetRow, 'type' | 'reps' | 'seconds' | 'weightKg' | 'band' | 'formBroke' | 'gtg'>;
 
@@ -57,4 +58,30 @@ export function caliBadges(stat: CaliStat | undefined, newStepName: string | nul
   if (stat.flags.includes('hold') && stat.holdBestS != null) out.push(`Longest hold: ${stat.holdBestS} s`);
   if (stat.flags.includes('added') && stat.addedTop) out.push(`Heaviest: +${formatKg(stat.addedTop.kg)} kg × ${stat.addedTop.reps}`);
   return out;
+}
+
+/** One feed line for an entry's best record: added weight first, then reps, then a hold. Null when it set none (a new step has its own line). */
+export function caliRecordLine(stat: CaliStat, name: string): string | null {
+  if (stat.flags.includes('added') && stat.addedTop) return `Heaviest ${name}: +${formatKg(stat.addedTop.kg)} kg × ${stat.addedTop.reps}`;
+  if (stat.flags.includes('reps')) return `Most reps on ${name}: ${stat.repsRecord ?? Math.max(...Object.values(stat.repsBest))}`;
+  return stat.flags.includes('hold') && stat.holdBestS != null ? `Longest hold on ${name}: ${stat.holdBestS} s` : null;
+}
+
+/**
+ * Did this entry set a record? A calisthenics workout counts the calisthenics records (and a finished step), a gym workout the
+ * gym ones: the rule of the summary's badges, so History, Home, the record wall, the report and the recap agree with it (CA-26).
+ */
+export const isRecord = (stat: Pick<EntryStat, 'prFlags' | 'cali'>, inCali: boolean): boolean =>
+  inCali && stat.cali ? stat.cali.flags.length > 0 || stat.cali.newStep != null : stat.prFlags.length > 0;
+
+/** The step a "New step" record unlocks, as a phrase ("pull-ups"), or the step itself when it was the top one. */
+export function newStepName(rec: CaliStat['newStep'], ladders: readonly Ladder[] | undefined, byId: ReadonlyMap<string, Pick<Exercise, 'name' | 'measure'>>): string | null {
+  if (!rec || !ladders) return null;
+  const ladder = ladders.find((l) => l.id === rec.ladderId);
+  const idx = ladder ? ladder.steps.findIndex((s) => s.exerciseId === rec.stepExerciseId) : -1;
+  if (!ladder || idx < 0) return null;
+  const next = ladder.steps[idx + 1];
+  const ex = byId.get(next ? next.exerciseId : rec.stepExerciseId);
+  if (!ex) return null;
+  return next ? exercisePhrase(ex) : `${exercisePhrase(ex)} (top step done)`;
 }

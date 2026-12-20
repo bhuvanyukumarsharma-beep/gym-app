@@ -179,7 +179,7 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | What | Where |
 | --- | --- |
 | Pure | `testTrends`, `testHomeCard` in src/domain/cali/tests.ts; `showTestsTab` in cali/mode.ts |
-| Repo and hooks | `repo.cali.testProgress`, `testCard`, `hasTrained`; `useTestProgress`, `useTestCard`, `useHasTrainedCali` in caliHooks.ts |
+| Repo and hooks | `repo.cali.testProgress`, `testCard`, `hasTrained`; `useTestProgress`, `useTestCard` in caliHooks.ts (`useHasTrainedCali` went in C6: screens read `hasTrained` with their data) |
 | Screens | src/components/progress/TestsTab.tsx (`/progress/tests`), src/components/cali/TestCard.tsx on CaliHome, Retest reminder in CaliSettingsScreen |
 | For C4 | `testCard` passes `block: null` to `testHomeCard`; give it the plan's block there |
 | Tests | tests/cali/c3b.domain.test.ts, c3b.data.test.ts; C3b steps in scripts/walkthrough.mjs |
@@ -226,3 +226,22 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Screens | src/screens/IntervalTimerScreen.tsx (`/session/:sessionId/timer`), GtgScreen.tsx (`/cali/gtg`) |
 | Components | src/components/cali/timer/ (`useIntervalRun`, `PhaseClock`, `TimerReady`, `FewerSheet`, `TimerResults`), src/components/cali/session/ (`WarmupCard`, `WarmupPlayer`, `CaliSessionCards`, `RampSetButton`, `cardExtras`), FormatSheet.tsx, GtgCard.tsx, `GtgToggle` in wizard/steps.tsx |
 | Tests | tests/cali/c5.domain.test.ts, c5.data.test.ts; stories in scripts/walkthrough-c5.mjs, run by scripts/walkthrough.mjs |
+
+## Built in C6 (2026-12-20)
+
+No new tables, stored fields, kv keys or settings: everything is worked out from stats, plans and tests.
+
+| What | Where |
+| --- | --- |
+| Progress numbers (pure) | src/domain/cali/progress.ts (`exerciseRows`, `recentWork`, `weekFocuses`, `addedWeightBests`, `caliTrendText` and the ladder, bests and added-weight series); `focusName` in focus.ts |
+| Records (pure) | `isRecord`, `caliRecordLine`, `newStepName` in src/domain/cali/records.ts |
+| Feed, report and recap (pure) | src/domain/cali/feed.ts, called from src/domain/feed.ts, weekly.ts and recap.ts |
+| Lift summaries (pure) | src/domain/lifts.ts (`LiftSummary`, `liftSummariesOf`), moved out of repo.ts |
+| Repo | `repo.cali.progressData` (`CaliProgress`), `laddersAndTests` |
+| Shared live query | src/data/sharedLive.ts: one query for every screen that asks, kept 5 s after the last one leaves; used by `useProgressInputs` (hooks.ts) and `useCaliProgress(enabled)` (caliHooks.ts). `useLaddersAndTests(enabled)`, `useCaliInProgress` |
+| Chips | src/components/progress/KindChips.tsx (`useKind`, `kindQuery`, `?show=`) |
+| Tabs and pages | src/components/progress/ `LaddersTab`, `CaliRecords`, `CaliExercise`, `CaliReport`; chips and lines added to `ExercisesTab`, `RecordsTab`, `BalanceTab`, `FeedTab`, `BodyWeightTab` |
+| Dev only | src/dev/sampleCali.ts; scripts/sample-backup.ts (makes a mixed history to import) |
+| Tests | tests/cali/c6.domain.test.ts, c6.data.test.ts; scripts/walkthrough-c6.mjs, perf-cali.mjs, and a mixed-history pass in a11y.mjs |
+
+In gym mode (`useCaliInProgress` is false) none of this shows. C7's findings show in ReportScreen.tsx under This week's findings: `weekly.ts` already lets rule ids starting with C through.

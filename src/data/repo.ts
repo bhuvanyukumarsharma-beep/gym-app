@@ -4,9 +4,9 @@ import { ensureCaliSeed, LADDERS, TEST_BY_ID } from './caliSeed';
 import { CALI_KV, normaliseKit } from './caliRepo';
 import { createCaliRepo } from './caliRepo';
 import { bodyweightOn } from '@/domain/body';
-import { entryStat, topSet, trend, trendPoints, type Trend } from '@/domain/calc';
+import { entryStat, topSet } from '@/domain/calc';
 import { autoWarmups, usualExercises, type PickerStat } from '@/domain/session';
-import { sparkValues } from '@/domain/chart';
+import { liftSummariesOf, type LiftSummary } from '@/domain/lifts';
 import type { FeedHistory } from '@/domain/feed';
 import { moveItem } from '@/domain/reorder';
 import { isoDateLocal, isoDateTimeLocal, newId } from '@/domain/time';
@@ -51,20 +51,6 @@ export interface ProgressInputs {
 export type SaveResult = { ok: true; id: string } | { ok: false; errors: FormErrors };
 
 /** One line of the Progress list, worked out from the stored stats. */
-export interface LiftSummary {
-  exerciseId: string;
-  lastDate: IsoDate;
-  sessions: number;
-  bestE1rm: number | null;
-  latestE1rm: number | null;
-  topLoadKg: number | null;
-  trend: Trend | null;
-  /** Session values (e1RM, or best reps) of the last 8 workouts, oldest first. For the sparkline. */
-  spark: number[];
-  /** The newest workout's stats: last top set. */
-  lastStat: EntryStat;
-}
-
 export interface PickerStatRow extends PickerStat {
   /** Your heaviest working set from the last time you did it. */
   lastTop: SetRow | null;
@@ -866,27 +852,7 @@ export function createRepo(d: GymDB) {
 
     /** One row per exercise with stats, newest first: last date, workouts, best and latest e1RM, heaviest load, trend. */
     async liftSummaries(now = new Date()): Promise<LiftSummary[]> {
-      const byExercise = new Map<string, EntryStat[]>();
-      for (const s of await d.entryStats.toArray()) byExercise.set(s.exerciseId, [...(byExercise.get(s.exerciseId) ?? []), s]);
-      const today = isoDateLocal(now);
-      const rows: LiftSummary[] = [];
-      for (const [exerciseId, list] of byExercise) {
-        const stats = list.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-        const e1rms = stats.map((s) => s.bestE1rm).filter((v): v is number => v != null);
-        const loads = stats.map((s) => s.topLoadKg).filter((v): v is number => v != null);
-        rows.push({
-          exerciseId,
-          lastDate: stats[stats.length - 1].date,
-          sessions: stats.length,
-          bestE1rm: e1rms.length ? Math.max(...e1rms) : null,
-          latestE1rm: stats[stats.length - 1].bestE1rm,
-          topLoadKg: loads.length ? Math.max(...loads) : null,
-          trend: trend(trendPoints(stats), today),
-          spark: sparkValues(stats),
-          lastStat: stats[stats.length - 1],
-        });
-      }
-      return rows.sort((x, y) => (x.lastDate < y.lastDate ? 1 : x.lastDate > y.lastDate ? -1 : 0));
+      return liftSummariesOf(await d.entryStats.toArray(), isoDateLocal(now));
     },
 
     /** Every stat for one exercise, oldest first. For the charts in M4. */

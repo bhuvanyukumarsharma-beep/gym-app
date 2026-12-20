@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { c5Stories } from './walkthrough-c5.mjs';
+import { c6Stories } from './walkthrough-c6.mjs';
 
 const base = (process.argv[2] ?? 'http://localhost:4173').replace(/\/$/, '');
 const root = base + '/';
@@ -2179,7 +2180,8 @@ async function story(name, run) {
   };
   const narrow = async (file, what) => {
     await p.setViewportSize({ width: 360, height: 740 });
-    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what}: nothing spills sideways at 360 px`);
+    // A chart takes a moment to follow the new width.
+    await wait(() => p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${what}: nothing spills sideways at 360 px`);
     await snap(file, true);
     await p.setViewportSize({ width: 390, height: 844 });
   };
@@ -2464,6 +2466,9 @@ await story('owner', async ({ p, snap, wait, at, next }) => {
 
 // ---- C5: warm-up, timed workouts, greasing the groove ----
 await c5Stories({ story, ok, base, root });
+
+// ---- C6: calisthenics on Progress, the report and the recap ----
+await c6Stories({ story, ok, base, root });
 
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

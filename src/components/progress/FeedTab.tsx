@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useExercises, useFeedHistory } from '@/data/hooks';
+import { useCaliProgress } from '@/data/caliHooks';
+import { useExercises, useFeedHistory, useProgressInputs } from '@/data/hooks';
 import { muscleLabel } from '@/data/seed';
+import { caliFeed } from '@/domain/cali/feed';
+import { caliEntryIds } from '@/domain/cali/progress';
 import { buildFeed, filterFeed, groupFeedByWeek, type FeedEvent, type FeedFilter } from '@/domain/feed';
 import { FEED_WEEKS_SHOWN } from '@/domain/constants';
 import { formatDateShort } from '@/domain/format';
@@ -16,34 +19,51 @@ const FILTERS: { key: FeedFilter; label: string }[] = [
   { key: 'health', label: 'Health' },
 ];
 
+const CALI_FILTER = { key: 'cali' as const, label: 'Calisthenics' };
+
 const MARK: Record<FeedEvent['group'], string> = { changes: '↔', records: '★', health: '+' };
 
-const linkTo = (e: FeedEvent): string | null =>
-  !e.link ? null : e.link.type === 'exercise' ? `/progress/exercise/${e.link.id}` : e.link.type === 'muscle' ? `/muscle/${e.link.id}` : `/session/${e.link.id}/summary`;
+function linkTo(e: FeedEvent): string | null {
+  if (!e.link) return null;
+  const { type, id } = e.link;
+  switch (type) {
+    case 'exercise': return `/progress/exercise/${id}`;
+    case 'muscle': return `/muscle/${id}`;
+    case 'session': return `/session/${id}/summary`;
+    case 'ladder': return `/cali/ladder/${id}`;
+    case 'test': return `/cali/test/${id}`;
+    case 'plan': return '/cali/plan';
+  }
+}
+/** The ladder and test screens opened from here go back here. */
+const FROM = { from: '/progress/feed' };
 
 const weekLabel = (start: string) => `Week of ${formatDateShort(start)}`;
 
-/** "What have I changed?": a timeline built from your history, grouped by week, newest first (spec 4.6). */
-export function FeedTab() {
+/** "What have I changed?": a timeline built from your history, grouped by week, newest first (spec 4.6), with steps, tests and plans once calisthenics is on (calisthenics spec 16.3). */
+export function FeedTab({ cali }: { cali: boolean | undefined }) {
   const history = useFeedHistory();
+  const caliData = useCaliProgress(cali);
+  const inputs = useProgressInputs();
   const { byId } = useExercises();
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [all, setAll] = useState(false);
 
   const weeks = useMemo(() => {
-    if (!history) return null;
+    if (!history || cali === undefined || (cali && (!caliData || !inputs))) return null;
+    const part = caliData && inputs ? { ...caliFeed({ ...caliData, stats: history.stats }), entries: caliEntryIds(inputs) } : undefined;
     const events = buildFeed(history, isoDateLocal(new Date()), {
       exercise: (id) => byId.get(id)?.name ?? 'an exercise',
       location: (m) => (m.kind === 'joint' ? jointLabel(m.locationId as JointId, m.side) : `${muscleLabel(m.locationId).toLowerCase()}${m.side && m.side !== 'both' ? `, ${m.side === 'l' ? 'left' : 'right'}` : ''}`),
-    });
+    }, part);
     return groupFeedByWeek(filterFeed(events, filter));
-  }, [history, byId, filter]);
+  }, [history, cali, caliData, inputs, byId, filter]);
 
   return (
     <div>
       <div className="scroll-x px-4 pt-3">
         <div role="radiogroup" aria-label="Show" className="flex gap-2">
-          {FILTERS.map((f) => (
+          {(cali ? [...FILTERS, CALI_FILTER] : FILTERS).map((f) => (
             <button key={f.key} role="radio" aria-checked={filter === f.key} onClick={() => setFilter(f.key)} className={`h-12 shrink-0 rounded-full border px-5 text-[15px] font-semibold ${filter === f.key ? 'border-transparent bg-btn text-on-btn' : 'border-line'}`}>
               {f.label}
             </button>
@@ -73,7 +93,7 @@ export function FeedTab() {
                 );
                 return (
                   <li key={e.id} className="border-b border-line last:border-b-0">
-                    {to ? <Link to={to} className="flex min-h-12 items-center gap-3 px-3 py-2">{body}</Link> : <div className="flex min-h-12 items-center gap-3 px-3 py-2">{body}</div>}
+                    {to ? <Link to={to} state={FROM} className="flex min-h-12 items-center gap-3 px-3 py-2">{body}</Link> : <div className="flex min-h-12 items-center gap-3 px-3 py-2">{body}</div>}
                   </li>
                 );
               })}

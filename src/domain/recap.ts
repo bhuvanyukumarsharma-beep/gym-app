@@ -2,6 +2,7 @@
 import { daysBetween } from './chart';
 import { trendPoints } from './calc';
 import { weeklySetsByMuscle, type PersonalWeights } from './heat';
+import { isRecord } from './cali/records';
 import type { EntryStat, Exercise, IsoDate, MuscleId, SessionDay } from '@/types';
 
 /** A month with fewer workouts than this shows its numbers without any "compared with last month" wording. */
@@ -37,6 +38,8 @@ export interface RecapInput {
   sessions: readonly { id: string; date: IsoDate; day: SessionDay }[];
   exById: ReadonlyMap<string, Pick<Exercise, 'primary' | 'secondary'>>;
   personal?: PersonalWeights;
+  /** Entries logged in calisthenics workouts, so their records are the calisthenics ones. Left out in Gym mode. */
+  caliEntries?: ReadonlySet<string>;
 }
 
 export interface MonthTotals {
@@ -52,7 +55,7 @@ export interface MonthlyRecap {
   /** False for a month with fewer than RECAP_MIN_WORKOUTS workouts: show the numbers, not comparisons. */
   comparable: boolean;
   byDay: Record<SessionDay, number>;
-  /** Workouts that set at least one record (the ones the summary flagged with "New best"). */
+  /** Exercises that set a record in a workout, counted once per workout (the summary's badges). */
   newRecords: number;
   /** The lift whose best estimated 1RM rose most against its best before the month. */
   biggestGain: { exerciseId: string; gainKg: number; pct: number; e1rmKg: number } | null;
@@ -82,7 +85,7 @@ export function buildMonthlyRecap(input: RecapInput, month: MonthKey): MonthlyRe
   const byDay: Record<SessionDay, number> = { push: 0, pull: 0, legs: 0, other: 0, cali: 0 };
   for (const s of input.sessions) if (inMonth(s.date)) byDay[s.day]++;
 
-  const newRecords = new Set(input.stats.filter((s) => inMonth(s.date) && s.prFlags.length > 0).map((s) => s.entryId)).size;
+  const newRecords = new Set(input.stats.filter((s) => inMonth(s.date) && isRecord(s, input.caliEntries?.has(s.entryId) ?? false)).map((s) => s.entryId)).size;
 
   // Biggest gain: best e1RM in the month against the best before it. A lift first done this month has nothing to compare with.
   let biggestGain: MonthlyRecap['biggestGain'] = null;

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { CaliExerciseSections } from '@/components/progress/CaliExercise';
+import { KindChips, kindQuery, useKind } from '@/components/progress/KindChips';
 import { ProgressChart, type ChartMode } from '@/components/charts/ProgressChart';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { ExerciseThumb } from '@/components/ExerciseThumb';
@@ -8,10 +10,13 @@ import { FeelSection, PainHistorySection, RecentSection, RecordsSection, RepReco
 import { IconInfo } from '@/components/ui/Icons';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { TargetCard } from '@/components/TargetCard';
-import { useEntrySets, useExerciseProgress, useExercises, useFormNote, useMachineNote, useSuggestions, useTarget } from '@/data/hooks';
+import { useCaliInProgress, useCaliProgress } from '@/data/caliHooks';
+import { useEntrySets, useExerciseProgress, useExercises, useFormNote, useMachineNote, useProgressInputs, useSuggestions, useTarget } from '@/data/hooks';
+import { caliEntryIds, recentWork, statsOfKind } from '@/domain/cali/progress';
 import { exerciseSuggestions } from '@/domain/rules/engine';
 import { DEFAULT_RANGE, RANGES, deloadSpans, inRange, metricFor, records, sessionPoints, type RangeKey } from '@/domain/chart';
 import { DAY_LABEL } from '@/domain/constants';
+import { isGymExercise } from '@/domain/exercises';
 import { personalFelt } from '@/domain/felt';
 import { formatDateWeekday, formatSetsCompact } from '@/domain/format';
 import { isoDateLocal } from '@/domain/time';
@@ -19,12 +24,27 @@ import { isoDateLocal } from '@/domain/time';
 const UNIT = { e1rm: 'kg', reps: 'reps', seconds: 's', metres: 'm' } as const;
 const METRIC_TITLE = { e1rm: 'Estimated 1RM', reps: 'Best reps', seconds: 'Best time', metres: 'Best distance' } as const;
 
-/** One exercise: the progress line, records, recent sessions, how it feels, pain and notes (spec 4.2). */
+/**
+ * One exercise: the progress line, records, recent sessions, how it feels, pain and notes (spec 4.2). One you have done in a calisthenics
+ * workout shows its ladder, clean bests and records instead (calisthenics spec 16.2); done in both, the chips choose.
+ */
 export function ExerciseDetailScreen() {
   const { id } = useParams();
   const { byId, ready } = useExercises();
   const exercise = id ? byId.get(id) : undefined;
-  const data = useExerciseProgress(id);
+  const raw = useExerciseProgress(id);
+  const on = useCaliInProgress();
+  const hasCali = on === true && !!exercise?.cali;
+  const inputs = useProgressInputs();
+  const caliData = useCaliProgress(on === undefined ? undefined : hasCali);
+  const caliEntries = useMemo(() => (hasCali && inputs ? caliEntryIds(inputs) : new Set<string>()), [hasCali, inputs]);
+  const { kind, chips, setKind } = useKind(hasCali, raw?.stats.map((s) => ({ day: caliEntries.has(s.entryId) ? 'cali' : 'other' })));
+  // Under Gym only the gym workouts count; without the chips the page shows everything, as it always has.
+  const data = useMemo(() => {
+    if (!raw || kind === 'all') return raw;
+    const recent = caliData && id ? recentWork(caliData.ctx.history, id, kind, 10) : raw.recent;
+    return { ...raw, stats: statsOfKind(raw.stats, caliEntries, kind), recent };
+  }, [raw, kind, caliData, caliEntries, id]);
   const machine = useMachineNote(id);
   const form = useFormNote(id);
   const [range, setRange] = useState<RangeKey>(DEFAULT_RANGE);
@@ -49,7 +69,8 @@ export function ExerciseDetailScreen() {
       </div>
     );
   }
-  if (!exercise || !data) return null;
+  if (!exercise || !data || on === undefined || (hasCali && !inputs)) return null;
+  const asCali = hasCali && kind !== 'gym' && (data.stats.some((s) => caliEntries.has(s.entryId)) || !isGymExercise(exercise));
 
   const metric = metricFor(exercise, data.stats);
   const picked = selected ? shown.find((p) => p.entryId === selected) : undefined;
@@ -59,7 +80,7 @@ export function ExerciseDetailScreen() {
     <div className="pb-10" data-day={exercise.day}>
       <PageHeader
         title={exercise.name}
-        back="/progress/exercises"
+        back={`/progress/exercises${kindQuery(kind)}`}
         subtitle={`${DAY_LABEL[exercise.day]} day`}
         right={<button onClick={() => setInfo(true)} aria-label={`About ${exercise.name}`} className="grid size-11 place-items-center rounded-full text-muted"><IconInfo /></button>}
       />
@@ -70,9 +91,11 @@ export function ExerciseDetailScreen() {
           <p className="min-w-0 flex-1 text-[15px]">{exercise.cue}</p>
         </section>
         {exerciseSuggestions(suggestions, exercise.id, today).map((x) => <SuggestionCard key={x.id} suggestion={x} />)}
-        <TargetCard result={target.result} exerciseName={exercise.name} />
+        {chips && <KindChips kind={kind} onChange={(k) => { setKind(k); setSelected(null); }} />}
+        {asCali && <CaliExerciseSections exercise={exercise} stats={data.stats} caliEntries={caliEntries} deloads={data.deloads} data={caliData ?? null} kind={kind} today={today} />}
+        {!asCali && <TargetCard result={target.result} exerciseName={exercise.name} />}
 
-        <section>
+        {!asCali && <section>
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-display text-[22px] font-bold">{mode === 'volume' ? 'Volume per session' : METRIC_TITLE[metric]}</h2>
             <div role="radiogroup" aria-label="Chart" className="flex gap-1 rounded-xl bg-raised p-1">
@@ -100,11 +123,11 @@ export function ExerciseDetailScreen() {
             </p>
           )}
           {spans.length > 0 && mode === 'strength' && <p className="mt-1 text-[12px] text-muted">Shaded: deload weeks. Star: a new best.</p>}
-        </section>
+        </section>}
 
-        <RecordsSection records={recs} exercise={exercise} />
-        <RepRecordsSection stats={data.stats} />
-        <RecentSection recent={data.recent} exercise={exercise} />
+        {!asCali && <RecordsSection records={recs} exercise={exercise} />}
+        {!asCali && <RepRecordsSection stats={data.stats} />}
+        {!asCali && <RecentSection recent={data.recent} exercise={exercise} />}
         <FeelSection exercise={exercise} personal={personalFelt(data.felt)} count={data.felt.length} />
         <PainHistorySection marks={data.pain} />
 

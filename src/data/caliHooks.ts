@@ -3,8 +3,9 @@ import { useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DEFAULT_KIT, LADDERS } from './caliSeed';
 import { repo } from './repo';
+import { sharedLive } from './sharedLive';
 import type { PlanInput } from './caliRepo';
-import type { WhatsNewState } from '@/domain/cali/mode';
+import { showTestsTab, type WhatsNewState } from '@/domain/cali/mode';
 import type { CaliFocus, KitState } from '@/types';
 
 /** Your equipment (spec 17.2). The default kit (floor, wall) until it has loaded or been saved. */
@@ -89,10 +90,6 @@ export function useTestProgress() {
 export function useTestCard() {
   return useLiveQuery(() => repo.cali.testCard(new Date()), []);
 }
-/** True once you have finished a calisthenics workout. Undefined until loaded. */
-export function useHasTrainedCali() {
-  return useLiveQuery(() => repo.cali.hasTrained(), []);
-}
 
 // ---------- plans (C4) ----------
 /** The active plan worked out for today, or null without one. Undefined until loaded. */
@@ -155,4 +152,26 @@ export function useLockedGoals(): ReadonlySet<string> {
 /** A plan workout's name, week and the session after it; null outside a plan. Undefined until loaded. */
 export function usePlanSessionInfo(sessionId: string | undefined, enabled: boolean) {
   return useLiveQuery(async () => (sessionId && enabled ? repo.cali.planSessionInfo(sessionId) : null), [sessionId, enabled]);
+}
+
+// ---------- calisthenics on Progress, the report and the recap (C6) ----------
+/** Is calisthenics part of Progress: Calisthenics or Both, once you have trained it. Never in Gym mode. Undefined until loaded. */
+export function useCaliInProgress(): boolean | undefined {
+  return useLiveQuery(async () => {
+    const [settings, trained] = await Promise.all([repo.getSettings(), repo.cali.hasTrained()]);
+    return showTestsTab(settings, trained);
+  }, []);
+}
+const useSharedProgress = sharedLive(async () => repo.cali.progressData(new Date()));
+/**
+ * Ladders with their lines, tests and plans: one read of every set, shared by the screens that need it and kept while Progress is open.
+ * Null while not `enabled`, undefined until loaded.
+ */
+export function useCaliProgress(enabled: boolean | undefined) {
+  const data = useSharedProgress(enabled === true);
+  return enabled === false ? null : data;
+}
+/** Your ladders and test results, without reading the history: the records wall and the recap. Null while not `enabled`, undefined until loaded. */
+export function useLaddersAndTests(enabled: boolean | undefined) {
+  return useLiveQuery(async () => (enabled ? repo.cali.laddersAndTests() : enabled === undefined ? undefined : null), [enabled]);
 }

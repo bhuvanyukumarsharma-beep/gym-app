@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { KindChips, useKind } from './KindChips';
 import { SetsBar, setsText } from './SetsBar';
 import { ChartEmpty } from '@/components/charts/ChartEmpty';
 import { balanceCharts, useChartModule } from '@/components/charts/chartModules';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { useExercises, usePersonalWeights, useProgressInputs, useRegions, useSuggestions } from '@/data/hooks';
 import { isSnoozed } from '@/domain/rules/engine';
+import { workoutsByColour } from '@/domain/cali/progress';
 import { pullPushRatio, pushPullPerWeek, sessionsPerWeek } from '@/domain/balance';
 import { GROUP_LABEL } from '@/domain/constants';
 import { weekWindow, weeklySetsByMuscle } from '@/domain/heat';
@@ -20,26 +22,36 @@ const KEY = [
   { label: 'Other', colour: 'var(--core)' },
 ];
 
+/** With calisthenics on, a gym push day and a calisthenics push workout share a colour. */
+const colourKey = (gymToo: boolean) => [
+  ...KEY.slice(0, 3),
+  { label: gymToo ? 'Core, other' : 'Core', colour: 'var(--core)' },
+  { label: 'Full body, conditioning', colour: 'var(--full)' },
+  { label: 'Skills, tests', colour: 'var(--skill)' },
+];
+
 /** Is your training balanced? Workouts per week, sets per muscle against target, and push against pull (spec 4.4). */
-export function BalanceTab() {
+export function BalanceTab({ cali }: { cali: boolean | undefined }) {
   const data = useProgressInputs();
   const { byId } = useExercises();
   const charts = useChartModule(balanceCharts);
+  const { kind, chips, setKind } = useKind(cali, data?.sessions);
+  const byColour = cali === true && kind !== 'gym';
   const regions = useRegions();
   const personal = usePersonalWeights(data);
   const w3 = useSuggestions().filter((x) => x.ruleId === 'W3' && !isSnoozed(x, isoDateLocal(new Date())));
   const today = isoDateLocal(new Date());
 
   const view = useMemo(() => {
-    if (!data) return null;
+    if (!data || cali === undefined) return null;
     const sets = weeklySetsByMuscle(data.stats, byId, weekWindow('this', today), personal);
     return {
-      weeks: sessionsPerWeek(data.sessions, today),
+      weeks: byColour ? workoutsByColour(data.sessions, today, kind) : sessionsPerWeek(data.sessions, today),
       pushPull: pushPullPerWeek(data.stats, byId, today),
       sets,
       scale: Math.max(24, ...regions.map((r) => Math.max(r.targetMax, sets[r.id] ?? 0))),
     };
-  }, [data, byId, today, regions, personal]);
+  }, [data, cali, byColour, kind, byId, today, regions, personal]);
 
   if (!view) return <p className="px-6 py-16 text-center text-muted">Loading…</p>;
   const last = view.pushPull[view.pushPull.length - 1];
@@ -49,10 +61,11 @@ export function BalanceTab() {
     <div className="space-y-7 px-4 pb-8 pt-4">
       <section>
         <h2 className="font-display text-[22px] font-bold">Workouts per week</h2>
-        <p className="mb-2 text-[13px] text-muted">The last 8 weeks, by day type.</p>
+        <p className="mb-2 text-[13px] text-muted">The last 8 weeks, by {byColour ? 'kind of workout' : 'day type'}.</p>
+        {chips && <KindChips kind={kind} onChange={setKind} className="mb-2" />}
         {charts ? <charts.SessionsChart weeks={view.weeks} /> : fallback}
         <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Colour key">
-          {KEY.map((k) => (
+          {(byColour ? colourKey(kind === 'all' && chips) : KEY).map((k) => (
             <li key={k.label} className="flex items-center gap-1.5 text-[13px]"><span className="size-3 rounded-sm" style={{ background: k.colour }} aria-hidden />{k.label}</li>
           ))}
         </ul>

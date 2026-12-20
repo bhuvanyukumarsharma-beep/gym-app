@@ -9,6 +9,7 @@ import { weekStartMonday } from '@/domain/chart';
 import { saveBackupFile } from '@/state/saveBackup';
 import { DAY_LABEL } from '@/domain/constants';
 import { isDay } from '@/domain/session';
+import { isRecord } from '@/domain/cali/records';
 import { CALI_FOCUS_LABEL, CALI_FOCUS_SHORT, dayScope, workoutLabel } from '@/domain/cali/focus';
 import { formatDateWeekday, pluralize } from '@/domain/format';
 import { PHOTO_INTERVAL_DEFAULT, photoReminderDue } from '@/domain/photos';
@@ -73,7 +74,7 @@ export function LastSessionCard({ kind = 'gym' }: { kind?: 'gym' | 'cali' }) {
     const s = [...mine].sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     const entryIds = new Set(data.entries.filter((e) => e.sessionId === s.id).map((e) => e.id));
     const stats = data.stats.filter((x) => entryIds.has(x.entryId));
-    return { s, stats, prs: stats.filter((x) => x.prFlags.length > 0) };
+    return { s, stats, prs: stats.filter((x) => isRecord(x, s.day === 'cali')) };
   }, [data, kind]);
   if (!last) return null;
   const names = last.stats.map((x) => byId.get(x.exerciseId)?.name).filter((n): n is string => !!n);

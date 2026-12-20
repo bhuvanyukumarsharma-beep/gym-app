@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { PageHeader } from '@/components/PageHeader';
 import { ladderChart, useChartModule } from '@/components/charts/chartModules';
@@ -17,6 +17,7 @@ import type { Exercise } from '@/types';
 /** Ladder detail `/cali/ladder/:id` (calisthenics spec 12.2): where you are, the chart, every step, prerequisites, note, Set my step and your edits. */
 export function LadderScreen() {
   const { id } = useParams();
+  const back = (useLocation().state as { from?: string } | null)?.from ?? '/cali/skills';
   const data = useLadderStatuses();
   const edits = useLadderEdits();
   const [range, setRange] = useState<RangeKey>(DEFAULT_RANGE);
@@ -42,7 +43,7 @@ export function LadderScreen() {
 
   return (
     <div className="pb-10" data-day={ladder.area}>
-      <PageHeader title={ladder.name} back="/cali/skills" subtitle={`${AREA_LABEL[ladder.area]}${ladder.advanced ? ' · Advanced' : ''}`} day={ladder.area} />
+      <PageHeader title={ladder.name} back={back} subtitle={`${AREA_LABEL[ladder.area]}${ladder.advanced ? ' · Advanced' : ''}`} day={ladder.area} />
 
       <section className="space-y-3 px-4 pt-4">
         <p className="text-[15px]">{ladder.goal}</p>

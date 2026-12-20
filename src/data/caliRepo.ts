@@ -9,7 +9,8 @@ import { isoDateLocal, isoDateTimeLocal, newId } from '@/domain/time';
 import { bodyweightOn } from '@/domain/body';
 import { normaliseGym, type GymProfile } from '@/domain/loads';
 import { effectiveLadder, effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
-import { liveEdits, putOnLadder, removeFromLadders } from '@/domain/cali/ladderView';
+import { liveEdits, putOnLadder, removeFromLadders, type LevelPoint } from '@/domain/cali/ladderView';
+import { ladderLines } from '@/domain/cali/progress';
 import { availableExerciseOf, ladderStatuses, stepAvailable, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
 import {
   latestResults, placementOf, resultsAsOf, startingSteps, stepIndexOf, stepTestSet, strengthProfile, testHomeCard, testLines, testSessions, testTrends, trainingLevel,
@@ -960,9 +961,26 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
       const kind = testHomeCard({ lastTestDate, block, retest: settings?.cali?.retest ?? 'block', testing: run != null, today });
       return kind && { kind, lastTestDate };
     },
+    /** Ladders with their lines, tests and plans for the Progress tabs, the weekly report and the recap (SPEC 16). */
+    async progressData(now = new Date()): Promise<CaliProgress> {
+      const [plans, env] = await Promise.all([d.plans.toArray(), ladderEnv(now)]);
+      const { ladders, ctx, testEnv, prereqOverrides } = env;
+      return { ladders, ctx, statuses: ladderStatuses(ladders, ctx), lines: ladderLines(ladders, ctx), testEnv, plans, prereqOverrides };
+    },
+    /** Your ladders (with your edits) and every test result, latest first, without reading the rest of the history. */
+    async laddersAndTests(): Promise<{ ladders: Ladder[]; tests: TestResult[] }> {
+      const [exercises, edits, cali] = await Promise.all([d.exercises.toArray(), kvGet<LadderEdits>(CALI_KV.ladderEdits), d.sessions.where('day').equals('cali').toArray()]);
+      const sessions = cali.filter((s) => s.status === 'finished' && s.caliFocus === 'test');
+      // One bulk read per workout and entry: filter() and anyOf() walk row by row, which is slow on a phone with years of history.
+      const entries = (await Promise.all(sessions.map((s) => d.entries.where('sessionId').equals(s.id).toArray()))).flat();
+      const sets = (await Promise.all(entries.map((e) => d.sets.where('entryId').equals(e.id).toArray()))).flat();
+      const ids = new Set(exercises.map((e) => e.id));
+      const { tests } = indexHistory({ sessions, entries, sets, caliIds: new Set(exercises.filter((e) => e.cali).map((e) => e.id)), stepOverrides: {}, today: '9999-12-31', testById: TEST_BY_ID });
+      return { ladders: effectiveLadders(LADDERS, liveEdits(edits, (id) => ids.has(id))), tests };
+    },
     /** Have you finished a calisthenics workout yet (tests count)? Progress shows the Tests tab from then on (SPEC 16.1). */
     async hasTrained(): Promise<boolean> {
-      return (await d.sessions.where('day').equals('cali').filter((s) => s.status === 'finished' && s.caliFocus !== 'gtg').count()) > 0;
+      return (await d.sessions.where('day').equals('cali').toArray()).some((s) => s.status === 'finished' && s.caliFocus !== 'gtg');
     },
   };
 }
@@ -991,6 +1009,17 @@ export interface TestReport {
   typicalSets: number | null;
   /** Starting steps and Move up are only offered on your latest test. */
   isLatest: boolean;
+}
+
+/** What Progress, the weekly report and the recap read about calisthenics beside the stored statistics (SPEC 16). */
+export interface CaliProgress {
+  ladders: Ladder[];
+  ctx: LadderCtx;
+  statuses: Map<string, LadderStatus>;
+  lines: Map<string, LevelPoint[]>;
+  testEnv: TestEnv;
+  plans: Plan[];
+  prereqOverrides: PrereqOverrides;
 }
 
 export interface LadderEnv extends PlanEnv {

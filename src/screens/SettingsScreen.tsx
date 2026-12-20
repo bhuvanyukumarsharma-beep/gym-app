@@ -69,11 +69,11 @@ export function SettingsScreen() {
     setMessage({ kind: 'ok', text: `Exported ${rows.length.toLocaleString('en-US')} sets as a spreadsheet file.` });
   };
 
-  const [sampling, setSampling] = useState<number | null>(null);
+  const [sampling, setSampling] = useState<{ weeks: number; caliWeeks?: number } | null>(null);
   const loadSample = async () => {
     if (!import.meta.env.DEV) return;
     const { loadSampleData } = await import('@/dev/loadSample');
-    const n = await loadSampleData(db, repo, new Date(), sampling ?? 12);
+    const n = await loadSampleData(db, repo, new Date(), sampling?.weeks, sampling?.caliWeeks);
     setSampling(null);
     setMessage({ kind: 'ok', text: `Sample data loaded: ${n} workouts, weigh-ins and marks from the sample history.` });
   };
@@ -239,8 +239,10 @@ export function SettingsScreen() {
         {import.meta.env.DEV && (
           <section>
             <h2 className="mb-2 font-display text-[20px] font-bold">Developer</h2>
-            <button onClick={() => setSampling(12)} className="h-12 w-full rounded-xl border border-line font-semibold">Load sample data (dev only)</button>
-            <button onClick={() => setSampling(214)} className="mt-2 h-12 w-full rounded-xl border border-line font-semibold">Load 750 sessions (dev only)</button>
+            <button onClick={() => setSampling({ weeks: 12 })} className="h-12 w-full rounded-xl border border-line font-semibold">Load sample data (dev only)</button>
+            <button onClick={() => setSampling({ weeks: 214 })} className="mt-2 h-12 w-full rounded-xl border border-line font-semibold">Load 750 sessions (dev only)</button>
+            <button onClick={() => setSampling({ weeks: 12, caliWeeks: 14 })} className="mt-2 h-12 w-full rounded-xl border border-line font-semibold">Load sample data with calisthenics (dev only)</button>
+            <button onClick={() => setSampling({ weeks: 214, caliWeeks: 82 })} className="mt-2 h-12 w-full rounded-xl border border-line font-semibold">Load 750 gym and 250 calisthenics (dev only)</button>
             <p className="mt-1 text-[13px] text-muted">Fills the app with 12 weeks of made-up training so the Progress tabs have something to show. Only in the dev build.</p>
           </section>
         )}
@@ -317,7 +319,7 @@ export function SettingsScreen() {
 
       {import.meta.env.DEV && (
         <ConfirmDialog open={sampling !== null} danger title="Replace everything with sample data?" confirmLabel="Replace with sample data" onCancel={() => setSampling(null)} onConfirm={loadSample}>
-          <p>This deletes the workouts, felt and pain marks and body weights on this phone and puts made-up ones in their place. Your exercises, notes and settings stay.</p>
+          <p>This deletes the workouts, felt and pain marks and body weights on this phone and puts made-up ones in their place. Your exercises, notes and settings stay.{sampling?.caliWeeks ? ' The calisthenics sample also replaces your plans and equipment and turns on Both.' : ''}</p>
           <button onClick={exportBackup} className="mt-3 h-11 w-full rounded-xl border border-line font-semibold">Save a backup first</button>
         </ConfirmDialog>
       )}

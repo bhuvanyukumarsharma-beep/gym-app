@@ -41,6 +41,9 @@ export const CALI_FOCUS_LABEL: Readonly<Record<CaliFocus, string>> = {
   custom: 'Custom',
 };
 
+/** The same on a tile or in a list with no "Calisthenics" beside it: "Full body", "Upper body". */
+export const focusName = (f: CaliFocus): string => (f === 'full' || f === 'upper' || f === 'lower' ? `${CALI_FOCUS_LABEL[f]} body` : f === 'test' ? 'Level test' : CALI_FOCUS_LABEL[f]);
+
 /** "Calisthenics · Pull" style title for a workout, or the gym day's label. */
 export function workoutLabel(day: SessionDay, caliFocus: CaliFocus | undefined, dayLabel: (d: SessionDay) => string): string {
   if (day !== 'cali') return dayLabel(day);

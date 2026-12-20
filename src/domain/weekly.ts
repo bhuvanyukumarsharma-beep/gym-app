@@ -4,6 +4,7 @@ import { trend, trendPoints } from './calc';
 import { weightChange, weightRate, windowAverage, type WeightChange, type WeightRate } from './bodytrend';
 import type { HeatLevel } from './bodymap';
 import { volumeLevel, weeklySetsByMuscle, type PersonalWeights } from './heat';
+import { caliBadges } from './cali/records';
 import { rateStatus, type Goal, type Profile, type RateStatus } from './profile';
 import type { BodyLog, EntryStat, Exercise, IsoDate, MuscleId, MuscleRegion, PainMark, PrFlag, SessionDay, Suggestion } from '@/types';
 
@@ -20,6 +21,8 @@ export interface ReportInput {
   suggestions: readonly Suggestion[];
   today: IsoDate;
   personal?: PersonalWeights;
+  /** Entries logged in calisthenics workouts, so their records are the calisthenics ones. Left out in Gym mode. */
+  caliEntries?: ReadonlySet<string>;
 }
 
 export interface ReportRegion {
@@ -44,10 +47,11 @@ export interface WeeklyReport {
   /** Up to 3 exercises done this week whose estimated 1RM line is rising fastest. */
   fastest: { exerciseId: string; pctPerWeek: number }[];
   stalled: string[];
-  prs: { exerciseId: string; date: IsoDate; flags: PrFlag[] }[];
+  /** `badge`: a calisthenics record in words ("Most reps: 14"). A new step is in the report's ladders section instead. */
+  prs: { exerciseId: string; date: IsoDate; flags: PrFlag[]; badge?: string }[];
   pain: PainMark[];
   weight: { avg: number | null; change: WeightChange | null; rate: WeightRate | null; goal: Goal | null; status: RateStatus | null };
-  /** W1–W4 and B1 findings. Shown for this week and last week only, because they describe now. */
+  /** W1–W4 and B1 findings, and the calisthenics C findings from C7. Shown for this week and last week only, because they describe now. */
   findings: Suggestion[];
 }
 
@@ -99,7 +103,13 @@ export function buildWeeklyReport(input: ReportInput, weekStart: IsoDate): Weekl
     levels,
     fastest: fastest.slice(0, FASTEST),
     stalled: live.filter((s) => s.ruleId === 'G1' && s.exerciseId).map((s) => s.exerciseId as string),
-    prs: stats.filter((s) => s.prFlags.length > 0).map((s) => ({ exerciseId: s.exerciseId, date: s.date, flags: s.prFlags })).sort((a, b) => (a.date < b.date ? 1 : -1)),
+    prs: stats.flatMap((s): WeeklyReport['prs'] => {
+      if (s.cali && input.caliEntries?.has(s.entryId)) {
+        const [badge] = caliBadges(s.cali, null);
+        return badge ? [{ exerciseId: s.exerciseId, date: s.date, flags: [], badge }] : [];
+      }
+      return s.prFlags.length > 0 ? [{ exerciseId: s.exerciseId, date: s.date, flags: s.prFlags }] : [];
+    }).sort((a, b) => (a.date < b.date ? 1 : -1)),
     pain: input.pain.filter((p) => p.createdAt.slice(0, 10) >= weekStart && p.createdAt.slice(0, 10) <= weekEnd).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)),
     weight: {
       avg: windowAverage(input.logs, asOf),
@@ -108,7 +118,7 @@ export function buildWeeklyReport(input: ReportInput, weekStart: IsoDate): Weekl
       goal,
       status: rate && goal ? rateStatus(goal, rate.ratePct) : null,
     },
-    findings: live.filter((s) => /^W\d$/.test(s.ruleId) || s.ruleId === 'B1'),
+    findings: live.filter((s) => /^(W\d|C\d+)$/.test(s.ruleId) || s.ruleId === 'B1'),
   };
 }
 

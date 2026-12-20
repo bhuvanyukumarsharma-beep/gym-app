@@ -16,13 +16,15 @@ interface Props {
   /** entryId of the tapped point. */
   selected: string | null;
   onSelect: (entryId: string | null) => void;
+  /** Practice that is not a workout (greasing the groove), as small grey dots. */
+  practice?: { date: IsoDate; best: number }[];
 }
 
 const t = (d: IsoDate) => Date.parse(`${d}T12:00:00Z`);
 const AXIS = { fill: 'var(--muted)', fontSize: 11, fontFamily: 'var(--font-display)' } as const;
 
 interface DotProps { cx?: number; cy?: number; payload?: Row }
-interface Row { x: number; entryId: string; value: number | null; topLoadKg: number | null; volumeKg: number; pr: boolean; deload: boolean }
+interface Row { x: number; entryId: string; value: number | null; topLoadKg: number | null; volumeKg: number; pr: boolean; deload: boolean; practice?: number }
 
 /** A star for a session that set a record, a dot otherwise, with a roomy invisible target so a thumb can hit it. */
 function Marker({ cx, cy, payload, selected, onSelect }: DotProps & { selected: string | null; onSelect: (id: string | null) => void }) {
@@ -54,10 +56,14 @@ function starPath(cx: number, cy: number, r: number): string {
  * The exercise progress chart (spec 4.2). Strength: session e1RM (or best reps / seconds / metres) as a line, with a dot for
  * the top-set load, a star on record sessions and shaded deload weeks. Volume: one bar per session. Tap a point or bar to select it.
  */
-export function ProgressChart({ points, metric, mode, unit, deloads, selected, onSelect }: Props) {
+export function ProgressChart({ points, metric, mode, unit, deloads, selected, onSelect, practice = [] }: Props) {
   if (points.length < 2) return <ChartEmpty message="Log this exercise twice to see your progress line." />;
 
   const rows: Row[] = points.map((p) => ({ x: t(p.date), entryId: p.entryId, value: p.value, topLoadKg: p.topLoadKg, volumeKg: p.volumeKg, pr: p.pr, deload: p.deload }));
+  if (practice.length > 0) {
+    rows.push(...practice.map((p) => ({ x: t(p.date), entryId: `practice:${p.date}`, value: null, topLoadKg: null, volumeKg: 0, pr: false, deload: false, practice: p.best })));
+    rows.sort((a, b) => a.x - b.x);
+  }
   const xs = rows.map((r) => r.x);
   const domain: [number, number] = [Math.min(...xs) - 86_400_000, Math.max(...xs) + 86_400_000];
   const tick = (v: number) => formatDateShort(new Date(v).toISOString().slice(0, 10));
@@ -82,6 +88,7 @@ export function ProgressChart({ points, metric, mode, unit, deloads, selected, o
           ) : (
             <>
               {metric === 'e1rm' && <Line dataKey="topLoadKg" stroke="none" dot={{ r: 3, fill: 'var(--muted)', stroke: 'none' }} activeDot={false} isAnimationActive={false} connectNulls={false} />}
+              {practice.length > 0 && <Line dataKey="practice" stroke="none" dot={{ r: 2.5, fill: 'var(--muted)', stroke: 'none' }} activeDot={false} isAnimationActive={false} />}
               <Line
                 dataKey="value"
                 stroke="var(--day)"

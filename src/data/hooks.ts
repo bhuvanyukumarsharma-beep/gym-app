@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { liveQuery } from 'dexie';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
+import { sharedLive } from './sharedLive';
 import { DEFAULT_SETTINGS, repo, type EntryWithSets, type PastPerformance, type PickerStatRow } from './repo';
 import { bodyweightOn } from '@/domain/body';
 import { gtgHistoryText } from '@/domain/cali/gtg';
+import { isRecord } from '@/domain/cali/records';
 import { rowStats, sessionStats, type SessionStats } from '@/domain/session';
 import { applyPainCut, computeTarget } from '@/domain/rules/target';
 import type { TargetResult } from '@/domain/rules/types';
@@ -61,7 +62,7 @@ export interface SessionRow {
   session: Session;
   stats: SessionStats;
   exerciseNames: string[];
-  /** Some exercise in it set a record (any of its stored prFlags). */
+  /** Some exercise in it set a record: calisthenics records for a calisthenics workout, gym ones otherwise, as on its summary. */
   hasNewBest: boolean;
   /** A greasing the groove day: "GTG: 6 sets of pull-ups" (calisthenics spec 11). It has no statistics. */
   gtg?: string;
@@ -105,7 +106,7 @@ export function useSessionRows() {
         session,
         stats: rowStats(counted.map((x) => x.stat)),
         exerciseNames: counted.map((x) => exById.get(x.e.exerciseId)?.name ?? x.e.exerciseId),
-        hasNewBest: counted.some((x) => x.stat.prFlags.length > 0),
+        hasNewBest: counted.some((x) => isRecord(x.stat, session.day === 'cali')),
       });
     }
     return out;
@@ -233,23 +234,8 @@ export function useAvoidJoints(enabled = true) {
 /** Everything the changes feed is built from, live. Undefined until the first read. */
 /** Stats, finished workouts, felt and pain marks and body logs for the Muscles, Balance and Body weight tabs. Undefined until loaded. */
 type Inputs = Awaited<ReturnType<typeof repo.progressInputs>>;
-let sharedInputs: Inputs | undefined;
-const inputListeners = new Set<() => void>();
-let inputSub: { unsubscribe(): void } | null = null;
-function subscribeInputs(cb: () => void) {
-  inputListeners.add(cb);
-  if (!inputSub) {
-    inputSub = liveQuery(() => repo.progressInputs()).subscribe({ next: (v) => { sharedInputs = v; inputListeners.forEach((l) => l()); }, error: () => {} });
-  }
-  return () => {
-    inputListeners.delete(cb);
-    if (inputListeners.size === 0) setTimeout(() => { if (inputListeners.size === 0) { inputSub?.unsubscribe(); inputSub = null; sharedInputs = undefined; } }, 0);
-  };
-}
 /** One shared live read for every card on a screen, so Home reads the history once rather than once per card. */
-export function useProgressInputs(): Inputs | undefined {
-  return useSyncExternalStore(subscribeInputs, () => sharedInputs);
-}
+export const useProgressInputs: () => Inputs | undefined = sharedLive(() => repo.progressInputs());
 
 export function useFeedHistory() {
   return useLiveQuery(() => repo.feedHistory(), []);

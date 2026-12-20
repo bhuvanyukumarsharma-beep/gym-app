@@ -1,12 +1,15 @@
 import { addDays, daysBetween, weekStartMonday } from './chart';
 import { BODYWEIGHT_WINDOW_DAYS } from './constants';
 import { formatKg } from './format';
+import { caliRecordLine } from './cali/records';
 import type { EntryStat, IsoDate, PainMark } from '@/types';
 
-export type FeedKind = 'new' | 'up' | 'down' | 'dropped' | 'back' | 'pr' | 'deload_start' | 'deload_end' | 'pain_first' | 'pain_recurring' | 'bodyweight';
+/** The calisthenics kinds (calisthenics spec 16.3) are built in cali/feed.ts. */
+export type CaliFeedKind = 'cali_step' | 'cali_step_down' | 'cali_ladder' | 'cali_test' | 'cali_plan' | 'cali_block' | 'cali_unlock' | 'cali_override';
+export type FeedKind = 'new' | 'up' | 'down' | 'dropped' | 'back' | 'pr' | 'deload_start' | 'deload_end' | 'pain_first' | 'pain_recurring' | 'bodyweight' | CaliFeedKind;
 export type FeedGroup = 'changes' | 'records' | 'health';
-export type FeedFilter = 'all' | FeedGroup;
-export type FeedLink = { type: 'exercise' | 'muscle' | 'session'; id: string } | null;
+export type FeedFilter = 'all' | FeedGroup | 'cali';
+export type FeedLink = { type: 'exercise' | 'muscle' | 'session' | 'ladder' | 'test' | 'plan'; id: string } | null;
 
 export interface FeedEvent {
   id: string;
@@ -15,6 +18,17 @@ export interface FeedEvent {
   group: FeedGroup;
   text: string;
   link: FeedLink;
+  /** About calisthenics: the Calisthenics filter. */
+  cali?: true;
+}
+
+/** What calisthenics adds to the feed. Left out in Gym mode, so the gym feed is as it always was. */
+export interface CaliFeedPart {
+  events: FeedEvent[];
+  /** "exerciseId:date" of the first workout on a ladder, which says "Started the … ladder" instead of "Added …". */
+  started: ReadonlySet<string>;
+  /** Entries logged in calisthenics workouts: they show calisthenics records, not weight changes. */
+  entries: ReadonlySet<string>;
 }
 
 export interface FeedHistory {
@@ -44,18 +58,20 @@ const DELOAD_DAYS = 7;
 
 const GROUP: Record<FeedKind, FeedGroup> = {
   new: 'changes', up: 'changes', down: 'changes', dropped: 'changes', back: 'changes', deload_start: 'changes', deload_end: 'changes',
-  pr: 'records', pain_first: 'health', pain_recurring: 'health', bodyweight: 'health',
+  pr: 'records', cali_step: 'records', cali_step_down: 'changes', cali_ladder: 'changes', cali_test: 'changes', cali_plan: 'changes', cali_block: 'changes', cali_unlock: 'changes', cali_override: 'changes',
+  pain_first: 'health', pain_recurring: 'health', bodyweight: 'health',
 };
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const weeks = (days: number) => Math.round(days / 7);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /** Everything that changed, built from history on demand and never stored. Newest first; nothing after `today`. */
-export function buildFeed(h: FeedHistory, today: IsoDate, labels: FeedLabels): FeedEvent[] {
-  const out: FeedEvent[] = [];
-  const push = (kind: FeedKind, date: IsoDate, key: string, text: string, link: FeedLink) => {
-    if (date <= today) out.push({ id: `${kind}:${key}:${date}`, date, kind, group: GROUP[kind], text, link });
+export function buildFeed(h: FeedHistory, today: IsoDate, labels: FeedLabels, cali?: CaliFeedPart): FeedEvent[] {
+  const out: FeedEvent[] = (cali?.events ?? []).filter((e) => e.date <= today);
+  const push = (kind: FeedKind, date: IsoDate, key: string, text: string, link: FeedLink, isCali = false) => {
+    if (date <= today) out.push({ id: `${kind}:${key}:${date}`, date, kind, group: GROUP[kind], text, link, ...(isCali ? { cali: true as const } : {}) });
   };
+  const inCali = (s: EntryStat) => cali?.entries.has(s.entryId) ?? false;
   const deloadDates = new Set(h.sessions.filter((s) => s.isDeload).map((s) => s.date));
 
   // ---- per exercise ----
@@ -65,32 +81,39 @@ export function buildFeed(h: FeedHistory, today: IsoDate, labels: FeedLabels): F
     const stats = list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.entryId < b.entryId ? -1 : 1));
     const name = labels.exercise(id);
     const link: FeedLink = { type: 'exercise', id };
-    push('new', stats[0].date, id, `Added ${name}`, link);
+    if (!cali?.started.has(`${id}:${stats[0].date}`)) push('new', stats[0].date, id, `Added ${name}`, link, inCali(stats[0]));
+    let lastGym: EntryStat | undefined; // weights are compared between gym workouts only
 
     for (let i = 0; i < stats.length; i++) {
       const s = stats[i];
       const prev = stats[i - 1];
+      const asCali = inCali(s) && s.cali != null;
+      const gymPrev = lastGym;
+      if (!asCali) lastGym = s;
 
-      if (prev && s.topLoadKg != null && prev.topLoadKg != null && s.date > prev.date) {
-        const diff = round1(s.topLoadKg - prev.topLoadKg);
-        if (diff > 0) push('up', s.date, s.entryId, `${name} +${formatKg(diff)} kg (${formatKg(prev.topLoadKg)} → ${formatKg(s.topLoadKg)})`, link);
-        else if (prev.topLoadKg > 0 && s.topLoadKg <= prev.topLoadKg * (1 - DOWN_PCT) && !deloadDates.has(s.date)) {
-          push('down', s.date, s.entryId, `${name} −${formatKg(-diff)} kg (${formatKg(prev.topLoadKg)} → ${formatKg(s.topLoadKg)})`, link);
+      if (!asCali && gymPrev && s.topLoadKg != null && gymPrev.topLoadKg != null && s.date > gymPrev.date) {
+        const diff = round1(s.topLoadKg - gymPrev.topLoadKg);
+        if (diff > 0) push('up', s.date, s.entryId, `${name} +${formatKg(diff)} kg (${formatKg(gymPrev.topLoadKg)} → ${formatKg(s.topLoadKg)})`, link, inCali(s));
+        else if (gymPrev.topLoadKg > 0 && s.topLoadKg <= gymPrev.topLoadKg * (1 - DOWN_PCT) && !deloadDates.has(s.date)) {
+          push('down', s.date, s.entryId, `${name} −${formatKg(-diff)} kg (${formatKg(gymPrev.topLoadKg)} → ${formatKg(s.topLoadKg)})`, link, inCali(s));
         }
       }
 
-      if (s.prFlags.length > 0) {
+      if (asCali) {
+        const line = caliRecordLine(s.cali!, name);
+        if (line) push('pr', s.date, s.entryId, line, link, true);
+      } else if (s.prFlags.length > 0) {
         const f = s.prFlags;
         const text = f.includes('e1rm') && s.bestE1rm != null ? `e1RM PR on ${name}: ${formatKg(round1(s.bestE1rm))} kg`
           : f.includes('weight') && s.topLoadKg != null ? `Weight PR on ${name}: ${formatKg(s.topLoadKg)} kg`
           : f.includes('reps') ? `Reps PR on ${name}${s.bestReps != null ? `: ${s.bestReps}` : ''}`
           : `Volume PR on ${name}: ${Math.round(s.volumeKg)} kg`;
-        push('pr', s.date, s.entryId, text, link);
+        push('pr', s.date, s.entryId, text, link, inCali(s));
       }
 
       // The gap before this workout: "back again". The gap after the last one is checked once the loop ends.
       if (prev && daysBetween(prev.date, s.date) >= BACK_AFTER_DAYS) {
-        push('back', s.date, s.entryId, `Back to ${name} after ${plural(weeks(daysBetween(prev.date, s.date)), 'week')}`, link);
+        push('back', s.date, s.entryId, `Back to ${name} after ${plural(weeks(daysBetween(prev.date, s.date)), 'week')}`, link, inCali(s));
       }
     }
 
@@ -102,7 +125,7 @@ export function buildFeed(h: FeedHistory, today: IsoDate, labels: FeedLabels): F
       if (next && next.date < day21) continue;
       const from = addDays(last.date, -(DROPPED_LOOKBACK_DAYS - 1));
       const recent = stats.filter((x) => x.date >= from && x.date <= last.date).length;
-      if (recent >= DROPPED_MIN_SESSIONS) push('dropped', day21, id, `Dropped ${name}: last done ${plural(weeks(DROPPED_AFTER_DAYS), 'week')} ago`, link);
+      if (recent >= DROPPED_MIN_SESSIONS) push('dropped', day21, id, `Dropped ${name}: last done ${plural(weeks(DROPPED_AFTER_DAYS), 'week')} ago`, link, inCali(last));
     }
   }
 
@@ -164,12 +187,12 @@ export function buildFeed(h: FeedHistory, today: IsoDate, labels: FeedLabels): F
     moved = state;
   }
 
-  const order: Record<FeedKind, number> = { pr: 0, up: 1, down: 2, new: 3, back: 4, dropped: 5, deload_start: 6, deload_end: 7, pain_recurring: 8, pain_first: 9, bodyweight: 10 };
+  const order: Record<FeedKind, number> = { cali_step: -1, cali_test: -2, cali_plan: 11, cali_block: 12, cali_ladder: 3, cali_step_down: 2, cali_unlock: 13, cali_override: 14, pr: 0, up: 1, down: 2, new: 3, back: 4, dropped: 5, deload_start: 6, deload_end: 7, pain_recurring: 8, pain_first: 9, bodyweight: 10 };
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : order[a.kind] - order[b.kind] || (a.id < b.id ? -1 : 1)));
 }
 
 export function filterFeed(events: readonly FeedEvent[], filter: FeedFilter): FeedEvent[] {
-  return filter === 'all' ? [...events] : events.filter((e) => e.group === filter);
+  return filter === 'all' ? [...events] : events.filter((e) => (filter === 'cali' ? e.cali === true : e.group === filter));
 }
 
 /** Events grouped by the Monday of their week, newest week first. */

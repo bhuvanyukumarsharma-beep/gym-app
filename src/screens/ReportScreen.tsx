@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { BodyMap } from '@/components/bodymap/BodyMap';
 import { PageHeader } from '@/components/PageHeader';
+import { FocusTiles, LaddersThisWeek } from '@/components/progress/CaliReport';
 import { SetsBar, setsText } from '@/components/progress/SetsBar';
 import { SuggestionCard } from '@/components/SuggestionCard';
+import { useCaliInProgress, useCaliProgress } from '@/data/caliHooks';
 import { useExercises, usePersonalWeights, useProfile, useProgressInputs, useRegions, useSuggestions } from '@/data/hooks';
 import { muscleLabel } from '@/data/seed';
+import { caliEntryIds, caliWeek, weekFocuses } from '@/domain/cali/progress';
 import { weekStartMonday } from '@/domain/chart';
 import { GROUP_LABEL } from '@/domain/constants';
 import { formatDateShort, formatKg, pluralize } from '@/domain/format';
@@ -28,16 +31,23 @@ export function ReportScreen() {
   const regions = useRegions();
   const personal = usePersonalWeights(data);
   const [view, setView] = useState<'front' | 'back'>('front');
+  // Once calisthenics is on: its workouts by focus, its records and the ladders you trained (calisthenics spec 16.4).
+  const cali = useCaliInProgress();
+  const caliData = useCaliProgress(cali);
 
   const valid = weekStart != null && /^\d{4}-\d{2}-\d{2}$/.test(weekStart) && isWeekStart(weekStart) && weekStart <= weekStartMonday(today);
   const report = useMemo(
-    () => (data && valid ? buildWeeklyReport({ stats: data.stats, sessions: data.sessions, pain: data.pain, logs: data.logs, exById: byId, regions, profile, suggestions, today, personal }, weekStart as string) : null),
-    [data, byId, profile, suggestions, today, valid, weekStart, regions, personal],
+    () => (data && valid && cali !== undefined ? buildWeeklyReport({ stats: data.stats, sessions: data.sessions, pain: data.pain, logs: data.logs, exById: byId, regions, profile, suggestions, today, personal, caliEntries: cali ? caliEntryIds(data) : undefined }, weekStart as string) : null),
+    [cali, data, byId, profile, suggestions, today, valid, weekStart, regions, personal],
+  );
+  const mine = useMemo(
+    () => (data && caliData && valid ? caliWeek({ sessions: data.sessions, stats: data.stats, ladders: caliData.ladders, statuses: caliData.statuses, lines: caliData.lines, exercises: byId, today }, weekStart as string) : null),
+    [data, caliData, valid, byId, today, weekStart],
   );
   const weeks = useMemo(() => reportWeeks(data?.sessions ?? [], today), [data, today]);
 
   if (!valid) return <Navigate to={`/report/${weekStartMonday(today)}`} replace />;
-  if (!report) return <p className="p-8 text-center text-muted">Loading…</p>;
+  if (!report || !data) return <p className="p-8 text-center text-muted">Loading…</p>;
 
   const prev = neighbourWeek(report.weekStart, -1, today);
   const next = neighbourWeek(report.weekStart, 1, today);
@@ -45,6 +55,9 @@ export function ReportScreen() {
   const title = report.isCurrent ? 'This week' : `Week of ${formatDateShort(report.weekStart)}`;
   const w = report.weight;
   const groups = Object.keys(GROUP_LABEL).map((g) => ({ key: g, rows: report.regions.filter((r) => r.group === g) }));
+  // The Push, Pull, Legs and Other tiles stay unless every workout of the week was calisthenics.
+  const focuses = cali ? weekFocuses(data.sessions, report.weekStart) : [];
+  const gymTiles = report.sessions.push + report.sessions.pull + report.sessions.legs + report.sessions.other > 0 || focuses.length === 0;
   const scale = Math.max(24, ...report.regions.map((r) => Math.max(r.max, r.sets)));
 
   return (
@@ -58,7 +71,7 @@ export function ReportScreen() {
       <div className="space-y-7 px-4 pt-4">
         <section>
           <h2 className="mb-2 font-display text-[22px] font-bold">Workouts</h2>
-          <div className="grid grid-cols-4 gap-2" data-testid="report-sessions">
+          <div className={gymTiles ? 'grid grid-cols-4 gap-2' : 'hidden'} data-testid="report-sessions">
             {([['push', 'Push'], ['pull', 'Pull'], ['legs', 'Legs'], ['other', 'Other']] as const).map(([k, label]) => (
               <div key={k} data-day={k === 'other' ? 'core' : k} className="rounded-2xl bg-surface p-3 text-center">
                 <p className="num text-[32px] font-bold leading-none">{report.sessions[k]}</p>
@@ -66,8 +79,11 @@ export function ReportScreen() {
               </div>
             ))}
           </div>
+          <FocusTiles focuses={focuses} />
           <p className="mt-1.5 text-[13px] text-muted">{pluralize(report.sessions.total, 'workout')}{report.sessions.deload > 0 ? ` · ${report.sessions.deload} in a deload week` : ''}</p>
         </section>
+
+        {cali && <LaddersThisWeek week={mine} ladders={caliData?.ladders ?? []} from={`/report/${report.weekStart}`} />}
 
         <section>
           <h2 className="mb-2 font-display text-[22px] font-bold">Sets per muscle</h2>
@@ -139,7 +155,7 @@ export function ReportScreen() {
                 <li key={`${p.exerciseId}${p.date}`}>
                   <Link to={`/progress/exercise/${p.exerciseId}`} className="flex min-h-12 items-center gap-2 rounded-xl bg-surface px-3 py-2">
                     <span className="min-w-0 flex-1 font-semibold">{nameOf(p.exerciseId)}</span>
-                    <span className="rounded-full bg-ok px-2.5 py-0.5 text-[12px] font-bold text-on-ok">{PR_WORD[p.flags[0] === 'e1rm' ? 'e1rm' : p.flags[0]]}</span>
+                    <span className="rounded-full bg-ok px-2.5 py-0.5 text-[12px] font-bold text-on-ok">{p.badge ?? PR_WORD[p.flags[0]]}</span>
                     <span className="text-[12px] text-muted">{formatDateShort(p.date)}</span>
                   </Link>
                 </li>

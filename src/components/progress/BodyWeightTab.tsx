@@ -9,6 +9,7 @@ import { SuggestionCard } from '@/components/SuggestionCard';
 import { useExercises, useProfile, useProgressInputs, useSuggestions } from '@/data/hooks';
 import { inRange, type RangeKey } from '@/domain/chart';
 import { MEASUREMENTS } from '@/domain/constants';
+import { addedWeightBests } from '@/domain/cali/progress';
 import { measurementSeries, relativeStrength, topCompoundLifts, weightChange, weightRate, weightSeries, type MeasurementKey } from '@/domain/bodytrend';
 import { formatPct, goalBand, goalRangeText, GOAL_RATE, rateStatus } from '@/domain/profile';
 import { isSnoozed } from '@/domain/rules/engine';
@@ -24,7 +25,7 @@ const RANGES: { key: RangeKey; label: string }[] = [
 const signed = (n: number, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(digits)}`;
 
 /** Weigh-ins and the 7-day average, strength relative to body weight, and measurements (spec 4.5). */
-export function BodyWeightTab() {
+export function BodyWeightTab({ cali }: { cali: boolean | undefined }) {
   const data = useProgressInputs();
   const { byId } = useExercises();
   const chart = useChartModule(weightChart);
@@ -49,6 +50,7 @@ export function BodyWeightTab() {
 
   if (!view) return <p className="px-6 py-16 text-center text-muted">Loading…</p>;
   const { change } = view;
+  const added = cali && data ? addedWeightBests(data.stats, byId) : [];
   const last: Partial<Record<MeasurementKey, number>> = Object.fromEntries(view.measures.filter((m) => m.series.length > 0).map((m) => [m.key, m.series[m.series.length - 1].value]));
 
   return (
@@ -116,6 +118,26 @@ export function BodyWeightTab() {
           </ul>
         )}
       </section>
+
+      {added.length > 0 && (
+        <section data-testid="added-weight">
+          <h2 className="font-display text-[22px] font-bold">Added weight</h2>
+          <p className="mb-2 text-[13px] text-muted">Your heaviest clean set on top of your body weight.</p>
+          <ul className="overflow-hidden rounded-2xl border border-line bg-surface">
+            {added.map((a) => (
+              <li key={a.exerciseId} className="border-b border-line last:border-b-0">
+                <Link to={`/progress/exercise/${a.exerciseId}`} className="flex min-h-14 items-center gap-3 px-3 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold">{byId.get(a.exerciseId)?.name ?? a.exerciseId}</span>
+                    <span className="text-[13px] text-muted">{formatDateShort(a.date)}</span>
+                  </span>
+                  <span className="num text-[20px] font-bold">+{formatKg(a.kg)} kg × {a.reps}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section>
         <div className="mb-2 flex items-center justify-between gap-3">
