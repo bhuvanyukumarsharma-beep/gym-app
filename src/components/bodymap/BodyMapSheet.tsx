@@ -20,6 +20,8 @@ interface Props {
   initialMode?: 'felt' | 'pain';
   /** The set in progress, offered on the pain sheet. */
   setOrder?: number;
+  /** Calisthenics workouts: joint dots win a tap over the muscles around them. */
+  jointsOnTop?: boolean;
 }
 
 const seg = (on: boolean) => `h-12 flex-1 rounded-xl text-[15px] font-semibold ${on ? 'bg-btn text-on-btn' : 'text-muted'}`;
@@ -28,7 +30,7 @@ const seg = (on: boolean) => `h-12 flex-1 rounded-xl text-[15px] font-semibold $
  * The body map in a sheet: Felt and Pain modes, Front / Back, List, and Looks right / Save / Skip (spec 3.2, 2.5).
  * Felt starts from what the exercise should work. Skip saves nothing and costs nothing.
  */
-export function BodyMapSheet({ open, onClose, sessionId, exercise, entryId, initialMode = 'felt', setOrder }: Props) {
+export function BodyMapSheet({ open, onClose, sessionId, exercise, entryId, initialMode = 'felt', setOrder, jointsOnTop }: Props) {
   const canFelt = !!exercise && !!entryId;
   const saved = useFelt(open && canFelt ? entryId : undefined);
   const marks = usePainMarks(open ? sessionId : undefined);
@@ -104,6 +106,7 @@ export function BodyMapSheet({ open, onClose, sessionId, exercise, entryId, init
               expected={expected}
               felt={felt}
               pain={entryMarks}
+              jointsOnTop={jointsOnTop}
               onMuscleTap={(id, side) => (mode === 'felt' ? (setTouched(true), setFelt((m) => cycleFelt(m, id))) : setPain({ mode: 'new', kind: 'muscle', locationId: id, side: sideOf(side) }))}
               onMuscleLongPress={mode === 'felt' ? (id, side) => setPain({ mode: 'new', kind: 'muscle', locationId: id, side: sideOf(side) }) : undefined}
               onJointTap={(id, side) => setPain({ mode: 'new', kind: 'joint', locationId: id, side })}

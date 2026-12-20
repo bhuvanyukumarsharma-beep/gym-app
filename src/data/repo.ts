@@ -23,8 +23,9 @@ import { caliStat } from '@/domain/cali/records';
 import { effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
 import { graduated, stepIds } from '@/domain/cali/ladders';
 import { indexHistory } from '@/domain/cali/history';
+import { breakSince } from '@/domain/cali/plan';
 import { cleanOverrides, effectiveRegions, validateTarget } from '@/domain/targets';
-import { mergeSuggestions, runRules, snoozeUntil, type HistoryIndex, type RuleContext } from '@/domain/rules/engine';
+import { isCaliRule, mergeSuggestions, runRules, snoozeUntil, type HistoryIndex, type RuleContext } from '@/domain/rules/engine';
 import { ALL_RULES, WHEN } from '@/domain/rules/registry';
 import type { RuleId } from '@/domain/rules/types';
 import { addDays, weekStartMonday } from '@/domain/chart';
@@ -134,6 +135,11 @@ function readCoachHistory(raw: unknown): CoachHistoryItem[] {
   return raw.filter((h): h is CoachHistoryItem => !!h && typeof h.date === 'string' && validateReply(h.reply).ok).map((h) => ({ date: h.date, reply: h.reply }));
 }
 
+/** How many past workouts of an exercise the target rules look at. */
+const PAST_COUNT = 8;
+/** From this many exercises on, reading every set at once is quicker than reading them per exercise. */
+const BULK_SETS_FROM = 12;
+
 /** All database reads and writes live here. Screens never touch Dexie tables directly. */
 export function createRepo(d: GymDB) {
   const sortByOrder = <T extends { order: number }>(rows: T[]) => rows.sort((a, b) => a.order - b.order);
@@ -158,7 +164,7 @@ export function createRepo(d: GymDB) {
 
   /** Past workouts with sets of one exercise, newest first (see `pastEntries` on the repo). */
   async function pastFor(exerciseId: string, opts: { exceptSessionId?: string; upToDate?: IsoDate; count?: number } = {}): Promise<PastEntry[]> {
-    const count = opts.count ?? 8;
+    const count = opts.count ?? PAST_COUNT;
     const entries = await newestFirst(
       (await entriesOfExercise(exerciseId)).filter((e) => e.sessionId !== opts.exceptSessionId && (opts.upToDate == null || e.date <= opts.upToDate)),
     );
@@ -171,12 +177,46 @@ export function createRepo(d: GymDB) {
     return out;
   }
 
+  /** `pastFor` for many exercises, from rows already read: the history is walked once, not once per exercise. Same results. */
+  async function pastOf(ids: readonly string[], sessions: readonly Session[], entries: readonly Entry[], sets: readonly SetRow[] | null): Promise<Map<string, PastEntry[]>> {
+    const out = new Map<string, PastEntry[]>(ids.map((id) => [id, []]));
+    const byId = new Map(sessions.map((s) => [s.id, s]));
+    const key = (e: Entry) => `${e.date}|${byId.get(e.sessionId)?.startedAt ?? ''}|${String(e.order).padStart(4, '0')}`;
+    const own = new Map<string, { e: Entry; k: string }[]>(ids.map((id) => [id, []]));
+    for (const e of entries) if (own.has(e.exerciseId) && byId.get(e.sessionId)?.caliFocus !== 'gtg') own.get(e.exerciseId)!.push({ e, k: key(e) });
+    let byEntry: Map<string, SetRow[]> | null = null;
+    if (sets) {
+      byEntry = new Map();
+      for (const s of sets) {
+        const list = byEntry.get(s.entryId);
+        if (list) list.push(s);
+        else byEntry.set(s.entryId, [s]);
+      }
+    }
+    for (const [id, list] of own) {
+      list.sort((a, b) => (a.k < b.k ? 1 : a.k > b.k ? -1 : 0));
+      const past = out.get(id)!;
+      for (const { e } of list) {
+        if (past.length >= PAST_COUNT) break;
+        const rows = byEntry ? byEntry.get(e.id) ?? [] : await d.sets.where('entryId').equals(e.id).toArray();
+        if (rows.length > 0) past.push({ date: e.date, sets: sortByOrder([...rows]) });
+      }
+    }
+    return out;
+  }
+
   /** Everything the rules read, in one go. `focus` are the exercises whose sets are loaded for the target rules. */
-  async function buildContext(focus: string[] | null, today: IsoDate): Promise<RuleContext> {
-    const [stats, finished, entries, felt, pain, logs, exercises, notes, gymRow, settingsRow, profileRow] = await Promise.all([
-      d.entryStats.toArray(), d.sessions.where('status').equals('finished').toArray(), d.entries.toArray(), d.felt.toArray(), d.pain.toArray(), d.bodyLogs.toArray(),
+  async function buildContext(focus: string[] | null, now: Date, withCali: boolean): Promise<RuleContext> {
+    const today = isoDateLocal(now);
+    const [stats, sessions, entries, felt, pain, logs, exercises, notes, gymRow, settingsRow, profileRow] = await Promise.all([
+      d.entryStats.toArray(), d.sessions.toArray(), d.entries.toArray(), d.felt.toArray(), d.pain.toArray(), d.bodyLogs.toArray(),
       d.exercises.toArray(), d.exerciseNotes.toArray(), d.kv.get('gym'), d.kv.get('settings'), d.kv.get('profile'),
     ]);
+    const finished = sessions.filter((s) => s.status === 'finished');
+    const ids = focus ?? [];
+    const hasCali = withCali && (sessions.some((s) => s.day === 'cali') || (await d.plans.count()) > 0);
+    // Every set in one read when most of them are needed; otherwise only those of the exercises in focus (decision C7: a faster start).
+    const sets = hasCali || ids.length > BULK_SETS_FROM ? await d.sets.toArray() : null;
     const withStats = new Set(stats.map((s) => s.entryId));
     // Entries of finished workouts, plus any entry (even in the open workout) that has a pain mark, so S1 and S3 can see it.
     const painEntries = new Set(pain.map((p) => p.entryId).filter((x): x is string => !!x));
@@ -184,9 +224,7 @@ export function createRepo(d: GymDB) {
     const okSessions = new Set(entries.filter((e) => withStats.has(e.id)).map((e) => e.sessionId));
     const statsByExercise = new Map<string, EntryStat[]>();
     for (const st of [...stats].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) statsByExercise.set(st.exerciseId, [...(statsByExercise.get(st.exerciseId) ?? []), st]);
-    const ids = focus ?? [];
-    const past = new Map<string, PastEntry[]>();
-    for (const id of ids) past.set(id, await pastFor(id));
+    const past = await pastOf(ids, sessions, entries, sets);
     const history: HistoryIndex = {
       stats,
       statsByExercise,
@@ -196,6 +234,7 @@ export function createRepo(d: GymDB) {
       pain,
       logs,
       past,
+      openCali: sessions.filter((s) => s.status === 'active' && s.day === 'cali').map((s) => s.id),
     };
     const settings = mergeSettings(settingsRow?.value as Partial<Settings> | undefined);
     return {
@@ -210,6 +249,7 @@ export function createRepo(d: GymDB) {
       profile: readProfile(profileRow?.value),
       labels: { muscle: muscleLabel },
       focus,
+      cali: hasCali ? await cali.ruleData(now, { sessions, entries, sets: sets!, exercises }) : null,
     };
   }
 
@@ -246,11 +286,10 @@ export function createRepo(d: GymDB) {
   function refreshSuggestions(rules: readonly RuleId[], opts: { exerciseIds?: string[]; now?: Date } = {}): Promise<void> {
     const run = async () => {
       const now = opts.now ?? new Date();
-      const today = isoDateLocal(now);
       const focus = opts.exerciseIds ?? null;
       const needsPast = rules.some((r) => /^P\d$/.test(r));
       const exerciseFocus = focus ?? (needsPast ? [...new Set((await d.entryStats.toArray()).map((x) => x.exerciseId))] : null);
-      const ctx = await buildContext(exerciseFocus, today);
+      const ctx = await buildContext(exerciseFocus, now, rules.some(isCaliRule));
       const findings = runRules(ALL_RULES, ctx, rules);
       const existing = await d.suggestions.toArray();
       const { put, remove } = mergeSuggestions(existing, findings, rules, { exerciseIds: focus }, isoDateTimeLocal(now));
@@ -264,10 +303,13 @@ export function createRepo(d: GymDB) {
     return next as Promise<void>;
   }
 
-  /** A pain mark was added, changed or removed: S1 and S2 look again, and S3 for that mark's exercise. */
+  /** A pain mark was added, changed or removed: S1 and S2 look again, S3 for that mark's exercise, then C5 on the calisthenics side. */
   async function refreshAfterPain(entryId: string | null, now = new Date()): Promise<void> {
     const entry = entryId ? await d.entries.get(entryId) : undefined;
-    await refreshSuggestions(WHEN.painSaved, { exerciseIds: entry ? [entry.exerciseId] : [], now });
+    const exerciseIds = entry ? [entry.exerciseId] : [];
+    // "Stop this exercise today" first: it needs no history.
+    await refreshSuggestions(WHEN.painSaved.filter((r) => !isCaliRule(r)), { exerciseIds, now });
+    await refreshSuggestions(WHEN.painSaved.filter(isCaliRule), { now });
   }
 
   /** For each session: the exercises that have at least one logged set, in session order. */
@@ -432,6 +474,8 @@ export function createRepo(d: GymDB) {
       await d.sessions.add({ id, day, startedAt: isoDateTimeLocal(now), endedAt: null, status: 'active', isDeload: until != null && date <= until, ...extra });
       await d.entries.bulkAdd(exerciseIds.map((exerciseId, order) => ({ id: newId(), sessionId: id, exerciseId, order, date, ...entryFields[order] })));
     });
+    // C12, "Welcome back": only a first workout after a break has anything to say.
+    if (day === 'cali' && breakSince({ sessions: (await d.sessions.where('day').equals('cali').toArray()).filter((s) => s.status === 'finished') }, date)) await refreshSuggestions(WHEN.sessionStarted, { now });
     return id;
   }
 
@@ -468,9 +512,11 @@ export function createRepo(d: GymDB) {
     return rows.map((r) => r.id);
   }
 
+  const cali = createCaliRepo(d, { startSession, logSet, logSides, refreshCali: (now) => refreshSuggestions(WHEN.planChanged, { now }) });
+
   return {
     // ---------- calisthenics ----------
-    cali: createCaliRepo(d, { startSession, logSet, logSides }),
+    cali,
 
     // ---------- setup ----------
     /** Loads the exercise library, and rebuilds the statistics once when the way they are calculated has changed. */
@@ -1146,8 +1192,10 @@ export function createRepo(d: GymDB) {
       return mergeSettings(row?.value as Partial<Settings> | undefined);
     },
     async saveSettings(patch: Partial<Settings>): Promise<Settings> {
-      const next = { ...(await this.getSettings()), ...patch };
+      const before = await this.getSettings();
+      const next = { ...before, ...patch };
       await d.kv.put({ key: 'settings', value: next });
+      if (next.cali?.retest !== before.cali?.retest || next.cali?.showAdvanced !== before.cali?.showAdvanced) await refreshSuggestions(WHEN.planChanged);
       return next;
     },
 

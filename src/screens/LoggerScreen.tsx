@@ -28,7 +28,7 @@ import { formatDateShort, formatKg, formatSet } from '@/domain/format';
 import { loadLabels, repsLabel, repsStep } from '@/domain/inputs';
 import { nextLoad } from '@/domain/loads';
 import { REST_DEFAULT_SECONDS } from '@/domain/pwa';
-import { exerciseRowSuggestion } from '@/domain/rules/engine';
+import { exerciseRowSuggestion, isCaliRule } from '@/domain/rules/engine';
 import { draftFor } from '@/domain/prefill';
 import { isoDateLocal } from '@/domain/time';
 import { nextSetNumber, nextSetType } from '@/domain/session';
@@ -188,7 +188,8 @@ export function LoggerScreen() {
 
       <section className="mt-5 space-y-3 px-4">
         {(() => {
-          const hint = exerciseRowSuggestion(suggestions, exercise.id, isoDateLocal(new Date()));
+          // A gym workout: calisthenics cards belong to the calisthenics side.
+          const hint = exerciseRowSuggestion(suggestions.filter((s) => !isCaliRule(s.ruleId)), exercise.id, isoDateLocal(new Date()));
           return hint ? <SuggestionCard suggestion={hint} compact /> : null;
         })()}
         <TargetCard result={target.result} exerciseName={exercise.name} />

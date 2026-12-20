@@ -2,7 +2,7 @@
 // reload and a trip to the level test keep them.
 import { CALI_DEFAULT_DAYS, CALI_DEFAULT_MINUTES, CALI_PLAN_DAYS, CALI_SESSION_MINUTES } from './constants';
 import { spreadDays, type Goals, type Templates } from './plan';
-import type { PlanTemplate, TrainingMode } from '@/types';
+import type { Plan, PlanTemplate, TrainingMode } from '@/types';
 
 /** /welcome opens by itself on an empty phone with no training mode, until you finish or skip it (SPEC 3.1). */
 export const welcomeNeeded = (s: { trainingMode: TrainingMode | undefined; hasData: boolean; seen: boolean }): boolean => !s.trainingMode && !s.hasData && !s.seen;
@@ -63,6 +63,10 @@ export function answersToQuery(a: PlanAnswers): string {
   if (a.gtg) q.set('gtg', '1');
   return q.toString();
 }
+
+/** C11's "Change plan": the wizard at its days step, with the plan's goal and minutes and fewer days. The goal picks the plan. */
+export const fewerDaysQuery = (plan: Pick<Plan, 'goalId' | 'minutes' | 'skillPractice'>, days: number): string =>
+  `${answersToQuery({ mode: null, goalId: plan.goalId, templateId: null, days, minutes: plan.minutes, preferredDays: spreadDays(days), skillPractice: plan.skillPractice, gtg: false })}&step=2`;
 
 /** "Choose a plan myself": every plan but the skill practice extra; the one beside the gym only in Both. */
 export const templateChoices = (templates: readonly PlanTemplate[], mode: TrainingMode): PlanTemplate[] => templates.filter((t) => !t.addon && (!t.forMode || t.forMode === mode));

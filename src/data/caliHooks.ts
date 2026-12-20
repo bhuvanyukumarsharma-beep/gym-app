@@ -5,6 +5,7 @@ import { DEFAULT_KIT, LADDERS } from './caliSeed';
 import { repo } from './repo';
 import { sharedLive } from './sharedLive';
 import type { PlanInput } from './caliRepo';
+import { skillVisibility } from '@/domain/cali/safety';
 import { showTestsTab, type WhatsNewState } from '@/domain/cali/mode';
 import type { CaliFocus, KitState } from '@/types';
 
@@ -23,9 +24,13 @@ export function useCaliUsual(focus: CaliFocus | undefined): string[] {
   return useLiveQuery(async () => (focus ? repo.cali.usualFor(focus) : []), [focus]) ?? [];
 }
 
-/** Skill steps of advanced ladders: hidden from the picker unless "Show advanced skills" is on (logic 3.3). */
-export function useAdvancedSkillIds(): ReadonlySet<string> {
-  return useMemo(() => new Set(LADDERS.filter((l) => l.advanced).flatMap((l) => l.steps.map((s) => s.exerciseId))), []);
+const NONE_OPEN: ReadonlySet<string> = new Set();
+/**
+ * What the lists do with advanced skills while "Show advanced skills" is off (logic 12.6): `hidden` steps of ladders that aren't
+ * open to you, `shown` steps of those that are. `open` comes from useLadderStatuses.
+ */
+export function useSkillVisibility(open: ReadonlySet<string> = NONE_OPEN): { hidden: ReadonlySet<string>; shown: ReadonlySet<string> } {
+  return useMemo(() => skillVisibility(LADDERS, open), [open]);
 }
 
 /** Per exercise, the sets of the last workout it was in (picker rows). */

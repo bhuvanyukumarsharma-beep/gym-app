@@ -9,7 +9,7 @@ import { NextTarget } from '@/components/NextTarget';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { PageHeader } from '@/components/PageHeader';
 import { useBodyLogs, useEntryStats, useExercises, usePainMarks, useSession, useSessionEntries, useSuggestions } from '@/data/hooks';
-import { exerciseSuggestions, isSnoozed } from '@/domain/rules/engine';
+import { exerciseSuggestions, isCaliRule, isSnoozed } from '@/domain/rules/engine';
 import { repo } from '@/data/repo';
 import { DAY_LABEL, DEFAULT_BODY_WEIGHT_KG } from '@/domain/constants';
 import { jointLabel } from '@/domain/pain';
@@ -194,7 +194,8 @@ export function SummaryScreen() {
         const ids = new Set(entries.map((e) => e.exerciseId));
         const notes = [
           ...suggestions.filter((x) => x.ruleId === 'S2' && !isSnoozed(x, today)),
-          ...[...ids].flatMap((id) => exerciseSuggestions(suggestions, id, today)),
+          // After a gym workout no calisthenics cards; after a calisthenics one, moving up or down is under Next already.
+          ...[...ids].flatMap((id) => exerciseSuggestions(suggestions, id, today)).filter((x) => !isCaliRule(x.ruleId) || (session.day === 'cali' && x.ruleId !== 'C1' && x.ruleId !== 'C4')),
         ];
         const records = suggestions.filter((x) => x.ruleId === 'I1' && x.exerciseId && ids.has(x.exerciseId) && !isSnoozed(x, today));
         if (notes.length === 0 && records.length === 0) return null;
@@ -219,6 +220,7 @@ export function SummaryScreen() {
       </div>
 
       <BodyMapSheet
+        jointsOnTop={session.day === 'cali'}
         open={bm !== null}
         onClose={() => setBm(null)}
         sessionId={session.id}

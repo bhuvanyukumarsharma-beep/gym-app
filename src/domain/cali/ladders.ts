@@ -1,7 +1,7 @@
 // Ladders, steps and position (docs/calisthenics/LOGIC.md 4). Pure: the history index, kit and today are passed in.
 // Every function takes the effective ladder (ladderEdits.ts), so your own inserted steps behave like seed steps.
 import { addDays, daysBetween } from '../chart';
-import { CALI_CURRENT_STEP_WINDOW_DAYS, CALI_GRAD_WINDOW_SESSIONS, CALI_MIN_SETS_FOR_STEP, CALI_STALL_MIN_DAYS, CALI_STALL_SESSIONS } from './constants';
+import { CALI_CURRENT_STEP_WINDOW_DAYS, CALI_DELOAD_WEEK, CALI_GRAD_WINDOW_SESSIONS, CALI_MIN_SETS_FOR_STEP, CALI_STALL_MIN_DAYS, CALI_STALL_SESSIONS } from './constants';
 import { isAvailable, missingKit, needsText } from './kit';
 import type { CaliHistory } from './history';
 import type { Exercise, IsoDate, KitItemId, KitState, Ladder, LadderStep, Session, SessionFormat, SetRow } from '@/types';
@@ -15,6 +15,8 @@ export interface LadderCtx {
   kitLabel?: (id: KitItemId) => string;
   /** The placement step from your latest level test (LOGIC 4.1 rule 4). Arrives with C3; until then nothing. */
   placement?: (ladder: Ladder) => number | null;
+  /** Why step `i` is locked by its foundations (LOGIC 4.8, safety.ts `stepLocker`), or null. Without it nothing locks. */
+  lock?: (ladder: Ladder, i: number) => string | null;
 }
 
 /** A set as it counts for a step: the set and the exercise it was logged on (the step's exercise or an alt). */
@@ -46,9 +48,9 @@ export interface LadderStatus {
   levelScore: number;
   /** Per step: the date it was graduated, or null. */
   graduated: (IsoDate | null)[];
-  /** Per step: you can do it (or an alt) with your kit. */
+  /** Per step: you can do it (or an alt) with your kit, and its foundations are met. */
   available: boolean[];
-  /** Per step: why it is locked ("Needs rings"), or null. Prerequisites lock steps from C7. */
+  /** Per step: why it is locked ("Needs rings", "Needs: 10 strict pull-ups"), or null. */
   lockedReasons: (string | null)[];
   readyToMoveUp: boolean;
   stalled: boolean;
@@ -289,7 +291,12 @@ export function availableExerciseOf(step: LadderStep, ctx: Pick<LadderCtx, 'exer
   return null;
 }
 
-function lockedReason(step: LadderStep, ctx: LadderCtx): string | null {
+/** The exercise to train step `i` with now, or null: your kit (or an alt) and the step's foundations. */
+export const openExerciseOf = (ladder: Ladder, i: number, ctx: LadderCtx): Exercise | null => (ctx.lock?.(ladder, i) ? null : availableExerciseOf(ladder.steps[i], ctx));
+
+const lockedReason = (ladder: Ladder, i: number, ctx: LadderCtx): string | null => [kitReason(ladder.steps[i], ctx), ctx.lock?.(ladder, i)].filter(Boolean).join(' · ') || null;
+
+function kitReason(step: LadderStep, ctx: LadderCtx): string | null {
   if (stepAvailable(step, ctx)) return null;
   const ex = ctx.exercises.get(step.exerciseId);
   if (!ex) return 'Not in your library';
@@ -298,21 +305,24 @@ function lockedReason(step: LadderStep, ctx: LadderCtx): string | null {
   return needsText(missingKit(ex, ctx.kit), label) || 'Needs equipment you have not ticked';
 }
 
+const inDeload = (s: Session | undefined): boolean => s?.isDeload === true || s?.blockWeek === CALI_DELOAD_WEEK;
+
 /** Everything the screens show about one ladder (LOGIC 4). */
 export function ladderStatus(ladder: Ladder, ctx: LadderCtx): LadderStatus {
   const { idx, source } = workingStep(ladder, ctx);
   const step = ladder.steps[idx];
   const grads = ladder.steps.map((_, i) => graduated(ladder, i, ctx));
-  const available = ladder.steps.map((s) => stepAvailable(s, ctx));
+  const available = ladder.steps.map((_, i) => openExerciseOf(ladder, i, ctx) != null);
   const progress = source === 'none' ? 0 : progressWithinStep(ladder, idx, ctx);
   const list = step ? stepSessions(step, ctx.history) : [];
   const scores = step ? list.map((s) => scoreOf(step, s, ctx)) : [];
 
   let stalled = false;
-  if (list.length >= CALI_STALL_SESSIONS) {
-    const lastN = list.slice(-CALI_STALL_SESSIONS);
-    const s = scores.slice(-CALI_STALL_SESSIONS);
-    stalled = daysBetween(lastN[0].date, lastN[lastN.length - 1].date) >= CALI_STALL_MIN_DAYS && Math.max(...s.slice(1)) <= s[0];
+  // Deload weeks are light on purpose, and more added weight at the same reps is progress.
+  const judged = list.map((x, i) => ({ x, score: scores[i], kg: Math.max(0, ...x.sets.map((s) => s.set.weightKg ?? 0)) })).filter(({ x }) => !inDeload(sessionsById(ctx.history).get(x.sessionId)));
+  if (judged.length >= CALI_STALL_SESSIONS) {
+    const [first, ...rest] = judged.slice(-CALI_STALL_SESSIONS);
+    stalled = daysBetween(first.x.date, rest[rest.length - 1].x.date) >= CALI_STALL_MIN_DAYS && rest.every((r) => r.score <= first.score && r.kg <= first.kg);
   }
   const rawScores = step ? list.map((s) => sessionScore(step, s.sets.map((x) => x.set))) : [];
   const belowRange = !!step && rawScores.length >= 2 && rawScores.slice(-2).every((v) => v < step.range.min);
@@ -328,7 +338,7 @@ export function ladderStatus(ladder: Ladder, ctx: LadderCtx): LadderStatus {
     levelScore: idx + progress,
     graduated: grads.map((g) => (g.done ? g.on ?? null : null)),
     available,
-    lockedReasons: ladder.steps.map((s) => lockedReason(s, ctx)),
+    lockedReasons: ladder.steps.map((_, i) => lockedReason(ladder, i, ctx)),
     readyToMoveUp: !!grads[idx]?.done && idx + 1 < ladder.steps.length && available[idx + 1],
     stalled,
     belowRange,

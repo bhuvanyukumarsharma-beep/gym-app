@@ -1,5 +1,5 @@
 // Too easy / Too hard (calisthenics logic 4.7): today's entry moves to the next or previous step you can do on the same ladder.
-// C2: walks your effective ladder (with your own steps) and says why the next step is locked; prerequisites come in C7.
+// It walks your effective ladder (with your own steps), says why the next step is locked, and never moves you up onto a sore joint.
 import type { Exercise, Ladder, LadderStep } from '@/types';
 
 export type StepDirection = 'easier' | 'harder';
@@ -19,6 +19,8 @@ export interface StepSwitchInput {
   inSessionIds: ReadonlySet<string>;
   /** Why a step is locked ("Needs rings"), from the ladder status; named when the next step along cannot be done. */
   lockedReason?: (ladder: Ladder, stepIndex: number) => string | null;
+  /** The sore joint this exercise loads (a recent pain mark), or null. Only Too easy asks. */
+  sore?: (ex: Exercise) => string | null;
 }
 
 /** The ladder this exercise is a step of (the first, if several), and where. */
@@ -40,10 +42,14 @@ export function stepSwitch(input: StepSwitchInput): StepSwitch {
   const place = ladderStepOf(current.id, ladders);
   if (!place) return { kind: 'none', message: `${current.name} is not on a ladder yet. Use Swap to pick something else for today.` };
   const delta = direction === 'harder' ? 1 : -1;
+  const foundations = (i: number) => input.lockedReason?.(place.ladder, i)?.includes('Needs:') ?? false;
   for (let i = place.index + delta; i >= 0 && i < place.ladder.steps.length; i += delta) {
     const step = place.ladder.steps[i];
     const ex = byId.get(step.exerciseId);
+    if (direction === 'harder' && foundations(i)) break; // a step behind a locked one is locked too
     if (!ex || inSessionIds.has(ex.id) || !available(ex)) continue;
+    const joint = direction === 'harder' ? input.sore?.(ex) : null;
+    if (joint) return { kind: 'none', message: `You marked ${joint} pain recently, so stay on this step or go easier for now.` };
     return { kind: 'found', ladder: place.ladder, step, exercise: ex };
   }
   const atEnd = direction === 'harder' ? place.index === place.ladder.steps.length - 1 : place.index === 0;
@@ -53,7 +59,7 @@ export function stepSwitch(input: StepSwitchInput): StepSwitch {
   const lockedLine = why ? ` ${nextEx.name}: ${why.charAt(0).toLowerCase()}${why.slice(1)}.` : '';
   if (direction === 'harder') {
     const more = current.cali?.addLoadOk ? ' Add weight instead?' : ' Add a rep or a few seconds instead.';
-    return { kind: 'none', message: (atEnd ? `${current.name} is the hardest step of the ${place.ladder.name.toLowerCase()}.` : `No harder step with your equipment.${lockedLine}`) + more };
+    return { kind: 'none', message: (atEnd ? `${current.name} is the hardest step of the ${place.ladder.name.toLowerCase()}.` : `${foundations(nextIdx) ? 'The next step is locked.' : 'No harder step with your equipment.'}${lockedLine}`) + more };
   }
   return { kind: 'none', message: atEnd ? `${current.name} is the easiest step of the ${place.ladder.name.toLowerCase()}.` : 'No easier step with your equipment. Try fewer reps or a shorter hold.' };
 }

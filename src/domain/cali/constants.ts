@@ -76,6 +76,8 @@ export const CALI_SKILL_MIN_PER_WEEK = 2;
 export const CALI_SKILL_WEEKS = 2;
 export const CALI_VOLUME_JUMP_PCT = 0.3;
 export const CALI_VOLUME_JUMP_MIN_SETS = 20;
+/** The volume warning compares with this many full weeks, and stays quiet until you have them (decision C7). */
+export const CALI_VOLUME_HISTORY_WEEKS = 4;
 export const CALI_MISSED_PLAN_SESSIONS = 2;
 
 /** With a strength goal (rangeBias 'low'), targets stop at this share of the way up the range: move up a step instead (logic 5.4.1). */

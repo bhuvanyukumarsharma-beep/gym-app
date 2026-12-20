@@ -178,13 +178,13 @@ describe('tests and the plan (SPEC 13.4, LOGIC 9.7)', () => {
     expect((await repo.cali.updatePlanLevel(on(12, 16)))!.level).toBe('intermediate');
     expect((await repo.cali.planView(on(12, 16)))!.plan).toMatchObject({ level: 'intermediate', blockNumber: 1 });
   });
-  it('the retest card follows the block: due in week 4, not again once you have retested', async () => {
+  it('the retest card follows the block: due once week 4 is over, not again once you have retested', async () => {
     await repo.cali.createPlan(input, on(12, 14));
     await runTest((m) => on(12, 15, m), { t_push_up: 9 });
-    expect(await repo.cali.testCard(on(1, 3))).toBeNull(); // week 3, 19 days
-    expect((await repo.cali.testCard(on(1, 4)))?.kind).toBe('retest'); // week 4, 20 days
-    await runTest((m) => on(1, 4, m), { t_push_up: 12 });
-    expect(await repo.cali.testCard(on(1, 5))).toBeNull();
+    expect(await repo.cali.testCard(on(1, 10))).toBeNull(); // the last day of week 4, 26 days
+    expect((await repo.cali.testCard(on(1, 11)))?.kind).toBe('retest'); // week 4 is over, 27 days
+    await runTest((m) => on(1, 11, m), { t_push_up: 12 });
+    expect(await repo.cali.testCard(on(1, 12))).toBeNull();
   });
 });
 

@@ -139,9 +139,15 @@ export interface Suggestion {
   dismissedUntil?: IsoDate;
   /** P and S3 rules: next session's plan. */
   target?: { weightKg: number | null; repsMin: number; repsMax: number; sets: number; reason: string; aim: number[] };
-  link?: { type: 'exercise' | 'muscle' | 'session'; id: string };
-  /** A button on the card, for example starting a deload week. */
-  action?: 'deload';
+  link?: { type: 'exercise' | 'muscle' | 'session' | 'ladder' | 'test' | 'plan'; id: string };
+  /** A button on the card: a deload week, the next block, or a plan with fewer days (`days`). */
+  action?: 'deload' | 'start_block' | 'change_plan';
+  days?: number;
+  /** Pain on a movement (C5): the kinder exercise, which the logger can switch to for today. */
+  swapTo?: string;
+  /** Cards about the same thing (one sore spot): Home shows one of them, the `lead` one if there is one. */
+  group?: string;
+  lead?: boolean;
 }
 
 export interface Session {

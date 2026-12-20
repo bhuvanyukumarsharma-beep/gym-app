@@ -62,9 +62,12 @@ export function difficultyWord(d: number): string {
   return 'Very hard';
 }
 
-/** Advanced: difficulty 7 or more, or a skill step of an advanced ladder (logic 3.3). Hidden from lists unless "Show advanced skills" is on. */
-export function isAdvanced(ex: Pick<Exercise, 'id' | 'cali'>, advancedSkillIds: ReadonlySet<string>): boolean {
-  return (ex.cali?.difficulty ?? 0) >= CALI_ADVANCED_DIFFICULTY || advancedSkillIds.has(ex.id);
+/**
+ * Advanced: difficulty 7 or more, or a step of an advanced ladder that isn't open to you (logic 3.3, 12.6; safety.ts
+ * `skillVisibility`). Hidden from lists unless "Show advanced skills" is on.
+ */
+export function isAdvanced(ex: Pick<Exercise, 'id' | 'cali'>, advancedSkillIds: ReadonlySet<string>, shownIds?: ReadonlySet<string>): boolean {
+  return advancedSkillIds.has(ex.id) || ((ex.cali?.difficulty ?? 0) >= CALI_ADVANCED_DIFFICULTY && !shownIds?.has(ex.id));
 }
 
 export interface CaliPickerRow {
@@ -90,6 +93,8 @@ export interface CaliPickerInput {
   onlyKit: boolean;
   showAdvanced: boolean;
   advancedSkillIds: ReadonlySet<string>;
+  /** Steps of advanced ladders that are open to you: listed even when very hard. */
+  shownIds?: ReadonlySet<string>;
   query: string;
   /** Extra words a search may match (muscle names and so on), per exercise. */
   searchText?: (ex: Exercise) => string;
@@ -125,7 +130,7 @@ export function caliPickerGroups(input: CaliPickerInput): CaliPickerGroup[] {
       if (!text.includes(q)) continue;
     } else {
       if (gymOnly || exercise.hidden || !families.has(exercise.cali!.family)) continue;
-      if (!input.showAdvanced && isAdvanced(exercise, input.advancedSkillIds)) continue;
+      if (!input.showAdvanced && isAdvanced(exercise, input.advancedSkillIds, input.shownIds)) continue;
     }
     const available = isAvailable(exercise, input.kit);
     if (!q && input.onlyKit && !available) continue;

@@ -245,3 +245,18 @@ No new tables, stored fields, kv keys or settings: everything is worked out from
 | Tests | tests/cali/c6.domain.test.ts, c6.data.test.ts; scripts/walkthrough-c6.mjs, perf-cali.mjs, and a mixed-history pass in a11y.mjs |
 
 In gym mode (`useCaliInProgress` is false) none of this shows. C7's findings show in ReportScreen.tsx under This week's findings: `weekly.ts` already lets rule ids starting with C through.
+
+## Built in C7 (2026-12-21)
+
+No new tables, kv keys or settings. Suggestions (derived, never backed up) gain optional fields: `link.type` 'ladder' | 'test' | 'plan', `action` 'start_block' | 'change_plan', `days`, `swapTo`, `group`, `lead`.
+
+| What | Where |
+| --- | --- |
+| Rules C1, C3–C12 (pure) | src/domain/rules/cali.ts (`CALI_RULES`, `CaliRuleData`), sentences in caliMessages.ts, registered in registry.ts (`WHEN`); `isCaliRule`, one card per `group` in engine.ts |
+| Gym rules on gym workouts only | src/domain/rules/gymOnly.ts (`gymHistory`, `gymOnly`) |
+| Foundations and pain (pure) | src/domain/cali/safety.ts (`prereqStatuses`, `foundationHow`, `ladderGate`, `stepLocker`, `skillVisibility`, `recentMark`, `redFlag`, `friendlierExercise`); `LadderCtx.lock` in ladders.ts |
+| Change plan | `fewerDaysQuery` in src/domain/cali/onboarding.ts |
+| Repo | `ruleData`, `refreshCali`, `ladderStatuses` (`gate`, `open`) in caliRepo.ts; past workouts read once in repo.ts (`pastOf`) |
+| Hooks | `useSkillVisibility` in caliHooks.ts; `useSuggestions` leaves C cards out in Gym mode |
+| Components | src/components/cali/FoundationsPanel.tsx; SuggestionCard.tsx (`onSwitch`); CaliSessionCards.tsx (welcome back); BodyMap.tsx (`jointsOnTop`) |
+| Tests | tests/cali/c7.safety.test.ts, c7.rules.test.ts, c7.data.test.ts; scripts/walkthrough-c7.mjs, c7-backups.ts |

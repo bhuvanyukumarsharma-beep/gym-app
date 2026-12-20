@@ -3,9 +3,10 @@ import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { Sheet } from '@/components/ui/Sheet';
 import { useKit, useLadderStatuses } from '@/data/caliHooks';
 import { LADDERS } from '@/data/caliSeed';
-import { useExercises } from '@/data/hooks';
+import { useAvoidJoints, useExercises } from '@/data/hooks';
 import { repo, type EntryWithSets } from '@/data/repo';
 import { isAvailable } from '@/domain/cali/kit';
+import { jointLabel } from '@/domain/pain';
 import { stepRangeText, stepSwitch, stepSwitchMode, type StepDirection } from '@/domain/cali/stepSwitch';
 
 interface Props {
@@ -22,6 +23,7 @@ export function StepSwitchSheet({ request, sessionEntries, onClose, onSwitched }
   const { byId } = useExercises();
   const { kit } = useKit();
   const ladderData = useLadderStatuses();
+  const avoid = useAvoidJoints(!!request);
   const [busy, setBusy] = useState(false);
   const current = request ? byId.get(request.entry.exerciseId) : undefined;
   if (!request || !current) return null;
@@ -33,6 +35,10 @@ export function StepSwitchSheet({ request, sessionEntries, onClose, onSwitched }
     available: (e) => isAvailable(e, kit) && !(e.loadType === 'band' && kit.bands.length === 0),
     inSessionIds: new Set(sessionEntries.map((e) => e.exerciseId)),
     lockedReason: (ladder, i) => ladderData?.statuses.get(ladder.id)?.lockedReasons[i] ?? null,
+    sore: (e) => {
+      const a = avoid.find((x) => e.jointStress.includes(x.joint));
+      return a ? jointLabel(a.joint, a.side) : null;
+    },
   });
   const insert = stepSwitchMode(request.entry.sets.length) === 'insert';
 

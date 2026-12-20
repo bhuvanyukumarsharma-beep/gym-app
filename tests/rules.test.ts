@@ -43,9 +43,9 @@ function ctxOf(h: Partial<HistoryIndex> & { stats?: EntryStat[] }, extra: Partia
 const find = (rule: { evaluate: (c: RuleContext) => ReturnType<typeof S1.evaluate> }, ctx: RuleContext) => rule.evaluate(ctx);
 
 describe('registry', () => {
-  it('has all 17 rules, once each, in spec order', () => {
-    expect(ALL_RULES.map((r) => r.id)).toEqual(['S1', 'S2', 'S3', 'P1', 'P2', 'P3', 'P4', 'P5', 'G1', 'G2', 'W1', 'W2', 'W3', 'W4', 'F1', 'B1', 'I1']);
-    expect(RULES_BY_ID.size).toBe(17);
+  it('has the 17 gym rules in spec order, then the 11 calisthenics ones, once each', () => {
+    expect(ALL_RULES.map((r) => r.id)).toEqual(['S1', 'S2', 'S3', 'P1', 'P2', 'P3', 'P4', 'P5', 'G1', 'G2', 'W1', 'W2', 'W3', 'W4', 'F1', 'B1', 'I1', 'C1', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12']);
+    expect(RULES_BY_ID.size).toBe(28);
   });
   it('every rule is implemented', () => {
     expect(ALL_RULES.filter((r) => !r.implemented)).toEqual([]);

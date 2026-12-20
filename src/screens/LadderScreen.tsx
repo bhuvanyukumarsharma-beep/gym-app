@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { PageHeader } from '@/components/PageHeader';
+import { FoundationsPanel } from '@/components/cali/FoundationsPanel';
 import { ladderChart, useChartModule } from '@/components/charts/chartModules';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Sheet } from '@/components/ui/Sheet';
@@ -9,7 +10,8 @@ import { IconCheck, IconLock } from '@/components/ui/Icons';
 import { useLadderEdits, useLadderStatuses } from '@/data/caliHooks';
 import { repo } from '@/data/repo';
 import { DEFAULT_RANGE, RANGES, inRange, type RangeKey } from '@/domain/chart';
-import { AREA_LABEL, NODE_LABEL, levelLine, nodeState, prereqStatuses, rangeWords, recentStepSessions, standardShort } from '@/domain/cali/ladderView';
+import { AREA_LABEL, NODE_LABEL, levelLine, nodeState, rangeWords, recentStepSessions, standardShort } from '@/domain/cali/ladderView';
+import { prereqStatuses } from '@/domain/cali/safety';
 import { exercisePhrase } from '@/domain/cali/format';
 import { formatDateShort } from '@/domain/format';
 import type { Exercise } from '@/types';
@@ -39,6 +41,8 @@ export function LadderScreen() {
   const name = (exerciseId: string) => ex(exerciseId)?.name ?? exerciseId;
   const pct = Math.round(status.progress * 100);
   const prereqs = prereqStatuses(ladder, data.ladders, data.ctx, data.ctx.history.tests);
+  const locked = ladder.steps.some((_, i) => data.ctx.lock?.(ladder, i) != null);
+  const foundations = prereqs.length > 0 && <FoundationsPanel ladder={ladder} prereqs={prereqs} locked={locked} overrides={data.gate.overrides} exercises={data.ctx.exercises} />;
   const mine = edits[ladder.id]?.insert ?? [];
 
   return (
@@ -60,6 +64,8 @@ export function LadderScreen() {
           )}
         </div>
       </section>
+
+      {locked && foundations}
 
       <section className="mt-6 px-4" aria-label="Chart">
         <h2 className="mb-2 font-display text-[22px] font-bold">Your line</h2>
@@ -94,7 +100,7 @@ export function LadderScreen() {
                     {st === 'done' ? <IconCheck size={16} /> : st === 'locked' ? <IconLock size={15} /> : i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <button onClick={() => e && setInfo(e)} className="text-left font-semibold leading-snug underline-offset-2 hover:underline">{name(step.exerciseId)}</button>
+                    <button onClick={() => e && setInfo(e)} className="-my-3.5 py-3.5 text-left font-semibold leading-snug underline-offset-2 hover:underline">{name(step.exerciseId)}</button>
                     <p className="text-[13px] text-muted">Step {i + 1} · {step.stage} · {rangeWords(step)} · move up at {standardShort(step)}</p>
                     <p className={`text-[13px] font-semibold ${st === 'locked' ? 'text-muted' : st === 'not_started' ? 'text-muted' : 'text-day'}`}>
                       {st === 'done' && when ? `Done · ${formatDateShort(when)}` : st === 'current' ? `${NODE_LABEL.current} · ${pct}%${status.readyToMoveUp ? ' · Ready to move up' : ''}` : st === 'locked' ? status.lockedReasons[i] ?? NODE_LABEL.locked : st === 'next' ? NODE_LABEL.next : ''}
@@ -107,7 +113,7 @@ export function LadderScreen() {
                     {(step.alts ?? []).length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {step.alts!.map((a) => (
-                          <button key={a} onClick={() => { const x = ex(a); if (x) setInfo(x); }} className="h-9 rounded-full border border-line px-3 text-[13px] font-semibold">or {name(a)}</button>
+                          <button key={a} onClick={() => { const x = ex(a); if (x) setInfo(x); }} className="h-12 rounded-full border border-line px-3 text-[13px] font-semibold">or {name(a)}</button>
                         ))}
                       </div>
                     )}
@@ -119,19 +125,7 @@ export function LadderScreen() {
         </ol>
       </section>
 
-      {prereqs.length > 0 && (
-        <section className="mt-6 px-4" data-testid="prereqs">
-          <h2 className="mb-2 font-display text-[22px] font-bold">Before you start</h2>
-          <ul className="space-y-2 rounded-2xl bg-surface p-3 text-[15px]">
-            {prereqs.map((p) => (
-              <li key={p.prerequisite.label} className="flex items-baseline gap-2">
-                <span aria-hidden className={p.met ? 'text-ok' : 'text-muted'}>{p.met ? '✓' : '○'}</span>
-                <span>{p.prerequisite.label}{p.prerequisite.fromStep ? ` (from ${exercisePhrase(ex(p.prerequisite.fromStep) ?? ({ name: p.prerequisite.fromStep } as Exercise))})` : ''}<span className="text-muted"> · {p.met ? 'met' : 'not yet'}</span></span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {!locked && foundations}
 
       {ladder.note && <p className="mx-4 mt-6 rounded-2xl bg-raised p-3 text-[15px]" data-testid="ladder-note">{ladder.note}</p>}
 
@@ -157,7 +151,7 @@ export function LadderScreen() {
         </section>
       )}
 
-      <p className="mx-4 mt-6 text-center text-[14px]"><Link to="/cali/skills" className="font-semibold underline underline-offset-2">All ladders</Link></p>
+      <p className="mx-4 mt-6 text-center text-[14px]"><Link to="/cali/skills" className="inline-flex min-h-12 items-center font-semibold underline underline-offset-2">All ladders</Link></p>
 
       <Sheet open={choosing} onClose={() => setChoosing(false)} title="Set my step" subtitle={ladder.name}>
         <p className="mb-3 text-[14px] text-muted">Pick the step you are training now. Your targets start from it.</p>

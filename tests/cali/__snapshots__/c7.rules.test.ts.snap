@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`every sentence (CA-28) > reads like this 1`] = `
+[
+  "Push-up: 3 × 15 clean in your last 2 sessions. Next time, try diamond push-ups.",
+  "Hollow hold: 3 × 30 s clean in 2 of your last 3 sessions. Next time, try ab wheel rollouts.",
+  "Pull-up has stayed at 6 reps for 3 weeks. Try one of: add a slow negative set at the end, grease the groove on it, or switch to negative pull-ups for two weeks.",
+  "Tuck L-sit has stayed at 12 s for 2 weeks. Try one of: rest longer between sets or grease the groove on it.",
+  "Archer row has stayed at 1 rep for 2 weeks. Try this: rest longer between sets.",
+  "Archer push-up: below 5 for two sessions (3 and 4). Drop to pseudo planche push-ups for now and build back up.",
+  "You marked right wrist pain after push-ups. Try incline push-ups instead for now: less load on the wrist. If it lasts or limits movement, get it checked by a physio or doctor.",
+  "You marked left elbow pain recently, and did pull-ups since. Try dead hang instead for now. If it lasts or limits movement, get it checked by a physio or doctor.",
+  "You marked shoulder pain after dips. Leave it out for now. If it lasts or limits movement, get it checked by a physio or doctor.",
+  "You marked shoulder pain recently, and did dips since. Leave dips out for now. If it lasts or limits movement, get it checked by a physio or doctor.",
+  "Planche needs a base first: 30 push-ups, 10 dips. Your plan trains the push-up ladder and the dip ladder until then.",
+  "Back lever needs a base first: 5 strict pull-ups. Once you can do that, it joins your plan.",
+  "Time to retest. It takes about 20 minutes and updates your steps.",
+  "Block 1 done. Start block 2?",
+  "Handstands improve with short, frequent practice. Add a 10-minute skill session on a rest day.",
+  "L-sits improve with short, frequent practice. Your plan offers a 10-minute skill session on rest days: try it this week.",
+  "You did 34 sets this week, up from about 22. Tendons adapt slower than muscles; keep next week closer to 22.",
+  "You've done 1 of 4 planned sessions for two weeks. Want a 2-day plan instead?",
+  "You've done 0 and 2 of 5 planned sessions in the last two weeks. Want a 3-day plan instead?",
+  "Welcome back. Today's targets match last time with one set fewer, to ease back in.",
+  "Welcome back. Today's targets match last time with one set fewer, to ease back in. A retest is a good idea after a long break.",
+]
+`;

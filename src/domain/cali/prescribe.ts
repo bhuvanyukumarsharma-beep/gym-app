@@ -1,8 +1,6 @@
 // What to do next session on a ladder exercise (docs/calisthenics/LOGIC.md 5): the calisthenics computeTarget. Pure: the
 // history index, kit, pain marks and today are passed in. The decision table (5.3) runs top to bottom; the first row wins.
 // Added load hands over to the gym computeTarget / nextLoad (brief rule 7: no second load ladder).
-import { daysBetween } from '../chart';
-import { PAIN_AVOID_DAYS, PAIN_AVOID_MIN_SEVERITY } from '../constants';
 import { formatKg } from '../format';
 import { nextLoad, roundToAchievable, type GymProfile } from '../loads';
 import { jointLabel } from '../pain';
@@ -31,10 +29,12 @@ import {
 } from './constants';
 import { exercisePhrase } from './format';
 import { placeOf } from './ladderEdits';
+import { painOn } from './safety';
 import {
   availableExerciseOf,
   gradSets,
   graduated,
+  openExerciseOf,
   qualifies,
   sessionScore,
   stepSessions,
@@ -43,7 +43,7 @@ import {
   type LadderCtx,
   type StepSession,
 } from './ladders';
-import type { Exercise, IsoDate, Ladder, LadderStep, MuscleId, PainMark, PrescriptionSnapshot, TrainingLevel } from '@/types';
+import type { Exercise, JointId, Ladder, LadderStep, MuscleId, PainMark, PrescriptionSnapshot, TrainingLevel } from '@/types';
 
 export type CaliRuleId = 'C5' | 'DELOAD' | 'C12' | 'OWN' | 'CALIBRATE' | 'TRANSITION' | 'C1' | 'AFTER_TOP' | 'C4' | 'FORM' | 'C2' | 'BAND' | 'LOAD' | 'FORMAT';
 
@@ -144,17 +144,6 @@ export function doubleProgression(step: LadderStep, last: number[], sets: number
   return out.map((v) => Math.min(cap, v));
 }
 
-/** A recent pain mark on a joint this exercise loads, or on its main muscle (LOGIC 5.3 R0). */
-function painOn(ex: Exercise, marks: readonly PainMark[], today: IsoDate): PainMark | null {
-  const hits = marks.filter((m) => {
-    if (m.severity < PAIN_AVOID_MIN_SEVERITY) return false;
-    const age = daysBetween(m.createdAt.slice(0, 10), today);
-    if (age < 0 || age > PAIN_AVOID_DAYS) return false;
-    return m.kind === 'joint' ? ex.jointStress.includes(m.locationId as Exercise['jointStress'][number]) : ex.primary.includes(m.locationId as MuscleId);
-  });
-  return hits.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0] ?? null;
-}
-
 /** Sets today: fewer in a deload week, one fewer on the first session back (never under 2, or under what was planned). */
 export function setsToday(input: Pick<PrescribeInput, 'deload' | 'comingBack'>, base: number): number {
   if (input.deload) return Math.max(1, Math.round(base * CALI_DELOAD_SET_FACTOR));
@@ -165,14 +154,15 @@ export function setsToday(input: Pick<PrescribeInput, 'deload' | 'comingBack'>, 
 const unitWord = (step: LadderStep) => (step.range.unit === 's' ? ' s' : '');
 const listText = (vals: number[], step: LadderStep) => vals.map((v) => `${v}${unitWord(step)}`).join(', ');
 
-/** "in your last 2 sessions" or "in 2 of your last 3 sessions". */
-function windowText(step: LadderStep, list: StepSession[], ctx: LadderCtx): string {
+/** "in your last 2 sessions", "in 2 of your last 3 sessions", or "in earlier sessions" when it was done longer ago. */
+export function windowText(step: LadderStep, list: StepSession[], ctx: Pick<LadderCtx, 'exercises' | 'kit'>): string {
   const recent = list.slice(-CALI_GRAD_WINDOW_SESSIONS);
   const ok = recent.map((s) => qualifies(step, gradSets(s.sets, ctx.exercises, ctx.kit)));
   const n = ok.filter(Boolean).length;
   let tail = 0;
   for (let i = ok.length - 1; i >= 0 && ok[i]; i--) tail++;
-  return tail === n ? `in your last ${n} sessions` : `in ${n} of your last ${recent.length} sessions`;
+  if (n === 0) return 'in earlier sessions';
+  return tail === n && n > 1 ? `in your last ${n} sessions` : `in ${n} of your last ${recent.length} sessions`;
 }
 
 const progressWhy = (last: number[], step: LadderStep) =>
@@ -190,17 +180,24 @@ function lastBand(s: StepSession | undefined): string | undefined {
 
 const DELOAD_WHY = 'Deload week: fewer sets, no pushing to the limit.';
 
-/** R0: the same numbers as last time at most, with the caution line. */
-function painRx(pain: PainMark, input: Pick<PrescribeInput, 'muscleLabel'>, last: number[], sets: number, step: LadderStep): Pick<Prescription, 'targets' | 'ruleId' | 'why' | 'caution'> {
-  const where = pain.kind === 'joint' ? jointLabel(pain.locationId as Exercise['jointStress'][number], pain.side) : (input.muscleLabel ?? ((m: string) => m.replace(/_/g, ' ')))(pain.locationId as MuscleId).toLowerCase();
+/** "right wrist" or "chest", for a pain mark. */
+export const painWhere = (pain: Pick<PainMark, 'kind' | 'locationId' | 'side'>, muscleLabel: (id: MuscleId) => string = (m) => m.replace(/_/g, ' ')): string =>
+  pain.kind === 'joint' ? jointLabel(pain.locationId as JointId, pain.side) : muscleLabel(pain.locationId as MuscleId).toLowerCase();
+
+/** R0: the same numbers as last time at most, with the caution line. With `next`: the step you would move up to loads the sore spot. */
+function painRx(pain: PainMark, input: Pick<PrescribeInput, 'muscleLabel'>, last: number[], sets: number, step: LadderStep, next?: Exercise): Pick<Prescription, 'targets' | 'ruleId' | 'why' | 'caution'> {
+  const where = painWhere(pain, input.muscleLabel);
   return {
     targets: sameAgain(last, sets, step),
     ruleId: 'C5',
-    why: [`You marked pain in your ${where} recently, so no increase this time: the same numbers as last time at most.`],
+    why: [
+      next
+        ? `You have met the standard, but ${exercisePhrase(next)} would load your ${where}, where you marked pain recently. Stay on this step for now.`
+        : `You marked pain in your ${where} recently, so no increase this time: the same numbers as last time at most.`,
+    ],
     caution: 'Stop if it hurts. If it lasts or limits movement, get it checked by a physio or doctor.',
   };
 }
-
 /**
  * The next prescription for a ladder exercise, or null when the exercise is on no ladder (the logger then shows last time).
  */
@@ -320,7 +317,9 @@ export function prescribe(input: PrescribeInput): Prescription | null {
 
   // R4. The standard is met and the next step is available: move up.
   const nextStep = ladder.steps[idx + 1];
-  const nextEx = nextStep ? availableExerciseOf(nextStep, ctx) : null;
+  const nextEx = nextStep ? openExerciseOf(ladder, idx + 1, ctx) : null;
+  const nextPain = thisDone.done && nextEx ? painOn(nextEx, input.pain, today) : null;
+  if (nextEx && nextPain) return { ...base, ...painRx(nextPain, input, last, sets, step, nextEx) };
   if (thisDone.done && nextStep && nextEx) {
     const start = rangeBias === 'high' ? mid(nextStep) : nextStep.range.min;
     const { addedKg: _a, band: _b, tempo: _t, ...rest } = base;
@@ -435,7 +434,12 @@ function afterTop(input: PrescribeInput, ladder: Ladder, idx: number, step: Ladd
   const ex = input.exercise;
   let mode = ladder.afterTop;
   const top = idx === ladder.steps.length - 1;
-  const lead = top ? `You have met the standard on the top step of the ${ladder.name.toLowerCase()}.` : 'You have met the standard, and the next step needs equipment you have not ticked.';
+  const lock = top ? null : ctx.lock?.(ladder, idx + 1);
+  const lead = top
+    ? `You have met the standard on the top step of the ${ladder.name.toLowerCase()}.`
+    : lock
+      ? `You have met the standard, and the next step is locked. ${lock}.`
+      : 'You have met the standard, and the next step needs equipment you have not ticked.';
   if (mode === 'add_load') {
     if (ctx.kit.items.includes('added_weight') && ex.cali?.addLoadOk) return startAddedLoad(input, step, base, sets, lead);
     mode = 'more_reps';

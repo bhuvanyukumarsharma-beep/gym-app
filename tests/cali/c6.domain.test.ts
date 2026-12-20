@@ -214,7 +214,7 @@ describe('the week (CA-27)', () => {
   it('the report lists a calisthenics record by its own badge, and keeps a place for C findings', () => {
     const base = { sessions, pain: [], logs: [], exById: exercises, regions: [], profile: null, today: '2026-10-18' };
     const rows = [stat('a', 'push_up', '2026-10-13', { prFlags: ['volume'], cali: cs({ flags: ['reps'], repsRecord: 14, repsBest: { '0|': 14 } }) }), stat('b', 'pull_up', '2026-10-13', { prFlags: ['volume'], cali: cs() })];
-    const finding = { id: 'C8:x', ruleId: 'C8', targetId: 'x', message: 'm', why: [], priority: 3, createdAt: '', updatedAt: '' } as never;
+    const finding = { id: 'C10:x', ruleId: 'C10', targetId: 'x', message: 'm', why: [], priority: 3, createdAt: '', updatedAt: '' } as never;
     const gym = buildWeeklyReport({ ...base, stats: rows, suggestions: [finding] }, '2026-10-12');
     expect(gym.prs).toHaveLength(2);
     const cali = buildWeeklyReport({ ...base, stats: rows, suggestions: [finding], caliEntries: new Set(['a', 'b']) }, '2026-10-12');

@@ -20,6 +20,8 @@ export interface BodyMapProps extends BodyMapState {
   className?: string;
   /** Draw only: no tap targets (for the small maps on the exercise page). */
   readOnly?: boolean;
+  /** Joints win a tap over the muscle areas around them. Without it most joint dots open the muscle (the gym map, as built). */
+  jointsOnTop?: boolean;
 }
 
 /** Middle of the biggest piece of a path, for placing a pain marker. */
@@ -71,6 +73,23 @@ export function BodyMap(p: BodyMapProps) {
 
   const painHere = (p.pain ?? []).filter((m) => m.kind === 'muscle' || m.kind === 'joint');
   const { s, tx, ty } = zoom.view;
+  const joints = mode === 'pain' &&
+    JOINT_POINTS.filter((j) => j.view === view).map((j) => (
+      <g key={`${j.joint}${j.side}`}>
+        <circle className="joint" cx={j.cx} cy={j.cy} r="4.5" />
+        <circle
+          className="joint-hit"
+          cx={j.cx}
+          cy={j.cy}
+          r="9"
+          role="button"
+          tabIndex={0}
+          aria-label={`Mark pain in ${jointLabel(j.joint, j.side)}`}
+          onClick={() => !zoom.wasDrag() && p.onJointTap?.(j.joint, j.side)}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), p.onJointTap?.(j.joint, j.side))}
+        />
+      </g>
+    ));
 
   return (
     <div className={`relative ${p.className ?? ''}`}>
@@ -93,23 +112,7 @@ export function BodyMap(p: BodyMapProps) {
             return <path key={`${sh.region}${sh.side}`} className={cls} d={sh.d} />;
           })}
 
-          {mode === 'pain' &&
-            JOINT_POINTS.filter((j) => j.view === view).map((j) => (
-              <g key={`${j.joint}${j.side}`}>
-                <circle className="joint" cx={j.cx} cy={j.cy} r="4.5" />
-                <circle
-                  className="joint-hit"
-                  cx={j.cx}
-                  cy={j.cy}
-                  r="9"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Mark pain in ${jointLabel(j.joint, j.side)}`}
-                  onClick={() => !zoom.wasDrag() && p.onJointTap?.(j.joint, j.side)}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), p.onJointTap?.(j.joint, j.side))}
-                />
-              </g>
-            ))}
+          {!p.jointsOnTop && joints}
 
           {!p.readOnly && shapes.map((sh) => {
             const v = regionVisual(sh.region, p);
@@ -133,6 +136,8 @@ export function BodyMap(p: BodyMapProps) {
               />
             );
           })}
+
+          {p.jointsOnTop && joints}
 
           {mode === 'pain' &&
             painHere.flatMap((m) =>

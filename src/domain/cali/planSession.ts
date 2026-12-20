@@ -5,12 +5,12 @@ import { exercisePhrase } from './format';
 import { fitFormatPlan, formatPlanToday, prescribeTimed, templateFormatPlan, timedSets } from './formats';
 import { isAvailable, missingKit, needsText } from './kit';
 import { placeOf } from './ladderEdits';
-import { prereqStatuses } from './ladderView';
 import { availableExerciseOf, workingStep } from './ladders';
 import {
   SKILL_PRACTICE_KEY, estimateMinutes, isEditedSession, planSessions, prescribeSlot, skillPracticeSession, stepChange, trimToMinutes, usableStep, type Break, type PlanEnv, type RxOpts, type TimedSlot,
 } from './plan';
 import type { Prescription } from './prescribe';
+import { prereqStatuses, trainedIdx } from './safety';
 import { isTimed, scheduleSeconds, type IntervalSlot, type TimedFormat } from './schedule';
 import type { CaliFocus, Exercise, FormatPlan, Goal, KitItemId, Ladder, Plan, SessionFormat, TemplateSession, TemplateSlot, TrainingLevel } from '@/types';
 
@@ -77,7 +77,7 @@ const canDo = (ex: Exercise, env: PlanEnv): boolean => isAvailable(ex, env.ctx.k
 
 /** Why the goal's skill isn't in the plan yet, or null when you can train it: prerequisites met, unlocked by you, or already trained. */
 export function skillLock(ladder: Ladder, env: Pick<PlanEnv, 'ctx' | 'ladders' | 'prereqOverrides'>): string | null {
-  if (env.prereqOverrides[ladder.id] || ['override', 'recent', 'ever'].includes(workingStep(ladder, env.ctx).source)) return null;
+  if (env.prereqOverrides[ladder.id] || trainedIdx(ladder, env.ladders, env.ctx) >= 0) return null;
   const missing = prereqStatuses(ladder, env.ladders, env.ctx, env.ctx.history.tests).filter((p) => !p.met && !p.prerequisite.fromStep);
   return missing.length === 0 ? null : `${ladder.name.replace(/ ladder$/, '')} starts once you can do ${and(missing.map((p) => lowerFirst(p.prerequisite.label)))}.`;
 }

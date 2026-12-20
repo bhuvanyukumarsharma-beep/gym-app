@@ -7,7 +7,7 @@ import { useAvoidJoints, useExercises } from '@/data/hooks';
 import { repo, type EntryWithSets } from '@/data/repo';
 import { muscleLabel } from '@/data/seed';
 import { EQUIPMENT_LABEL } from '@/domain/constants';
-import { avoidLabel } from '@/domain/pain';
+import { avoidLabel, jointLabel } from '@/domain/pain';
 import { suggestSwaps } from '@/domain/swap';
 import { useKit } from '@/data/caliHooks';
 import { LADDERS } from '@/data/caliSeed';
@@ -68,6 +68,7 @@ export function SwapSheet({ open, onClose, entry, sessionEntries, onSwapped, cal
         : [],
     [current, visible, sessionEntries, doneBefore, avoid],
   );
+  const sore = caliSwap ? avoid.find((a) => current?.jointStress.includes(a.joint)) : undefined;
   const options = caliSwap
     ? caliOptions.map((o) => ({ exercise: o.exercise, line: `${FAMILY_LABEL[o.exercise.cali!.family]} · ${difficultyWord(o.exercise.cali!.difficulty)}`, note: [o.ladderDistance === 0 ? 'Same step' : null, doneBefore.has(o.exercise.id) ? 'You have done this before' : null].filter(Boolean).join(' · ') }))
     : gymOptions.map((o) => ({ exercise: o.exercise, line: `${EQUIPMENT_LABEL[o.exercise.equipment]} · ${o.sharedPrimary.map(muscleLabel).join(', ')}`, note: [o.samePattern ? 'Same movement' : null, o.doneBefore ? 'You have done this before' : null].filter(Boolean).join(' · ') }));
@@ -95,7 +96,7 @@ export function SwapSheet({ open, onClose, entry, sessionEntries, onSwapped, cal
           </p>
         )}
         {options.length === 0 ? (
-          <p className="py-6 text-center text-[15px] text-muted">{caliSwap ? `Nothing close to ${current.name} that you can do with your equipment. Try Too easy or Too hard, or add one from the exercise list.` : `No other exercise in the library trains ${current.primary.map(muscleLabel).join(', ').toLowerCase()}. Add one from the exercise list instead.`}</p>
+          <p className="py-6 text-center text-[15px] text-muted">{sore ? `Nothing close to ${current.name} that spares your ${jointLabel(sore.joint, sore.side)}. Leave it out today, or go lighter with Too hard.` : caliSwap ? `Nothing close to ${current.name} that you can do with your equipment. Try Too easy or Too hard, or add one from the exercise list.` : `No other exercise in the library trains ${current.primary.map(muscleLabel).join(', ').toLowerCase()}. Add one from the exercise list instead.`}</p>
         ) : (
           <ul className="space-y-3">
             {options.map((o) => (

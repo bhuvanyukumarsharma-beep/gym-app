@@ -7,7 +7,7 @@ import { IconBack, IconChevron, IconPlus, IconSearch } from '@/components/ui/Ico
 import { FormatSheet } from '@/components/cali/FormatSheet';
 import { LadderScopeList } from '@/components/cali/LadderScopeList';
 import { useActiveSession, useExercises, useSession, useSessionEntries, useSettings } from '@/data/hooks';
-import { useAdvancedSkillIds, useCaliLastSets, useCaliUsual, useKit, useLadderStatuses } from '@/data/caliHooks';
+import { useCaliLastSets, useCaliUsual, useKit, useLadderStatuses, useSkillVisibility } from '@/data/caliHooks';
 import { kitLabel } from '@/data/caliSeed';
 import { repo } from '@/data/repo';
 import { muscleLabel } from '@/data/seed';
@@ -38,13 +38,13 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
   const { all, byId, ready } = useExercises();
   const { kit } = useKit();
   const settings = useSettings();
-  const advanced = useAdvancedSkillIds();
   const lastSets = useCaliLastSets();
   const today = isoDateLocal(new Date());
 
   const focus: HomeFocus = mode === 'start' ? (isHomeFocus(params.focus) ? params.focus : 'full') : isHomeFocus(session?.caliFocus) ? session.caliFocus : 'full';
   const [scope, setScope] = useState<'focus' | 'all' | 'ladders'>(focus === 'full' ? 'all' : 'focus');
   const ladderData = useLadderStatuses();
+  const skills = useSkillVisibility(ladderData?.open);
   const [onlyKit, setOnlyKit] = useState(true);
   const [query, setQuery] = useState('');
   const draftKey = pickerDraftKey(mode, mode === 'start' ? `cali-${focus}` : sessionId);
@@ -76,7 +76,8 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
         kit,
         onlyKit,
         showAdvanced: settings.cali?.showAdvanced ?? false,
-        advancedSkillIds: advanced,
+        advancedSkillIds: skills.hidden,
+        shownIds: skills.shown,
         query: q,
         searchText: (e) => [...e.primary, ...e.secondary].map(muscleLabel).join(' '),
         stepRank: (e) => {
@@ -84,13 +85,13 @@ export function CaliPickerScreen({ mode }: { mode: 'start' | 'add' }) {
           return p && p.ladder.family === e.cali?.family ? p.index : null;
         },
       }),
-    [all, focus, scope, kit, onlyKit, settings.cali?.showAdvanced, advanced, q, ladderData],
+    [all, focus, scope, kit, onlyKit, settings.cali?.showAdvanced, skills, q, ladderData],
   );
   // The Ladders scope (spec 6.3): one row per ladder, ticking adds its working step (or the next one when you are ready).
   const ladderRows = useMemo(
     () =>
       ladderData && scope === 'ladders' && q === ''
-        ? ladderPickRows({ ladders: ladderData.ladders, statuses: ladderData.statuses, ctx: ladderData.ctx, families: FOCUS_FAMILIES[focus], showAdvanced: settings.cali?.showAdvanced ?? false, onlyKit })
+        ? ladderPickRows({ ladders: ladderData.ladders, statuses: ladderData.statuses, ctx: ladderData.ctx, families: FOCUS_FAMILIES[focus], showAdvanced: settings.cali?.showAdvanced ?? false, open: ladderData.open, onlyKit })
         : [],
     [ladderData, scope, q, focus, settings.cali?.showAdvanced, onlyKit],
   );

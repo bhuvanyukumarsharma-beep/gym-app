@@ -6,9 +6,10 @@ import { SEED } from '@/data/seed';
 import { effectiveLadder } from '@/domain/cali/ladderEdits';
 import { ladderStatus, ladderStatuses, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
 import {
-  insertedAt, ladderPickRows, levelLine, liveEdits, nodeState, placesOf, prereqStatuses, putOnLadder, rangeWords, recentStepSessions, removeFromLadders,
+  insertedAt, ladderPickRows, levelLine, liveEdits, nodeState, placesOf, putOnLadder, rangeWords, recentStepSessions, removeFromLadders,
   standardSentence, standardShort, stepStatusText, stripLadders, treeSections,
 } from '@/domain/cali/ladderView';
+import { prereqStatuses } from '@/domain/cali/safety';
 import { FOCUS_FAMILIES } from '@/domain/cali/picker';
 import type { Exercise, IsoDate, KitState, LadderEdits } from '@/types';
 import { caliSession, history, hold, kit, reps, resetIds, type FixtureSession } from '../fixtures/cali/builders';
@@ -107,6 +108,10 @@ describe('skill tree sections (spec 12.1, LOGIC 12.6)', () => {
     const skills = off.find((x) => x.area === 'skill')!;
     expect(skills.advanced.map((l) => l.id)).toEqual(['muscle_up_ladder', 'front_lever_ladder', 'back_lever_ladder', 'planche_ladder', 'flag_ladder']);
     expect(skills.ladders.every((l) => !l.advanced)).toBe(true);
+    // An advanced ladder you may train already (its base is there, or you chose to see it) joins the others (C7).
+    const planche = treeSections(LADDERS, false, new Set(['planche_ladder'])).find((x) => x.area === 'skill')!;
+    expect(planche.ladders.map((l) => l.id)).toContain('planche_ladder');
+    expect(planche.advanced).toHaveLength(4);
     const on = treeSections(LADDERS, true);
     expect(on.every((x) => x.advanced.length === 0)).toBe(true);
     expect(on.reduce((n, x) => n + x.ladders.length, 0)).toBe(LADDERS.length);
@@ -158,6 +163,8 @@ describe('picker Ladders scope (spec 6.3)', () => {
     const all = ladderPickRows({ ladders: LADDERS, statuses, ctx, families: FOCUS_FAMILIES.full, showAdvanced: false, onlyKit: false });
     expect(all.some((r) => r.ladder.advanced)).toBe(false);
     expect(all.find((r) => r.ladder.id === 'pull_up_ladder')!.exercise).toBeNull();
+    const opened = ladderPickRows({ ladders: LADDERS, statuses, ctx, families: FOCUS_FAMILIES.full, showAdvanced: false, onlyKit: false, open: new Set(['planche_ladder']) });
+    expect(opened.filter((r) => r.ladder.advanced).map((r) => r.ladder.id)).toEqual(['planche_ladder']);
     expect(ladderPickRows({ ladders: LADDERS, statuses, ctx, families: FOCUS_FAMILIES.full, showAdvanced: true, onlyKit: false }).some((r) => r.ladder.advanced)).toBe(true);
   });
 });

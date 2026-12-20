@@ -187,14 +187,23 @@ for (const scheme of ['light', 'dark']) {
   await page.locator('input[type=file][accept*="json"]').setInputFiles(mixed);
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
   await page.getByText(/Restored \d[\d,]* workouts/).waitFor({ timeout: 60_000 });
+  // Last week's report: on a Monday this week's is still empty.
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7);
+  const lastMonday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   for (const [path, ready] of [
     ['/progress/exercises', '[data-testid="kind-chips"]'], ['/progress/ladders', '[data-testid="ladder-card"]'], ['/progress/tests', '[data-testid="tests-tab"]'], ['/progress/balance', '.recharts-wrapper'], ['/progress/weight', '[data-testid="added-weight"]'],
     ['/progress/records', '[data-testid="newest-steps"]'], ['/progress/feed', 'text=/^Week of /'], ['/progress/exercise/pull_up', '[data-testid="detail-bests"] .recharts-wrapper'], ['/progress/exercise/plank', '[data-testid="detail-bests"] .recharts-wrapper'],
-    ['/report', '[data-testid="report-ladders"] a'], ['/recap/' + new Date().toISOString().slice(0, 7), '[data-testid="recap-poster"]'],
+    [`/report/${lastMonday}`, '[data-testid="report-ladders"] a'], ['/recap/' + new Date().toISOString().slice(0, 7), '[data-testid="recap-poster"]'],
   ]) {
     await page.goto(prod + path);
     await page.locator(ready).first().waitFor();
     await look('mixed ' + path);
+  }
+  for (const [path, ready] of [['/', '[data-testid="suggestion"]'], ['/cali/ladder/planche_ladder', '[data-testid="prereqs"]']]) {
+    await page.goto(prod + path);
+    await page.locator(ready).first().waitFor();
+    await look('C7 ' + path);
   }
   await ctx.close();
 }

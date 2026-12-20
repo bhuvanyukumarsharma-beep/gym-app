@@ -118,7 +118,8 @@ export function buildWeeklyReport(input: ReportInput, weekStart: IsoDate): Weekl
       goal,
       status: rate && goal ? rateStatus(goal, rate.ratePct) : null,
     },
-    findings: live.filter((s) => /^(W\d|C\d+)$/.test(s.ruleId) || s.ruleId === 'B1'),
+    // Reminders (retest, next block) and the open workout's note are no findings about a week.
+    findings: live.filter((s) => (/^(W\d|C\d+)$/.test(s.ruleId) && !['C7', 'C8', 'C12'].includes(s.ruleId)) || s.ruleId === 'B1'),
   };
 }
 

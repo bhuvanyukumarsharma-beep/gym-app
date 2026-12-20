@@ -26,7 +26,7 @@ import { isoDateLocal } from '@/domain/time';
 /**
  * The calisthenics Home (calisthenics spec 4.1): resume card, Next up from your plan (or Make a plan), the six focus discs, suggestions (shared with the gym), This week, last calisthenics session, weigh-in and
  * reminders. The ladders strip (C2b) and the greasing the groove card (C5) sit between suggestions and This week. The
- * level test card (C3b) is under the discs before your first workout (spec 4.5); later it sits after This week, like the retest.
+ * first level test card (C3b) is under the discs before your first workout (spec 4.5), later after This week; a retest is a suggestion (C7).
  */
 export function CaliHome({ both }: { both: boolean }) {
   const nav = useNavigate();
@@ -49,7 +49,7 @@ export function CaliHome({ both }: { both: boolean }) {
     return m;
   }, [caliRows]);
 
-  const testCard = useTestCard();
+  const firstTest = useTestCard()?.kind === 'first';
   const plan = usePlanView();
   // Calisthenics turned on in Settings: the safety note shows here, once (spec 3.3).
   const unread = useSafetyAcknowledged() === null;
@@ -96,7 +96,7 @@ export function CaliHome({ both }: { both: boolean }) {
         })}
       </div>
 
-      {rowsReady && testCard && isNew && <TestCard card={testCard} />}
+      {rowsReady && firstTest && isNew && <TestCard />}
 
       {suggestions.length > 0 && (
         <section aria-label="Suggestions" className="mt-5 space-y-2" data-testid="home-suggestions">
@@ -108,8 +108,8 @@ export function CaliHome({ both }: { both: boolean }) {
       <GtgCard today={today} />
 
       {rows.length > 0 && <div className="mt-5"><ThisWeekCard kind="cali" /></div>}
-      {testCard && !isNew && <TestCard card={testCard} />}
-      {rows.length > 0 && <div className={testCard && !isNew ? 'mt-5' : 'mt-3'}><LastSessionCard kind="cali" /></div>}
+      {firstTest && !isNew && <TestCard />}
+      {rows.length > 0 && <div className={firstTest && !isNew ? 'mt-5' : 'mt-3'}><LastSessionCard kind="cali" /></div>}
 
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-surface p-3 pl-4">
         <div className="min-w-0 flex-1">

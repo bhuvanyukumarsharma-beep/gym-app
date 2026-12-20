@@ -8,7 +8,7 @@ import {
 } from './constants';
 import type { CaliHistory } from './history';
 import { placeOf } from './ladderEdits';
-import { availableExerciseOf, lastLadderSession, trainedSessions, workingStep, type LadderCtx } from './ladders';
+import { lastLadderSession, openExerciseOf, trainedSessions, workingStep, type LadderCtx } from './ladders';
 import { prescribe, prescribeOwnRange, type Prescription } from './prescribe';
 import type {
   CaliFocus, Exercise, Goal, IsoDate, IsoDateTime, KitState, Ladder, MuscleId, PainMark, Plan, PlanTemplate, PrereqOverrides, Session, TemplateSession,
@@ -140,7 +140,7 @@ export function skillPracticeSession(plan: Pick<Plan, 'skillPractice'>, template
 }
 
 /** Finished workouts of the plan's own sessions, oldest first: not tests, greasing the groove or skill practice. */
-const planDone = (plan: Pick<Plan, 'id'>, sessions: readonly Session[]): Session[] =>
+export const planDone = (plan: Pick<Plan, 'id'>, sessions: readonly Session[]): Session[] =>
   sessions
     .filter((s) => s.planId === plan.id && s.planSessionKey && s.planSessionKey !== SKILL_PRACTICE_KEY && s.status === 'finished' && s.caliFocus !== 'test' && s.caliFocus !== 'gtg')
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
@@ -254,7 +254,7 @@ export function usableStep(ladder: Ladder, ctx: LadderCtx): { idx: number; exerc
   for (let i = idx; i >= 0; i--) order.push(i);
   if (source === 'none') for (let i = idx + 1; i < ladder.steps.length && early(i); i++) order.push(i);
   for (const i of order) {
-    const exercise = availableExerciseOf(ladder.steps[i], ctx);
+    const exercise = openExerciseOf(ladder, i, ctx);
     if (exercise) return { idx: i, exercise };
   }
   return null;

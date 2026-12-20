@@ -14,6 +14,7 @@ import type { Profile } from '@/domain/profile';
 import { personalMuscleWeights } from '@/domain/felt';
 import type { PersonalWeights } from '@/domain/heat';
 import { effectiveRegions } from '@/domain/targets';
+import { isCaliRule } from '@/domain/rules/engine';
 import { isGymExercise } from '@/domain/exercises';
 import { MUSCLES } from './seed';
 import { buildCoachPayload } from '@/domain/coach';
@@ -288,9 +289,15 @@ export function useTarget(exercise: Exercise | undefined, opts: { session?: Pick
   }, [exercise, entries, gym, stackStepKg, date, opts.today, painCut]);
 }
 
-/** Every stored suggestion (all rules), live. Filter with the selectors in domain/rules/engine.ts. */
+/**
+ * Every stored suggestion, live. Filter with the selectors in domain/rules/engine.ts. With Training mode on Gym the calisthenics
+ * rules stay out of sight (decision C7).
+ */
 export function useSuggestions(): Suggestion[] {
-  return useLiveQuery(() => db.suggestions.toArray(), []) ?? [];
+  const rows = useLiveQuery(() => db.suggestions.toArray(), []);
+  const { trainingMode } = useSettings();
+  const withCali = trainingMode === 'cali' || trainingMode === 'both';
+  return useMemo(() => (rows ?? []).filter((s) => withCali || !isCaliRule(s.ruleId)), [rows, withCali]);
 }
 
 /** Your goal and body details, or null until you set them. `ready` is false until the first read finishes. */

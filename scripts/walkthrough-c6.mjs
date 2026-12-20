@@ -1,12 +1,19 @@
 // The C6 stories of the walkthrough: calisthenics on Progress, the records wall, the feed, the weekly report and the recap.
 // walkthrough.mjs runs them. They restore a made-up mixed history (scripts/sample-backup.ts) into the production build.
 import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export async function c6Stories({ story, ok, base, root }) {
   const file = join(tmpdir(), 'gym-mixed-backup.json');
   execFileSync(process.execPath, [join('node_modules', 'tsx', 'dist', 'cli.mjs'), 'scripts/sample-backup.ts', file], { stdio: 'inherit' });
+  // Which of the last 10 workouts had sloppy reps depends on the day this runs, so mark the last set of the one before last.
+  const backup = JSON.parse(readFileSync(file, 'utf8'));
+  const pullUps = backup.tables.entries.filter((e) => e.exerciseId === 'pull_up' && backup.tables.sets.some((x) => x.entryId === e.id && !x.gtg)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const sloppy = backup.tables.sets.filter((x) => x.entryId === pullUps.at(-2).id).sort((a, b) => a.order - b.order).at(-1);
+  sloppy.formBroke = true;
+  writeFileSync(file, JSON.stringify(backup));
 
   const restore = async (p) => {
     await p.goto(base + '/settings');

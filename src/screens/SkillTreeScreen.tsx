@@ -27,7 +27,7 @@ export function SkillTreeScreen() {
   );
 
   if (!data) return <div><PageHeader title="Skill tree" back="/" /><p className="p-6 text-muted">Loading…</p></div>;
-  const sections = treeSections(data.ladders, showAdvanced);
+  const sections = treeSections(data.ladders, showAdvanced, data.open);
   const advancedCount = sections.reduce((n, s) => n + s.advanced.length, 0);
   const name = (id: string) => data.ctx.exercises.get(id)?.name ?? id;
   const tap = (l: Ladder, i: number) => {
@@ -69,7 +69,7 @@ export function SkillTreeScreen() {
                 </button>
                 {openAdvanced && (
                   <div className="mt-3">
-                    <p className="mb-2 text-[14px] text-muted">Hidden from your lists until you turn on Show advanced skills in <Link to="/settings/calisthenics" className="font-semibold text-ink underline underline-offset-2">Calisthenics settings</Link>. Each says what to manage first.</p>
+                    <p className="mb-2 text-[14px] text-muted">Each opens once you can do what it asks for first. To see them all now, turn on Show advanced skills in <Link to="/settings/calisthenics" className="font-semibold text-ink underline underline-offset-2">Calisthenics settings</Link>.</p>
                     {body(s.advanced, true)}
                   </div>
                 )}

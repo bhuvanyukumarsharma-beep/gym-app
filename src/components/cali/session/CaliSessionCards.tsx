@@ -1,13 +1,17 @@
 // The calisthenics parts of the workout screen (spec 7.2, 7.5): warm-up and timer above the exercises, cool-down below them.
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { SuggestionCard } from '@/components/SuggestionCard';
 import { IconPlay } from '@/components/ui/Icons';
 import { useKit, useTimerRun } from '@/data/caliHooks';
 import { COOLDOWN, WARMUPS } from '@/data/caliSeed';
+import { useSuggestions } from '@/data/hooks';
 import { repo, type EntryWithSets } from '@/data/repo';
 import { FORMATS, amrapResultText, formatLine, formatPlanOf } from '@/domain/cali/formats';
 import { isTimed } from '@/domain/cali/schedule';
 import { buildWarmup, cooldownItems } from '@/domain/cali/warmup';
+import { isSnoozed } from '@/domain/rules/engine';
+import { isoDateLocal } from '@/domain/time';
 import type { Exercise, Session } from '@/types';
 import { WarmupCard } from './WarmupCard';
 
@@ -21,9 +25,11 @@ export function CaliSessionTop({ session, entries, exercises }: Props) {
   const { kit } = useKit();
   const blocks = useMemo(() => buildWarmup(WARMUPS, entries.flatMap((e) => exercises.get(e.exerciseId) ?? []), kit), [entries, exercises, kit]);
   const open = session.status === 'active';
+  const back = useSuggestions().find((s) => s.ruleId === 'C12' && s.targetId === session.id && !isSnoozed(s, isoDateLocal(new Date())));
   if (!open && !isTimed(session.format)) return null;
   return (
     <div className="space-y-3 px-4 pt-4">
+      {open && back && <SuggestionCard suggestion={back} compact />}
       {open && (
         <WarmupCard
           testId="warmup-card" title="Warm-up" doneTitle="Warm-up done" playLabel="Start warm-up timer" groups={blocks} exercises={exercises}

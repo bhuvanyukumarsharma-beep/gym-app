@@ -4,7 +4,7 @@ import { trend, trendPoints } from './calc';
 import { addDays } from './chart';
 import { bodyweightOn } from './body';
 import { volumeLevel, weeklySetsByMuscle, weekWindow, type PersonalWeights } from './heat';
-import { isSnoozed } from './rules/engine';
+import { isCaliRule, isSnoozed } from './rules/engine';
 import {
   COACH_HISTORY_DAYS, COACH_LIFT_SESSIONS, COACH_LIFT_WINDOW_DAYS, COACH_MAX_LIFTS, COACH_MAX_PAIN, COACH_MAX_RULES, COACH_MAX_SETS,
   COACH_MIN_SESSIONS_28D, COACH_RECENT_DAYS, COACH_REFRESHES_PER_DAY,
@@ -181,7 +181,8 @@ export function buildCoachPayload(input: CoachInput, today: IsoDate): CoachPaylo
 
   // ---- rule findings, most important first ----
   const ruleSuggestions = input.suggestions
-    .filter((s) => !isSnoozed(s, today))
+    // Calisthenics cards join with the calisthenics part of the review (C9).
+    .filter((s) => !isSnoozed(s, today) && !isCaliRule(s.ruleId))
     .sort((a, b) => a.priority - b.priority || cmp(b.createdAt, a.createdAt) || cmp(a.id, b.id))
     .slice(0, COACH_MAX_RULES)
     .map((s) => ({

@@ -36,7 +36,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C4 | Plans and onboarding | Done (C4a plans, C4b onboarding and plan editor) | 2026-12-20 | 1095 |
 | C5 | Formats, timers, warm-ups and GTG | Done | 2026-12-20 | 1188 |
 | C6 | Progress, records, feed, weekly report and recap | Done | 2026-12-20 | 1235 |
-| C7 | Suggestion rules and safety | not started | | |
+| C7 | Suggestion rules and safety | Done | 2026-12-21 | 1310 |
 | C8 | Drawings, info sheets and glossary | not started | | |
 | C9 | Coach for calisthenics and privacy for others | not started | | |
 | C10 | Polish, performance, docs and release | not started | | |
@@ -268,6 +268,17 @@ M5b:
 - [x] Body weight tab: lines for added weight
 - [x] No new tables, stored fields, settings or libraries
 - [x] Tests: `tests/cali/c6.domain.test.ts` (36), `c6.data.test.ts` (11; CA-26, CA-27). Walkthrough: 547 checks in each theme (`scripts/walkthrough-c6.mjs` holds the new stories), new screens also at 360 px. `perf-cali.mjs`: every Progress screen opens within 500 ms with 750 gym and 250 calisthenics workouts. Gym screens compared pixel by pixel with the C5 build in both themes: the same except the recap wording and, in gym mode with calisthenics history, the PR badges on old calisthenics workouts in History
+
+### C7 — Calisthenics: suggestion rules and safety
+- [x] Rules C1 and C3–C12 (move up, stalled, step down, pain, foundations, retest, block finished, skill practice, volume jump, missed sessions, welcome back), each with a test that fires and one that doesn't, and a snapshot of every sentence
+- [x] Home: at most 3 cards, safety first, ✕ hides one for 14 days. In Both mode the two Homes share them; Gym mode shows no calisthenics card
+- [x] Pain in a workout: the card names a kinder exercise with Switch for today; after sharp pain or tingling it offers nothing that loads the joint
+- [x] Foundations: advanced skills stay locked until the base is there, the ladder page says what is missing and how, I understand, show it anyway opens them (with a line in the Feed). A step you already train never locks
+- [x] Start block, Change plan and Switch for today buttons, and links to the ladder, the level test and the plan
+- [x] The gym rules read gym workouts only; gym-only history gives the same cards as before
+- [x] Faster start with a long history: each table is read once (about 3.5 s instead of 4.2 s with 1,000 workouts, in the background)
+- [x] No new tables, settings or libraries
+- [x] Tests: `tests/cali/c7.safety.test.ts`, `c7.rules.test.ts`, `c7.data.test.ts` (CA-28, CA-29, CA-30). Walkthrough: 573 checks in each theme (`scripts/walkthrough-c7.mjs` holds the new stories), new screens also at 360 px. Gym screens compared pixel by pixel with the C6 build in both themes: no difference
 
 ## Decisions log
 
@@ -505,25 +516,31 @@ M5b:
 | 2026-12-20 | One gym change: the recap says "23 new records" instead of "23 workouts with a new record" | Approved in the C6 plan (8); the number counts exercises that set a record, never workouts |
 | 2026-12-20 | Added weight counts only bodyweight exercises; a backpack row is a loaded lift, not added weight | Found while testing |
 | 2026-12-20 | The Progress screens share one live query, kept for 5 seconds after you leave | Each screen read everything again and passed 500 ms with a long history |
+| 2026-12-21 | Pain with no exercise that spares the joint: a lower-wrist-load version for moderate wrist pain, otherwise leave it out for now | Approved in the C7 plan; the seed has few joint-sparing alternatives in the same family |
+| 2026-12-21 | One pain card per sore spot on Home; the others show on their exercises | Approved in the C7 plan |
+| 2026-12-21 | The retest is due after week 4 of the block has ended, or 28 days after the last test | Approved in the C7 plan; before, it showed at the start of week 4 |
+| 2026-12-21 | The step down card clears once you log the easier step. That step stays your working step until you meet its standard again | Approved in the C7 plan; LOGIC 4.1 |
+| 2026-12-21 | Show advanced skills shows the ladders; plans still build the base first | Approved in the C7 plan |
+| 2026-12-21 | The volume warning needs four full weeks of history; the missed sessions card never shows on a 2-day plan | Approved in the C7 plan |
+| 2026-12-21 | Plateau, record, felt, repeat pain and deload rules read gym workouts only | Approved in the C7 plan (A) |
+| 2026-12-21 | Retest and block finished are suggestion cards on Home now; Start block also stays on the plan screen | Approved in the C7 plan |
+| 2026-12-21 | In calisthenics workouts the joint dots on the pain map win a tap over the muscles around them (`jointsOnTop`) | Most dots opened the muscle instead, so wrist pain could hardly be marked. The gym map waits for an OK |
 
 ## Known issues
+- Pain map in gym workouts (since M3): the muscle areas cover most joint dots. Wrists, shoulders, hips and the back of the elbows can hardly be tapped on the body; the List tab has them all. Calisthenics workouts have the fix (`jointsOnTop`); the gym side waits for an OK.
+- Calisthenics (C7): with about 1,000 workouts, the suggestion cards are up to date about 3.5 s after opening the app in headless Chrome (4.2 s before C7, with fewer rules). The rules read each table once; the rest of the wait is Home reading the same tables. The screens themselves show at once.
 - Calisthenics (C5): beeps, vibration and keeping the screen on during the timer and the warm-up player can't be tested here. Check them on the phone, also with the ringer on silent.
 - Calisthenics (C5): in the plan editor, the sets and rest of a circuit, EMOM or AMRAP come from its rounds, so they can't be changed per exercise.
 - The shared page header cuts the tails of letters such as g and y in titles (since M1, gym and calisthenics). A fix touches every gym screen, so it waits for an OK.
-- Calisthenics (C6): the plateau suggestion still uses the gym rule and its wording for calisthenics exercises (Plank can say "swap to Ab Wheel Rollout"). C7 brings the calisthenics rules.
-- Calisthenics (C6): with about 1,000 workouts, the suggestion rules that run when the app opens take about 4 seconds in headless Chrome and slow the first screens meanwhile. They did before C6 too. An exercise page opened within a second of a cold start took about 1.9 s (1.4 s before C6).
 - Exercise page: the Front / Back buttons of Where you feel it and the gym Strength / Volume buttons are 40 px high, under the 48 px rule. They are gym components, so a fix waits for an OK. `a11y.mjs` lists Front / Back without failing.
-- Calisthenics (C2): pain (R0) cautions and keeps last time's numbers; the C5 suggestion card comes with C7. Prerequisites are shown but don't lock steps until C7.
 - Calisthenics (C3): free workouts still use the beginner set count; plans use your training level.
 - Calisthenics (C2b): putting an exercise you already logged on a ladder updates its "new step" record at the next stats rebuild (finishing or editing a workout, or Settings → Rebuild statistics).
-- Calisthenics (C2a): if you step down (R5) and then log the easier step, that becomes your working step; the next workout prescribes it until you meet its standard again. That follows LOGIC 4.1, but it can feel slow; review in C7.
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
-- Calisthenics (C1b): Too hard ignores prerequisites until C7.
 - Calisthenics (C1a): the glossary "?" buttons next to words in the app come with C8.
 - Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's and to 1,324 KB (352 KB gzipped) with C6's; the test screens could load on demand if it matters.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's to 1,324 KB (352 KB gzipped) with C6's and to 1,348 KB (362 KB gzipped) with C7's; the test screens could load on demand if it matters.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

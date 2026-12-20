@@ -1,10 +1,10 @@
 // What the ladder screens show (calisthenics spec 4.4, 6.3, 6.4, 6.5, 12): the level line over time, node states, the Home
-// strip, skill tree sections, the picker's ladder rows, an exercise's places on ladders, prerequisites and your ladder edits.
+// strip, skill tree sections, the picker's ladder rows, an exercise's places on ladders and your ladder edits.
 // Pure: statuses and the history index come in from ladders.ts.
 import { addDays } from '../chart';
 import { CALI_CURRENT_STEP_WINDOW_DAYS, CALI_GRAD_WINDOW_SESSIONS, CALI_LADDER_STRIP_MAX, CALI_MIN_SETS_FOR_STEP } from './constants';
-import { availableExerciseOf, graduated, progressOf, scoreOf, stepIds, stepSessions, stepSetCount, type LadderCtx, type LadderStatus, type StepSession } from './ladders';
-import type { CaliArea, CaliFamily, Exercise, IsoDate, Ladder, LadderEdits, LadderStep, Prerequisite, TestResult } from '@/types';
+import { graduated, openExerciseOf, progressOf, scoreOf, stepIds, stepSessions, stepSetCount, type LadderCtx, type LadderStatus, type StepSession } from './ladders';
+import type { CaliArea, CaliFamily, Exercise, IsoDate, Ladder, LadderEdits, LadderStep } from '@/types';
 
 // ---------- the level line (spec 12.2, LOGIC 4.4) ----------
 
@@ -110,14 +110,15 @@ export interface TreeSection {
   advanced: Ladder[];
 }
 
-/** Five sections by area. With "Show advanced skills" off, advanced ladders go in their own collapsed list. */
-export function treeSections(ladders: readonly Ladder[], showAdvanced: boolean): TreeSection[] {
+/** Five sections by area. With "Show advanced skills" off, advanced ladders that aren't open to you go in their own collapsed list. */
+export function treeSections(ladders: readonly Ladder[], showAdvanced: boolean, open: ReadonlySet<string> = new Set()): TreeSection[] {
+  const shown = (l: Ladder) => !l.advanced || showAdvanced || open.has(l.id);
   return AREA_ORDER.map((area) => {
     const inArea = ladders.filter((l) => l.area === area);
     return {
       area,
-      ladders: showAdvanced ? inArea : inArea.filter((l) => !l.advanced),
-      advanced: showAdvanced ? [] : inArea.filter((l) => l.advanced),
+      ladders: inArea.filter(shown),
+      advanced: inArea.filter((l) => !shown(l)),
     };
   }).filter((s) => s.ladders.length + s.advanced.length > 0);
 }
@@ -190,47 +191,28 @@ export interface LadderPickRow {
 export function ladderPickRows(input: {
   ladders: readonly Ladder[];
   statuses: ReadonlyMap<string, LadderStatus>;
-  ctx: Pick<LadderCtx, 'exercises' | 'kit'>;
+  ctx: LadderCtx;
   families: ReadonlySet<CaliFamily>;
+  /** The setting: every advanced ladder. Off: only those open to you. */
   showAdvanced: boolean;
+  open?: ReadonlySet<string>;
   onlyKit: boolean;
 }): LadderPickRow[] {
   const rows: LadderPickRow[] = [];
   for (const ladder of input.ladders) {
     if (!input.families.has(ladder.family)) continue;
-    if (ladder.advanced && !input.showAdvanced) continue;
+    if (ladder.advanced && !input.showAdvanced && !input.open?.has(ladder.id)) continue;
     const st = input.statuses.get(ladder.id);
     if (!st) continue;
     const up = st.readyToMoveUp;
     const stepIdx = up ? st.workingIdx + 1 : st.workingIdx;
-    const exercise = availableExerciseOf(ladder.steps[stepIdx], input.ctx);
+    const exercise = openExerciseOf(ladder, stepIdx, input.ctx);
     if (input.onlyKit && !exercise) continue;
     const name = (input.ctx.exercises.get(ladder.steps[stepIdx].exerciseId)?.name ?? ladder.steps[stepIdx].exerciseId);
     const detail = !st.started ? `${name} · Not started` : up ? `${name} · Next step` : `${name} · ${Math.round(st.progress * 100)}%`;
     rows.push({ ladder, exercise, stepIdx, detail, readyToMoveUp: up });
   }
   return rows;
-}
-
-// ---------- prerequisites (LOGIC 4.8; they lock steps from C7) ----------
-
-export interface PrereqStatus {
-  prerequisite: Prerequisite;
-  met: boolean;
-}
-
-/** Whether each prerequisite is met: a test result at or over the minimum, or a step graduated on any ladder. */
-export function prereqStatuses(ladder: Ladder, ladders: readonly Ladder[], ctx: Pick<LadderCtx, 'history' | 'exercises' | 'kit'>, tests: readonly TestResult[]): PrereqStatus[] {
-  const stepDone = (exerciseId: string) =>
-    ladders.some((l) => {
-      const i = l.steps.findIndex((s) => s.exerciseId === exerciseId);
-      return i >= 0 && graduated(l, i, ctx).done;
-    });
-  const latest = (testId: string) => tests.find((t) => t.testId === testId)?.value;
-  return ladder.prerequisites.map((p) => ({
-    prerequisite: p,
-    met: p.anyOf.some((a) => ('test' in a ? (latest(a.test) ?? -1) >= a.min : stepDone(a.step))),
-  }));
 }
 
 // ---------- your ladder edits (spec 6.5, 12.2) ----------

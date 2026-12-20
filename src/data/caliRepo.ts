@@ -11,12 +11,14 @@ import { normaliseGym, type GymProfile } from '@/domain/loads';
 import { effectiveLadder, effectiveLadders, placeOf } from '@/domain/cali/ladderEdits';
 import { liveEdits, putOnLadder, removeFromLadders, type LevelPoint } from '@/domain/cali/ladderView';
 import { ladderLines } from '@/domain/cali/progress';
-import { availableExerciseOf, ladderStatuses, stepAvailable, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
+import { availableExerciseOf, ladderStatuses, openExerciseOf, type LadderCtx, type LadderStatus } from '@/domain/cali/ladders';
 import {
   latestResults, placementOf, resultsAsOf, startingSteps, stepIndexOf, stepTestSet, strengthProfile, testHomeCard, testLines, testSessions, testTrends, trainingLevel,
   trainingStageFrom, typicalSets, type StartingStep, type StrengthProfile, type TestEnv, type TestLine, type TestTrend,
 } from '@/domain/cali/tests';
 import { prescribe, type Prescription } from '@/domain/cali/prescribe';
+import { openLadders, stepLocker, type GateOpts } from '@/domain/cali/safety';
+import type { CaliRuleData } from '@/domain/rules/cali';
 import {
   SKILL_PRACTICE_KEY, blockOver, blockStartFor, blockWeek, breakSince, generatePlan, isDeloadWeek, isEditedSession, lastDone, nextUp, placeOn, planRotation,
   prescribeSlot, skillPracticeDue, skillPracticeSession, weekStrip, type Break, type PlanEnv, type WeekDay,
@@ -71,6 +73,15 @@ interface WorkoutWrites {
   startSession: StartSession;
   logSet: (entryId: string, set: LogInput, now?: Date) => Promise<string>;
   logSides: (entryId: string, base: LogInput, left: number, right: number, now?: Date, field?: 'reps' | 'seconds') => Promise<string[]>;
+  /** The calisthenics rules look again: your plan, goal, step or a locked ladder changed. */
+  refreshCali: (now?: Date) => Promise<void>;
+}
+/** Rows already read by the caller, so the whole history isn't read twice. */
+export interface LoadedRows {
+  sessions: readonly Session[];
+  entries: readonly Entry[];
+  sets: readonly SetRow[];
+  exercises: readonly Exercise[];
 }
 
 export const CALI_KV = {
@@ -134,7 +145,7 @@ export function normaliseKit(raw: Partial<KitState> | null | undefined): KitStat
   return { items: [...items], bands: bands.map((b) => ({ id: b.id, label: b.label.trim() })), addedWeightsKg: weights };
 }
 
-export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: WorkoutWrites) {
+export function createCaliRepo(d: GymDB, { startSession, logSet, logSides, refreshCali }: WorkoutWrites) {
   async function kvGet<T>(key: string): Promise<T | undefined> {
     return (await d.kv.get(key))?.value as T | undefined;
   }
@@ -164,18 +175,20 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
   }
 
   /** Everything prescriptions and ladder statuses read, gathered once (spec 18.3, brief 4.3). */
-  async function ladderEnv(now: Date): Promise<LadderEnv> {
+  async function ladderEnv(now: Date, rows?: LoadedRows): Promise<LadderEnv> {
     const today = isoDateLocal(now);
-    const [history, kitRaw, edits, exercises, gymRow, pain, logs, prereqOverrides] = await Promise.all([
-      buildCaliHistory(today),
+    const [history, kitRaw, edits, exercises, gymRow, pain, logs, prereqRaw, settings] = await Promise.all([
+      buildCaliHistory(today, rows),
       kvGet<Partial<KitState>>(CALI_KV.kit),
       kvGet<LadderEdits>(CALI_KV.ladderEdits),
-      d.exercises.toArray(),
+      rows?.exercises ?? d.exercises.toArray(),
       d.kv.get('gym'),
       d.pain.toArray(),
       d.bodyLogs.toArray(),
       kvGet<PrereqOverrides>(CALI_KV.prereqOverrides),
+      kvGet<Partial<Settings>>('settings'),
     ]);
+    const prereqOverrides = prereqRaw ?? {};
     const ctx: LadderCtx = { history, kit: normaliseKit(kitRaw), exercises: new Map(exercises.map((e) => [e.id, e])), today, kitLabel };
     const ids = new Set(exercises.map((e) => e.id));
     const ladders = effectiveLadders(LADDERS, liveEdits(edits, (id) => ids.has(id)));
@@ -183,12 +196,15 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
     const testEnv: TestEnv = { tests: TEST_BY_ID, ladders: new Map(ladders.map((l) => [l.id, l])) };
     const placed = new Map<string, number | null>();
     ctx.placement = (l) => {
-      if (!placed.has(l.id)) placed.set(l.id, placementOf(l, history.tests, testEnv, (step) => stepAvailable(step, ctx)));
+      if (!placed.has(l.id)) placed.set(l.id, placementOf(l, history.tests, testEnv, (step) => openExerciseOf(l, l.steps.indexOf(step), ctx) != null));
       return placed.get(l.id)!;
     };
+    // LOGIC 4.8: steps whose foundations are missing.
+    const gate: GateOpts = { overrides: prereqOverrides, showAdvanced: settings?.cali?.showAdvanced === true };
+    ctx.lock = stepLocker(ladders, ctx, gate);
     return {
       ctx, ladders, testEnv, gym: normaliseGym(gymRow?.value as Partial<GymProfile> | undefined), pain, bodyweightKg: bodyweightOn(today, logs),
-      templates: TEMPLATE_BY_ID, goals: GOAL_BY_ID, prereqOverrides: prereqOverrides ?? {}, muscleLabel: (m: MuscleId) => muscleLabel(m),
+      templates: TEMPLATE_BY_ID, goals: GOAL_BY_ID, prereqOverrides, gate, muscleLabel: (m: MuscleId) => muscleLabel(m),
     };
   }
 
@@ -307,12 +323,12 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
   /** What applies while a workout is open: a plan workout marked as a deload gets deload targets, and a break its easier start. */
   const openRx = (env: LadderEnv, session: Session) => ({ deload: session.isDeload, back: breakSince(env.ctx.history, env.ctx.today) });
 
-  async function buildCaliHistory(today: IsoDate): Promise<CaliHistory> {
+  async function buildCaliHistory(today: IsoDate, rows?: LoadedRows): Promise<CaliHistory> {
     const [sessions, entries, sets, exercises, stepOverrides] = await Promise.all([
-      d.sessions.where('status').equals('finished').toArray(),
-      d.entries.toArray(),
-      d.sets.toArray(),
-      d.exercises.toArray(),
+      rows?.sessions ?? d.sessions.where('status').equals('finished').toArray(),
+      rows?.entries ?? d.entries.toArray(),
+      rows?.sets ?? d.sets.toArray(),
+      rows?.exercises ?? d.exercises.toArray(),
       kvGet<StepOverrides>(CALI_KV.stepOverrides),
     ]);
     const caliIds = new Set(exercises.filter((e) => e.cali).map((e) => e.id));
@@ -351,7 +367,22 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
     });
   }
 
+  /** What the calisthenics rules read on top of the shared history (LOGIC 11). */
+  async function ruleData(now: Date, rows: LoadedRows): Promise<CaliRuleData> {
+    const [env, plan, settings, run] = await Promise.all([ladderEnv(now, rows), activePlan(), kvGet<Partial<Settings>>('settings'), kvGet<TestRun>(CALI_KV.testRun)]);
+    const sessions = plan ? resolvePlan(plan, env, { deload: false, back: null }) : [];
+    return {
+      ctx: env.ctx, ladders: env.ladders, statuses: ladderStatuses(env.ladders, env.ctx), overrides: env.prereqOverrides,
+      rx: (ex, ladder) => rxFor({ ...env, ladders: [ladder, ...env.ladders] }, ex, false),
+      plan, goal: GOAL_BY_ID.get(plan?.goalId ?? '') ?? null,
+      planLadders: new Set(sessions.flatMap((s) => s.slots.flatMap((x) => (x.ladderId ? [x.ladderId] : [])))),
+      retest: settings?.cali?.retest ?? 'block', testing: run != null,
+      open: rows.sessions.find((s) => s.status === 'active' && s.day === 'cali') ?? null,
+    };
+  }
+
   return {
+    ruleData,
     // ---------- training mode and the Home cards ----------
     /** On app start (spec 3.1, 3.4): an owner with data gets 'gym' and the What's new card; a fresh install is remembered. */
     async applyStartupMode(): Promise<void> {
@@ -513,7 +544,9 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
     /** Start the next block (LOGIC 10.6): this Monday up to Wednesday, else next Monday. */
     async startNewBlock(planId: string, now = new Date()): Promise<void> {
       const plan = await d.plans.get(planId);
-      if (plan) await d.plans.update(planId, { blockNumber: plan.blockNumber + 1, blockStartedOn: blockStartFor(isoDateLocal(now)), updatedAt: isoDateTimeLocal(now) });
+      if (!plan) return;
+      await d.plans.update(planId, { blockNumber: plan.blockNumber + 1, blockStartedOn: blockStartFor(isoDateLocal(now)), updatedAt: isoDateTimeLocal(now) });
+      await refreshCali(now);
     },
     /**
      * Starts a plan session (SPEC 14.7, brief 4.3): resolves every slot against your ladders and kit, trims it to your minutes and
@@ -566,10 +599,12 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
         }
         await d.plans.put({ ...plan, updatedAt: at });
       });
+      await refreshCali(now);
     },
     async archivePlan(id: string, now = new Date()): Promise<void> {
       const at = isoDateTimeLocal(now);
       await d.plans.update(id, { status: 'archived', archivedAt: at, updatedAt: at });
+      await refreshCali(now);
     },
     /** Makes an archived plan the active one again (SPEC 14.5), in a new block; the current plan is archived. */
     async activatePlan(id: string, now = new Date()): Promise<void> {
@@ -637,7 +672,10 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
       if (plan) {
         const change = goalChange(plan, goal, normaliseKit(await kvGet<Partial<KitState>>(CALI_KV.kit)), await modeNow());
         if (change === 'new') return 'new';
-        if (change === 'keep') await this.editPlan(plan.id, (p) => withGoal(p, goal), now);
+        if (change === 'keep') {
+          await this.editPlan(plan.id, (p) => withGoal(p, goal), now);
+          await refreshCali(now);
+        }
       }
       await kvPut(CALI_KV.goal, goal.id);
       return 'saved';
@@ -645,6 +683,7 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
     /** Deletes the plan only; workouts logged under it keep their planId. The screen must confirm first. */
     async deletePlan(id: string): Promise<void> {
       await d.plans.delete(id);
+      await refreshCali();
     },
 
     // ---------- "Set my step" and prerequisite overrides ----------
@@ -654,17 +693,22 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
     async setStepOverride(ladderId: string, exerciseId: string, now = new Date()): Promise<void> {
       const all = (await kvGet<StepOverrides>(CALI_KV.stepOverrides)) ?? {};
       await kvPut(CALI_KV.stepOverrides, { ...all, [ladderId]: { exerciseId, setAt: isoDateTimeLocal(now) } });
+      await refreshCali(now);
     },
     async clearStepOverride(ladderId: string): Promise<void> {
       const { [ladderId]: _gone, ...rest } = (await kvGet<StepOverrides>(CALI_KV.stepOverrides)) ?? {};
       await kvPut(CALI_KV.stepOverrides, rest);
+      await refreshCali();
     },
     async getPrereqOverrides(): Promise<PrereqOverrides> {
       return (await kvGet<PrereqOverrides>(CALI_KV.prereqOverrides)) ?? {};
     },
+    /** "I understand, show it anyway" (LOGIC 4.8): that ladder opens, also in your plan. */
     async setPrereqOverride(ladderId: string, now = new Date()): Promise<void> {
       const all = (await kvGet<PrereqOverrides>(CALI_KV.prereqOverrides)) ?? {};
+      if (all[ladderId]) return;
       await kvPut(CALI_KV.prereqOverrides, { ...all, [ladderId]: isoDateTimeLocal(now) });
+      await refreshCali(now);
     },
     async getLadderEdits(): Promise<LadderEdits> {
       return (await kvGet<LadderEdits>(CALI_KV.ladderEdits)) ?? {};
@@ -702,10 +746,10 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides }: Wor
     ladderEnv,
     refreshSessionRx,
 
-    /** Every ladder's status today, with the effective ladders (spec 12, logic 4). */
-    async ladderStatuses(now = new Date()): Promise<{ ladders: Ladder[]; statuses: Map<string, LadderStatus>; ctx: LadderCtx }> {
+    /** Every ladder's status today, with the effective ladders (spec 12, logic 4); `open`: the advanced ladders that show (logic 12.6). */
+    async ladderStatuses(now = new Date()): Promise<{ ladders: Ladder[]; statuses: Map<string, LadderStatus>; ctx: LadderCtx; gate: GateOpts; open: Set<string> }> {
       const env = await ladderEnv(now);
-      return { ladders: env.ladders, statuses: ladderStatuses(env.ladders, env.ctx), ctx: env.ctx };
+      return { ladders: env.ladders, statuses: ladderStatuses(env.ladders, env.ctx), ctx: env.ctx, gate: env.gate, open: openLadders(env.ladders, env.ctx, env.gate) };
     },
 
     /**
@@ -1026,6 +1070,8 @@ export interface LadderEnv extends PlanEnv {
   ladders: Ladder[];
   testEnv: TestEnv;
   pain: PainMark[];
+  /** Your choices that open a locked ladder. */
+  gate: GateOpts;
 }
 
 /** What the plan wizard asks (SPEC 14.2). */

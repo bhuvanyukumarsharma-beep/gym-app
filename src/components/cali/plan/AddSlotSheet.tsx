@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { ExerciseThumb } from '@/components/ExerciseThumb';
 import { IconSearch } from '@/components/ui/Icons';
-import { useAdvancedSkillIds, useKit, useLadderStatuses } from '@/data/caliHooks';
+import { useKit, useLadderStatuses, useSkillVisibility } from '@/data/caliHooks';
 import { kitLabel } from '@/data/caliSeed';
 import { useExercises, useSettings } from '@/data/hooks';
 import { needsText } from '@/domain/cali/kit';
@@ -42,9 +42,10 @@ export function AddSlotSheet({ ladders, locks, onAdd }: Props) {
 function LadderList({ kind, ladders, locks, onAdd }: Props & { kind: 'ladder' | 'easier' }) {
   const { byId } = useExercises();
   const showAdvanced = useSettings().cali?.showAdvanced ?? false;
-  const statuses = useLadderStatuses()?.statuses;
+  const data = useLadderStatuses();
+  const statuses = data?.statuses;
   const rows = ladders
-    .filter((l) => showAdvanced || !l.advanced)
+    .filter((l) => showAdvanced || !l.advanced || data?.open.has(l.id))
     .map((ladder) => {
       const idx = statuses?.get(ladder.id)?.workingIdx ?? 0;
       const step = ladder.steps[kind === 'easier' ? idx - 1 : idx];
@@ -69,15 +70,15 @@ function FixedList({ onAdd }: Pick<Props, 'onAdd'>) {
   const { all } = useExercises();
   const { kit } = useKit();
   const showAdvanced = useSettings().cali?.showAdvanced ?? false;
-  const advancedSkillIds = useAdvancedSkillIds();
+  const skills = useSkillVisibility(useLadderStatuses()?.open);
   const [query, setQuery] = useState('');
   const groups = useMemo(
     () =>
-      caliPickerGroups({ exercises: all, focus: 'full', scope: 'all', kit, onlyKit: false, showAdvanced, advancedSkillIds, query })
+      caliPickerGroups({ exercises: all, focus: 'full', scope: 'all', kit, onlyKit: false, showAdvanced, advancedSkillIds: skills.hidden, shownIds: skills.shown, query })
         // A search looks through everything; a plan takes only calisthenics exercises that your lists show.
-        .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.gymOnly && !r.exercise.hidden && (showAdvanced || !isAdvanced(r.exercise, advancedSkillIds))) }))
+        .map((g) => ({ ...g, rows: g.rows.filter((r) => !r.gymOnly && !r.exercise.hidden && (showAdvanced || !isAdvanced(r.exercise, skills.hidden, skills.shown))) }))
         .filter((g) => g.rows.length > 0),
-    [all, kit, showAdvanced, advancedSkillIds, query],
+    [all, kit, showAdvanced, skills, query],
   );
   return (
     <>

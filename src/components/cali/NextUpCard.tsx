@@ -24,7 +24,7 @@ interface Props {
   /** A workout is open: starting another shows "finish it first". */
   blocked: boolean;
   onBlocked: () => void;
-  /** On the plan screen there is no link to the plan. */
+  /** On the plan screen: no link to the plan, and Start block when the block is over. */
   onPlanScreen?: boolean;
 }
 
@@ -74,7 +74,8 @@ export function NextUpCard({ view, blocked, onBlocked, onPlanScreen }: Props) {
           {view.back === 'long' && <> A <Link to="/cali/test" className="font-semibold underline underline-offset-2">retest</Link> is a good idea after a long break.</>}
         </p>
       )}
-      {view.over && <StartBlock view={view} />}
+      {/* On Home this is a suggestion card (C8). */}
+      {view.over && onPlanScreen && <StartBlock view={view} />}
       <div className="mt-3 flex gap-2">
         <button onClick={() => void start(next.key)} disabled={starting} className="h-14 flex-1 rounded-2xl bg-btn text-[18px] font-bold text-on-btn disabled:opacity-40">Start</button>
         {(view.sessions.length > 1 || (view.practice?.slots.length ?? 0) > 0) && <button onClick={() => setOther(true)} className="h-14 rounded-2xl border border-line px-4 text-[15px] font-semibold">Other session</button>}

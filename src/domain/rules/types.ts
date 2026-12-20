@@ -1,7 +1,9 @@
 // Shared types for the suggestion engine (docs/build-spec.md 5.2). The engine itself arrives in M5b; targets (P1–P5) are here.
 import type { Exercise, IsoDate, SetRow } from '@/types';
 
-export type RuleId = 'S1' | 'S2' | 'S3' | 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'G1' | 'G2' | 'W1' | 'W2' | 'W3' | 'W4' | 'F1' | 'B1' | 'I1';
+/** The calisthenics rules (docs/calisthenics/LOGIC.md 11). C2 is the target card, not a rule here. */
+export type CaliRuleId = 'C1' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'C9' | 'C10' | 'C11' | 'C12';
+export type RuleId = CaliRuleId | 'S1' | 'S2' | 'S3' | 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'G1' | 'G2' | 'W1' | 'W2' | 'W3' | 'W4' | 'F1' | 'B1' | 'I1';
 
 /** One line of a "Why?" panel: what the rule looked at. */
 export interface WhyItem {

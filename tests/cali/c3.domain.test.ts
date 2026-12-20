@@ -257,8 +257,9 @@ describe('retestDue (LOGIC 9.7)', () => {
     expect(retestDue('2026-11-22', null, 'block', TODAY)).toBe(true); // 28 days
   });
   it('block: the end of a plan block comes first when it is earlier', () => {
-    expect(retestDue('2026-12-01', { week: 4, startedOn: '2026-11-29' }, 'block', TODAY)).toBe(true);
-    expect(retestDue('2026-12-20', { week: 4, startedOn: '2026-11-29' }, 'block', TODAY)).toBe(false); // tested in week 4 already
+    expect(retestDue('2026-12-01', { week: 4, startedOn: '2026-11-29' }, 'block', TODAY)).toBe(false); // week 4 isn't over yet (C7)
+    expect(retestDue('2026-12-01', { week: 5, startedOn: '2026-11-22' }, 'block', TODAY)).toBe(true);
+    expect(retestDue('2026-12-13', { week: 5, startedOn: '2026-11-22' }, 'block', TODAY)).toBe(false); // tested in week 4 already
     expect(retestDue('2026-12-01', { week: 3, startedOn: '2026-12-05' }, 'block', TODAY)).toBe(false);
   });
   it('6w: 42 days; off: never; never before a first test', () => {

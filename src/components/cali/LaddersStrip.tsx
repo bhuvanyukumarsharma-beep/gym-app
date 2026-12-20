@@ -19,7 +19,7 @@ export function LaddersStrip({ hasHistory }: { hasHistory: boolean }) {
   return (
     <section aria-label="Ladders" className="mt-5" data-testid="ladders-strip">
       <h2 className="mb-2 font-display text-[22px] font-bold">Ladders</h2>
-      <div className="scroll-x -mx-4 flex items-stretch gap-2 px-4 pb-1">
+      <div className="scroll-x relative -mx-4 flex items-stretch gap-2 px-4 pb-1">
         {shown.map((l) => {
           const st = data.statuses.get(l.id)!;
           const pct = Math.round(st.progress * 100);

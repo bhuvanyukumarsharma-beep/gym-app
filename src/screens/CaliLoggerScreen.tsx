@@ -135,8 +135,10 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
 
       <section className="mt-5 space-y-3 px-4">
         {(() => {
-          const hint = exerciseRowSuggestion(suggestions, exercise.id, isoDateLocal(new Date()));
-          return hint ? <SuggestionCard suggestion={hint} compact /> : null;
+          // Moving up or down a step is what the target card below already says.
+          const hint = exerciseRowSuggestion(suggestions.filter((s) => s.ruleId !== 'C1' && s.ruleId !== 'C4'), exercise.id, isoDateLocal(new Date()));
+          const canSwitch = open && !isGtg && !entries.some((e) => e.exerciseId === hint?.swapTo);
+          return hint ? <SuggestionCard suggestion={hint} compact onSwitch={canSwitch ? (id) => void switchTo(id) : undefined} /> : null;
         })()}
         {rx && (
           <CaliTargetCard
@@ -253,6 +255,7 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
         onClose={() => setTimer(false)}
       />
       <BodyMapSheet
+        jointsOnTop
         open={bm !== null}
         onClose={() => {
           const after = bm?.after;

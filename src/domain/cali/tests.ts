@@ -225,14 +225,14 @@ export interface BlockInfo {
 }
 
 /**
- * Is a retest due (LOGIC 9.7)? 'block': at the end of a plan block (week 4, if you haven't tested since it began) or 28 days after
- * the last test, whichever comes first. '6w': 42 days after. 'off': never. Never before a first test (the Home card asks for that).
+ * Is a retest due (LOGIC 9.7, 11 C7)? 'block': once week 4 of a plan block has passed (unless you tested in it or since) or 28 days
+ * after the last test, whichever comes first. '6w': 42 days after. 'off': never. Never before a first test (the Home card asks for that).
  */
 export function retestDue(lastTestDate: IsoDate | null, block: BlockInfo | null, retest: CaliSettings['retest'], today: IsoDate): boolean {
   if (!lastTestDate || retest === 'off') return false;
   const days = daysBetween(lastTestDate, today);
   if (retest === '6w') return days >= CALI_RETEST_6W_DAYS;
-  if (block && block.week >= CALI_DELOAD_WEEK && lastTestDate < addDays(block.startedOn, (CALI_DELOAD_WEEK - 1) * 7)) return true;
+  if (block && block.week > CALI_DELOAD_WEEK && lastTestDate < addDays(block.startedOn, (CALI_DELOAD_WEEK - 1) * 7)) return true;
   return days >= CALI_RETEST_DAYS;
 }
 

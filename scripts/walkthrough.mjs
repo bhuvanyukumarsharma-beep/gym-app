@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { c5Stories } from './walkthrough-c5.mjs';
 import { c6Stories } from './walkthrough-c6.mjs';
+import { c7Stories } from './walkthrough-c7.mjs';
 
 const base = (process.argv[2] ?? 'http://localhost:4173').replace(/\/$/, '');
 const root = base + '/';
@@ -1907,9 +1908,9 @@ try {
       open.onerror = () => reject(open.error);
     }), [id, days(35)]);
     await p3.goto(root);
-    await p3.getByTestId('test-card').waitFor();
-    ok(/Time to retest/.test(await p3.getByTestId('test-card').innerText()), 'Home: the retest card 35 days after the last test');
-    await p3.getByTestId('test-card').scrollIntoViewIfNeeded();
+    await p3.locator('[data-testid="suggestion"][data-rule="C7"]').waitFor();
+    ok(/Time to retest/.test(await p3.locator('[data-testid="suggestion"][data-rule="C7"]').innerText()), 'Home: the retest card 35 days after the last test');
+    await p3.locator('[data-testid="suggestion"][data-rule="C7"]').scrollIntoViewIfNeeded();
     await s3('c3b-home-retest');
     await p3.goto(base + '/settings/calisthenics');
     await p3.getByRole('radiogroup', { name: 'Retest reminder' }).getByRole('radio', { name: 'Off' }).click();
@@ -1919,7 +1920,7 @@ try {
     await p3.goto(root);
     await p3.getByTestId('last-session').waitFor();
     await p3.waitForTimeout(300);
-    ok((await p3.getByTestId('test-card').count()) === 0, 'with the reminder off, no retest card');
+    ok((await p3.locator('[data-testid="suggestion"][data-rule="C7"]').count()) === 0, 'with the reminder off, no retest card');
 
     // Gym mode: Progress looks as it did before calisthenics.
     await p3.goto(base + '/settings');
@@ -2469,6 +2470,9 @@ await c5Stories({ story, ok, base, root });
 
 // ---- C6: calisthenics on Progress, the report and the recap ----
 await c6Stories({ story, ok, base, root });
+
+// ---- C7: suggestion rules and safety ----
+await c7Stories({ story, ok, base, root });
 
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

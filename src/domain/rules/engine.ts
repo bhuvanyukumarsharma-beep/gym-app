@@ -4,6 +4,7 @@ import { addDays } from '../chart';
 import type { GymProfile } from '../loads';
 import type { PersonalWeights } from '../heat';
 import type { Profile } from '../profile';
+import type { CaliRuleData } from './cali';
 import type { PastEntry, RuleId, Target, WhyItem } from './types';
 import type { BodyLog, EntryStat, Exercise, FeltMark, IsoDate, IsoDateTime, MuscleId, MuscleRegion, PainMark, SessionDay, Suggestion } from '@/types';
 
@@ -19,6 +20,8 @@ export interface HistoryIndex {
   logs: readonly BodyLog[];
   /** Past workouts with sets, newest first, only for the exercises being looked at (`focus`). */
   past: ReadonlyMap<string, readonly PastEntry[]>;
+  /** Open calisthenics workouts: their pain marks are in `pain` already, but they are in no other list. */
+  openCali?: readonly string[];
 }
 
 export interface RuleContext {
@@ -37,6 +40,8 @@ export interface RuleContext {
   personal?: PersonalWeights;
   /** The exercises an exercise-scope rule should look at; null means every exercise with history. */
   focus: readonly string[] | null;
+  /** What the calisthenics rules read; null when there is nothing calisthenics yet, then they say nothing. */
+  cali?: CaliRuleData | null;
 }
 
 export interface Finding {
@@ -52,6 +57,10 @@ export interface Finding {
   fingerprint: string;
   link?: Suggestion['link'];
   action?: Suggestion['action'];
+  days?: number;
+  swapTo?: string;
+  group?: string;
+  lead?: boolean;
 }
 
 export interface Rule {
@@ -75,6 +84,9 @@ export function runRules(rules: readonly Rule[], ctx: RuleContext, ids?: readonl
   return out.sort((a, b) => a.priority - b.priority);
 }
 
+/** C1–C12: the calisthenics rules, shown on the calisthenics side and in Both mode. */
+export const isCaliRule = (ruleId: string): boolean => /^C\d+$/.test(ruleId);
+
 export const suggestionId = (ruleId: string, targetId: string) => `${ruleId}:${targetId}`;
 
 export interface MergeResult {
@@ -85,7 +97,7 @@ export interface MergeResult {
 /**
  * Brings stored suggestions in line with a run. For the rules that ran (and, for exercise rules, only the exercises looked at):
  * rows with no finding any more are removed; findings replace the row with the same id. A dismissal survives only while the
- * fingerprint is unchanged. Rows of other rules are left alone.
+ * fingerprint is unchanged. Rows of other rules are left alone. Calisthenics rules always look at everything.
  */
 export function mergeSuggestions(
   existing: readonly Suggestion[],
@@ -119,10 +131,14 @@ export function mergeSuggestions(
       target: f.target,
       link: f.link,
       action: f.action,
+      ...(f.days != null ? { days: f.days } : {}),
+      ...(f.swapTo ? { swapTo: f.swapTo } : {}),
+      ...(f.group ? { group: f.group } : {}),
+      ...(f.lead ? { lead: true } : {}),
     });
   }
   const remove = existing
-    .filter((s) => ranSet.has(s.ruleId) && !found.has(s.id) && (scope.exerciseIds == null || s.exerciseId == null || inScope.has(s.exerciseId)))
+    .filter((s) => ranSet.has(s.ruleId) && !found.has(s.id) && (scope.exerciseIds == null || s.exerciseId == null || isCaliRule(s.ruleId) || inScope.has(s.exerciseId)))
     .map((s) => s.id);
   return { put, remove };
 }
@@ -132,14 +148,25 @@ export const isSnoozed = (s: Pick<Suggestion, 'dismissedUntil'>, today: IsoDate)
 /** The day a dismissal ends: S1 comes back tomorrow, everything else after SNOOZE_DAYS. */
 export const snoozeUntil = (ruleId: string, today: IsoDate): IsoDate => addDays(today, ruleId === 'S1' ? S1_SNOOZE_DAYS : SNOOZE_DAYS);
 
-/** Rules whose findings can be a card on Home. Next targets, felt notes and records live on the exercise and summary instead. */
-export const HOME_RULES: ReadonlySet<string> = new Set(['S1', 'S2', 'G1', 'G2']);
+/** Rules whose findings can be a card on Home. Next targets, felt notes and records live on the exercise and summary instead; C12 on the open workout. */
+export const HOME_RULES: ReadonlySet<string> = new Set(['S1', 'S2', 'G1', 'G2', 'C1', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11']);
 
-const byPriorityThenNewest = (a: Suggestion, b: Suggestion) => a.priority - b.priority || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
+/** Safety first; sharp or returning pain (S1–S3) before a kinder exercise (C5). */
+const rank = (s: Suggestion) => (s.ruleId === 'C5' ? s.priority + 0.5 : s.priority);
+const byPriorityThenNewest = (a: Suggestion, b: Suggestion) => rank(a) - rank(b) || (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0);
 
-/** Home: not dismissed, safety first, then priority, newest first; at most MAX_HOME. */
+/**
+ * Home: not dismissed, safety first, then priority, newest first; at most MAX_HOME. Of a group (one sore spot) one card shows,
+ * and dismissing it doesn't bring up the next one.
+ */
 export function homeSuggestions(rows: readonly Suggestion[], today: IsoDate): Suggestion[] {
-  return rows.filter((s) => HOME_RULES.has(s.ruleId) && !isSnoozed(s, today)).sort(byPriorityThenNewest).slice(0, MAX_HOME);
+  const lead = new Map<string, Suggestion>();
+  for (const s of rows) {
+    if (!s.group) continue;
+    const cur = lead.get(s.group);
+    if (!cur || (s.lead && !cur.lead) || (!!s.lead === !!cur.lead && byPriorityThenNewest(s, cur) < 0)) lead.set(s.group, s);
+  }
+  return rows.filter((s) => HOME_RULES.has(s.ruleId) && !isSnoozed(s, today) && (!s.group || lead.get(s.group) === s)).sort(byPriorityThenNewest).slice(0, MAX_HOME);
 }
 
 /** Everything worth saying about one exercise (not its next target, which has its own card), safety first. */
