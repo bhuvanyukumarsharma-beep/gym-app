@@ -2,7 +2,10 @@
 // before any calisthenics change. They must never change: the gym side behaves exactly as it did.
 // To see the current values (for example after a deliberate, agreed gym change): CAPTURE=1 npx vitest run tests/cali/gymRegression.test.ts
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// These build whole databases in fake IndexedDB: well inside 5 s alone, but over it when several suites run at once (C8).
+vi.setConfig({ testTimeout: 20_000 });
 import { GymDB } from '@/data/db';
 import { createRepo, type Repo } from '@/data/repo';
 import { MUSCLES } from '@/data/seed';

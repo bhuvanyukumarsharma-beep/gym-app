@@ -18,6 +18,7 @@ import { skillWaits } from '@/domain/cali/planSession';
 import { TRAINING_LEVEL_WORD } from '@/domain/cali/tests';
 import { formatDateLong, pluralize } from '@/domain/format';
 import { isoDateLocal } from '@/domain/time';
+import { HelpTip } from '@/components/cali/HelpTip';
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -160,6 +161,7 @@ function BlockBar({ view }: { view: PlanView }) {
           <li key={week} aria-current={now ? 'step' : undefined} className="text-center">
             <span aria-hidden className={`block h-3 rounded-full ${now ? 'bg-day' : week < view.week ? 'bg-day opacity-45' : 'bg-raised'}`} />
             <span className={`mt-1 block text-[13px] leading-tight ${now ? 'font-bold' : 'text-muted'}`}>Week {week}{week === CALI_DELOAD_WEEK && <><br />Deload + retest</>}</span>
+            {week === CALI_DELOAD_WEEK && <HelpTip term="deload" />}
           </li>
         );
       })}

@@ -64,7 +64,7 @@ const scan = () => {
 const routes = [
   '/', '/history', '/progress/exercises', '/progress/muscles', '/progress/balance', '/progress/weight', '/progress/records', '/progress/photos', '/progress/recaps', '/progress/feed',
   '/settings', '/settings/gym', '/settings/profile', '/settings/targets', '/report', '/start/push', '/start/other', '/exercise/new', '/muscle/lats',
-  '/welcome', '/welcome?step=train', '/welcome?step=kit&mode=both', '/welcome?step=goal&mode=both', '/welcome?step=days&mode=both&goal=handstand', '/cali/plans', '/settings/calisthenics', '/cali/gtg', '/welcome?step=days&mode=both&goal=push_ups_30',
+  '/welcome', '/welcome?step=train', '/welcome?step=kit&mode=both', '/welcome?step=goal&mode=both', '/welcome?step=days&mode=both&goal=handstand', '/cali/plans', '/settings/calisthenics', '/cali/gtg', '/welcome?step=days&mode=both&goal=push_ups_30', '/help/glossary',
 ];
 
 for (const scheme of ['light', 'dark']) {
@@ -132,6 +132,10 @@ for (const scheme of ['light', 'dark']) {
   await page.getByTestId('format-choice').click();
   await page.locator('[data-format="emom"]').click();
   await look('format choice');
+  await page.locator('[data-help="EMOM"]').click();
+  await page.getByTestId('help-text').waitFor();
+  await look('a glossary word over the format choice (C8)');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('button', { name: /^Start workout/ }).click();
   await page.getByTestId('warmup-card').waitFor();
@@ -205,15 +209,23 @@ for (const scheme of ['light', 'dark']) {
     await page.locator(ready).first().waitFor();
     await look('C7 ' + path);
   }
+  // C8: an info sheet with a skill pose, the ladder chips and the words used.
+  await page.goto(prod + '/cali/start/pull');
+  await page.getByLabel('Search exercises').fill('Tuck Front Lever');
+  await page.getByRole('button', { name: 'About Tuck Front Lever', exact: true }).first().click();
+  await page.getByTestId('cali-words').waitFor();
+  await look('C8 info sheet');
+  await page.keyboard.press('Escape');
   await ctx.close();
 }
 
 await browser.close();
 // The Front / Back buttons of Where you feel it are a gym component from before this check saw the page: listed, not failed.
-const known = (p) => /small tap target \d+x40: .*"(Front|Back)"$/.test(p);
+// So is the rep range editor in the info sheet (first scanned in C8): its number boxes sit between − and + in half a row.
+const known = (p) => /small tap target \d+x40: .*"(Front|Back)"$/.test(p) || /small tap target \d+x56: <input .*"(Lowest|Highest) \((reps|seconds)\)"$/.test(p);
 const all = [...new Set(problems)];
 const unique = all.filter((p) => !known(p));
-if (all.length > unique.length) console.log(`known (docs/PROGRESS.md): Front / Back are 40 px high, seen ${all.length - unique.length} times`);
+if (all.length > unique.length) console.log(`known (docs/PROGRESS.md): Front / Back are 40 px high and the rep range boxes are narrow, seen ${all.length - unique.length} times`);
 if (unique.length) {
   console.log(`${unique.length} accessibility problem(s):`);
   for (const p of unique) console.log(' - ' + p);

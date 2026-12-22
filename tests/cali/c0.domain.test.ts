@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { CALI_SEED, DEFAULT_KIT, GOALS, LADDERS, TEMPLATES, TESTS, laddersOfExercise } from '@/data/caliSeed';
 import { checkCaliSeed, type CaliSeedCheckInput } from '@/data/caliSeedCheck';
 import { SEED } from '@/data/seed';
-import { APPARATUS_DRAWING_FALLBACK, APPARATUS_IDS, CALI_APPARATUS_IDS, GYM_APPARATUS_IDS } from '@/data/apparatus';
+import { APPARATUS_IDS, CALI_APPARATUS_IDS, GYM_APPARATUS_IDS } from '@/data/apparatus';
 import { DRAWINGS } from '@/components/equipment/drawings';
 import { PATTERN_IDS } from '@/components/movement/patterns';
+import { CALI_PATTERN_IDS } from '@/components/movement/caliPatterns';
+import { POSE_DRAWINGS } from '@/components/movement/caliPoseDrawings';
 import { CALI_POSES } from '@/components/movement/caliPoses';
 import { setWeightForVolume } from '@/domain/cali/volume';
 import { CALI_FOCUS_SCOPE, dayScope } from '@/domain/cali/focus';
@@ -108,12 +110,13 @@ describe('calisthenics seed (brief C0 item 4)', () => {
 });
 
 describe('equipment for calisthenics (brief C0 item 6)', () => {
-  it('the 7 new pieces have a name, description, setup, where-to-find line and a borrowed drawing', () => {
+  it('the 7 new pieces have a name, description, setup, where-to-find line and (C8) a drawing of their own', () => {
     expect(CALI_APPARATUS_IDS).toHaveLength(7);
+    const gymDrawings = new Set(Object.entries(DRAWINGS).filter(([id]) => !CALI_APPARATUS_IDS.includes(id)).map(([, d]) => d));
     for (const id of CALI_APPARATUS_IDS) {
       expect(APPARATUS_IDS, id).toContain(id);
-      expect(APPARATUS_DRAWING_FALLBACK[id], id).toBeDefined();
-      expect(DRAWINGS[id], id).toBe(DRAWINGS[APPARATUS_DRAWING_FALLBACK[id]]);
+      expect(DRAWINGS[id], id).toBeDefined();
+      expect(gymDrawings.has(DRAWINGS[id]), `${id} borrows a gym drawing`).toBe(false);
     }
   });
   it('the gym machine picker list is exactly what it was', () => {
@@ -127,9 +130,10 @@ describe('seed check (npm run check:cali-seed)', () => {
     cali,
     gym: SEED,
     apparatusIds: APPARATUS_IDS,
-    drawingFallback: APPARATUS_DRAWING_FALLBACK,
-    patternIds: PATTERN_IDS,
+    apparatusDrawings: Object.keys(DRAWINGS),
+    patternIds: [...PATTERN_IDS, ...CALI_PATTERN_IDS],
     poses: CALI_POSES,
+    poseDrawings: Object.keys(POSE_DRAWINGS),
   });
   const broken = (edit: (s: CaliSeed) => void) => {
     const copy = structuredClone(CALI_SEED) as CaliSeed;
@@ -162,7 +166,7 @@ describe('seed check (npm run check:cali-seed)', () => {
       s.exercises[1].apparatus = ['hovercraft'];
     }).join('\n');
     expect(out).toMatch(/is also used by/);
-    expect(out).toMatch(/apparatus "hovercraft" is not in apparatus.ts or the fallback map/);
+    expect(out).toMatch(/apparatus "hovercraft" is not in apparatus.ts/);
   });
   it('fails when a highest-step test does not cover every step of its ladder, or a template names an unknown ladder', () => {
     const out = broken((s) => {

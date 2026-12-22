@@ -21,6 +21,10 @@ export interface PatternDef {
   arrowMin?: number;
   /** No floor line (hanging, or the floor is not the point). */
   float?: boolean;
+  /** Drawn over the solid figure: things the hands hold, such as rings (C8). */
+  overlay?: (end: Joints, start: Joints) => ReactNode;
+  /** A position to hold (C8): one solid figure, no ghost and no arrow. */
+  hold?: boolean;
 }
 
 // ---------- scenery pieces, in the same drawing grammar as the equipment drawings ----------

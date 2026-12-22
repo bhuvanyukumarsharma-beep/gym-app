@@ -1,5 +1,5 @@
 // Training mode and which Home shows (calisthenics spec 2.1, 3.4, 4.6). Pure: the repo reads and writes the stored values.
-import type { Settings, TrainingMode } from '@/types';
+import type { Exercise, Settings, TrainingMode } from '@/types';
 
 /** kv `cali.whatsNew`: the one-time "New: calisthenics" card on the gym Home. */
 export type WhatsNewState = 'pending' | 'dismissed';
@@ -60,4 +60,14 @@ export function gymHomeExtras(s: Pick<Settings, 'trainingMode'>, whatsNew: Whats
   const setUp = s.trainingMode === undefined;
   const card = !setUp && s.trainingMode === 'gym' && whatsNew === 'pending';
   return { whatsNew: card, setUp, tryLink: s.trainingMode === 'gym' && !tryDismissed && !card };
+}
+
+/**
+ * Whether an exercise's "How it moves" uses the calisthenics drawings (C8: skill poses and the exercises' own drawings). A
+ * calisthenics-only exercise always does; an exercise both sides share (push-ups, pike push-ups) only when calisthenics is on, so the
+ * gym side keeps its drawings in Gym mode; a gym-only exercise never does.
+ */
+export function usesCaliDrawings(e: Pick<Exercise, 'discipline'>, s: Pick<Settings, 'trainingMode'>): boolean {
+  if (e.discipline === 'cali') return true;
+  return e.discipline === 'both' && (s.trainingMode === 'cali' || s.trainingMode === 'both');
 }

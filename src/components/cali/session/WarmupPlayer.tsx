@@ -67,7 +67,7 @@ export function WarmupPlayer({ title, items, exercises, onPassed, onClose }: Pro
         <button onClick={onClose} aria-label="Close" className="grid size-12 place-items-center rounded-full"><IconClose /></button>
       </header>
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center" aria-live="polite">
-        {ex && <MovementPictogram pattern={ex.pattern} primary={ex.primary} day={ex.day} className="w-48 rounded-2xl bg-raised p-1" />}
+        {ex && <MovementPictogram pattern={ex.pattern} iconKey={ex.iconKey} exerciseId={ex.id} primary={ex.primary} day={ex.day} className="w-48 rounded-2xl bg-raised p-1" />}
         <h2 className="font-display text-[34px] font-bold leading-tight" data-testid="warmup-item">{ex?.name ?? item.exerciseId}</h2>
         {timed ? (
           <>

@@ -57,8 +57,8 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Picker, Session, Logger, Summary, History | src/screens/PickerScreen.tsx, SessionScreen.tsx, LoggerScreen.tsx, SummaryScreen.tsx, HistoryScreen.tsx | — | Each does `session.day !== 'other' ? <DayDisc day={session.day}/> : …`; `'cali'` will need a branch. |
 | Day disc | src/components/DayDisc.tsx | `DayDisc({ day: Day, onClick?, size })` | Uses `data-day` and `DAY_LABEL`. |
 | Settings screen sections | src/screens/SettingsScreen.tsx | Appearance, Workout, Me, My gym, Muscle targets, Count volume by what I feel, Your data, Developer (dev only), Photos, Storage, About, Danger zone | Sub-routes: `/settings/gym`, `/settings/profile`, `/settings/targets`. |
-| Apparatus catalogue and drawings | src/data/apparatus.ts, src/components/equipment/drawings.tsx, EquipmentGraphic.tsx, ExerciseThumb.tsx | `Apparatus { id, name, aka?, spot, setup }`, `APPARATUS`, `APPARATUS_IDS`, `getApparatus`; `DRAWINGS: Record<string, Drawing>` | `tests/catalogue.test.ts` needs every catalogue id to have a drawing, and every drawing to have a catalogue entry. Already present: floor_mat, flat_bench, dip_station, band, pullup_bar, step_box, ab_wheel, plates, squat_rack. Missing: wall, low_bar, rings, parallettes, weight_vest, slider, vertical_pole. |
-| Movement pictograms | src/components/movement/ | `PATTERNS`, `PATTERN_IDS` (43 + `other`), `MovementPictogram`, `PatternPicker`, `figure.ts` | Unknown patterns draw the generic figure. The 12 new patterns are unknown until C8. |
+| Apparatus catalogue and drawings | src/data/apparatus.ts, src/components/equipment/drawings.tsx, EquipmentGraphic.tsx, ExerciseThumb.tsx | `Apparatus { id, name, aka?, spot, setup }`, `APPARATUS`, `APPARATUS_IDS`, `getApparatus`; `DRAWINGS: Record<string, Drawing>` | `tests/catalogue.test.ts` needs every catalogue id to have a drawing, and every drawing to have a catalogue entry. Already present: floor_mat, flat_bench, dip_station, band, pullup_bar, step_box, ab_wheel, plates, squat_rack. The 7 calisthenics items are drawn since C8. |
+| Movement pictograms | src/components/movement/ | `PATTERNS`, `PATTERN_IDS` (43 + `other`), `MovementPictogram`, `PatternPicker`, `figure.ts` | Unknown patterns draw the generic figure. The 12 calisthenics patterns are in caliPatterns.tsx (C8); `resolve.ts` picks exercise drawing → pose → pattern. |
 | Body map components and FeltMark / PainMark | src/components/bodymap/ | `BodyMap`, `BodyMapSheet`, `PainSheet`, `MuscleList`, `MuscleSelect`, `shapes.ts`; types `FeltMark`, `PainMark` | |
 | Chart wrappers (Recharts) | src/components/charts/ | `ProgressChart`, `Sparkline`, `WeightChart`, `BalanceCharts`, `chartModules.ts` (lazy loaders, `useChartModule`) | Screens never import Recharts. |
 | Rest timer, wake lock | src/components/RestClock.tsx; src/state/wakeLock.ts; src/data/hooks.ts | `RestClock({ sinceMs, restSeconds })`; `createWakeLock`; `useWakeLock`, `useNow` | Rest length = `Settings.restSeconds`. |
@@ -102,7 +102,7 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 | Seed check | src/data/caliSeedCheck.ts (`checkCaliSeed`), scripts/check-cali-seed.ts, `npm run check:cali-seed` |
 | Storage | src/data/db.ts version 3 (`plans`), src/data/caliRepo.ts (`repo.cali`: kit, plans, overrides, `startCaliSession`, `buildCaliHistory`) |
 | Domain | src/domain/cali/constants.ts, volume.ts (`setWeightForVolume`), history.ts (`CaliHistory`), focus.ts (`dayScope`) |
-| Equipment | 7 entries in src/data/apparatus.ts (`CALI_APPARATUS_IDS`, `APPARATUS_DRAWING_FALLBACK`, `GYM_APPARATUS_IDS` for the gym machine picker) |
+| Equipment | 7 entries in src/data/apparatus.ts (`CALI_APPARATUS_IDS`, `GYM_APPARATUS_IDS` for the gym machine picker) |
 | Poses | src/components/movement/caliPoses.ts (`CALI_POSES`, drawn in C8) |
 | Fixtures | tests/fixtures/cali/builders.ts (Appendix C plus `saveFixture` and `rowsOf`), tests/fixtures/cali/gymRegressionCali.ts |
 | Tests | tests/cali/gymRegression.test.ts, c0.domain.test.ts, c0.data.test.ts |
@@ -260,3 +260,17 @@ No new tables, kv keys or settings. Suggestions (derived, never backed up) gain 
 | Hooks | `useSkillVisibility` in caliHooks.ts; `useSuggestions` leaves C cards out in Gym mode |
 | Components | src/components/cali/FoundationsPanel.tsx; SuggestionCard.tsx (`onSwitch`); CaliSessionCards.tsx (welcome back); BodyMap.tsx (`jointsOnTop`) |
 | Tests | tests/cali/c7.safety.test.ts, c7.rules.test.ts, c7.data.test.ts; scripts/walkthrough-c7.mjs, c7-backups.ts |
+
+## Built in C8 (2026-12-22)
+
+No new tables, kv keys, settings or libraries. `PatternDef` gains optional `hold` (one figure, no arrow) and `overlay` (drawn in front of the figure).
+
+| What | Where |
+| --- | --- |
+| Equipment drawings | 7 calisthenics drawings in src/components/equipment/drawings.tsx; `APPARATUS_DRAWING_FALLBACK` removed |
+| Patterns and poses | src/components/movement/caliPatterns.tsx (`CALI_PATTERN_IDS`, `CALI_PATTERNS`), caliPoseDrawings.tsx (`POSE_DRAWINGS`), poseKit.ts (legs, `placeAt`), scenery.tsx (bars, rings, wall, pole, parallettes …) |
+| Exercise drawings | src/components/movement/exerciseDrawings.tsx (`EXERCISE_DRAWINGS`, `EXERCISE_DRAWING_OF`) |
+| Which drawing | src/components/movement/resolve.ts (`ALL_PATTERNS`, `resolveMovement`); `MovementPictogram` props `iconKey`, `exerciseId`; `usesCaliDrawings` in domain/cali/mode.ts |
+| Help | src/components/cali/HelpTip.tsx; `HELP_TERMS`, `glossaryEntry`, `glossaryTermsIn` in domain/cali/glossary.ts; used in FormatSheet, PlanScreen, GtgCard, CaliLoggerHeader, CaliInfo |
+| Seed check | caliSeedCheck.ts checks every apparatus, pattern and icon pose has a drawing |
+| Tests | tests/cali/c8.drawings.test.ts, c8.glossary.test.ts; scripts/walkthrough-c8.mjs; contact sheet `cali` mode |

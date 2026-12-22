@@ -37,7 +37,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C5 | Formats, timers, warm-ups and GTG | Done | 2026-12-20 | 1188 |
 | C6 | Progress, records, feed, weekly report and recap | Done | 2026-12-20 | 1235 |
 | C7 | Suggestion rules and safety | Done | 2026-12-21 | 1310 |
-| C8 | Drawings, info sheets and glossary | not started | | |
+| C8 | Drawings, info sheets and glossary | Done | 2026-12-22 | 1356 |
 | C9 | Coach for calisthenics and privacy for others | not started | | |
 | C10 | Polish, performance, docs and release | not started | | |
 
@@ -279,6 +279,17 @@ M5b:
 - [x] Faster start with a long history: each table is read once (about 3.5 s instead of 4.2 s with 1,000 workouts, in the background)
 - [x] No new tables, settings or libraries
 - [x] Tests: `tests/cali/c7.safety.test.ts`, `c7.rules.test.ts`, `c7.data.test.ts` (CA-28, CA-29, CA-30). Walkthrough: 573 checks in each theme (`scripts/walkthrough-c7.mjs` holds the new stories), new screens also at 360 px. Gym screens compared pixel by pixel with the C6 build in both themes: no difference
+
+### C8 — Calisthenics: drawings, info sheets and glossary
+- [x] Drawings for the 7 calisthenics items (wall, low bar, rings, parallettes, weight vest, slider, vertical pole); nothing borrows a drawing any more
+- [x] 12 new movement patterns (support hold, muscle-up, planche, front lever, back lever, handstand, L-sit, human flag, conditioning, jumps, mobility, scapular) and 32 skill pose drawings built from one skeleton (`poseKit.ts`)
+- [x] About 50 more drawings linked by exercise id, so no calisthenics exercise shows a misleading picture; no weights on bodyweight moves
+- [x] `MovementPictogram` picks the exercise drawing, then the skill pose, then the pattern. Holds show one figure, no arrow
+- [x] Gym exercises keep their drawings; an exercise shared by both sides shows the calisthenics drawing only in Calisthenics or Both mode. The 12 new movements are offered in the custom form only for calisthenics exercises
+- [x] "?" help on RIR, EMOM, AMRAP, Tabata, negative, tuck, straddle, false grip, GTG and deload, from the glossary; Escape closes only the top sheet
+- [x] Info sheet: calisthenics section first, 48 px easier/harder chips, "Words used here", hold caption
+- [x] No new tables, settings or libraries
+- [x] Tests: `tests/cali/c8.drawings.test.ts` (29, CA-31), `c8.glossary.test.ts` (17); the seed check fails when an apparatus, pattern or pose has no drawing. Walkthrough: 605 checks in each theme (`scripts/walkthrough-c8.mjs`). Contact sheet: `npx tsx scripts/contact-sheet.tsx light cali`. The slow m4b, m8 and gym regression tests get 20 s each
 
 ## Decisions log
 
@@ -525,6 +536,9 @@ M5b:
 | 2026-12-21 | Plateau, record, felt, repeat pain and deload rules read gym workouts only | Approved in the C7 plan (A) |
 | 2026-12-21 | Retest and block finished are suggestion cards on Home now; Start block also stays on the plan screen | Approved in the C7 plan |
 | 2026-12-21 | In calisthenics workouts the joint dots on the pain map win a tap over the muscles around them (`jointsOnTop`) | Most dots opened the muscle instead, so wrist pain could hardly be marked. The gym map waits for an OK |
+| 2026-12-22 | An exercise in both sides (`cali` set, gym exercise too) shows the calisthenics drawing only when the training mode is Calisthenics or Both (`usesCaliDrawings`); the gym logger is unchanged | Approved in the C8 plan (B) |
+| 2026-12-22 | The RIR "?" sits with the other words in the calisthenics logger header, not in the RIR chip row | The extra button pushed the 4+ chip off the row at 360 px; RirChips is shared with the gym |
+| 2026-12-22 | Escape closes only the topmost sheet (`Sheet.tsx`) | A help sheet opens on top of the format sheet; one press closed both. Only matters when sheets are stacked |
 
 ## Known issues
 - Pain map in gym workouts (since M3): the muscle areas cover most joint dots. Wrists, shoulders, hips and the back of the elbows can hardly be tapped on the body; the List tab has them all. Calisthenics workouts have the fix (`jointsOnTop`); the gym side waits for an OK.
@@ -536,11 +550,10 @@ M5b:
 - Calisthenics (C3): free workouts still use the beginner set count; plans use your training level.
 - Calisthenics (C2b): putting an exercise you already logged on a ladder updates its "new step" record at the next stats rebuild (finishing or editing a workout, or Settings → Rebuild statistics).
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
-- Calisthenics (C1a): the glossary "?" buttons next to words in the app come with C8.
-- Calisthenics (C1a): rings, wall, parallettes, low bar, pole, slider and vest still borrow drawings (C8).
+- Settings → Exercises, rep range: the Lowest and Highest boxes are 41 px wide, under the 48 px rule (gym component, waits for an OK). `a11y.mjs` lists them without failing.
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's to 1,324 KB (352 KB gzipped) with C6's and to 1,348 KB (362 KB gzipped) with C7's; the test screens could load on demand if it matters.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's to 1,324 KB (352 KB gzipped) with C6's to 1,348 KB (362 KB gzipped) with C7's and to 1,376 KB (370 KB gzipped) with C8's drawings; the test screens could load on demand if it matters.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

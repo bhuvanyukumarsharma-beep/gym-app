@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { APPARATUS_DRAWING_FALLBACK } from '@/data/apparatus';
 
 // Original line drawings, 120 x 90 viewBox, side or front view, one per apparatus id.
 // Style grammar: .f = frame, .t = thin detail, .pad = padding, .wt = weights (tinted by the day colour),
@@ -669,7 +668,91 @@ export const DRAWINGS: Record<string, Drawing> = {
       </g>
     ),
   },
-};
 
-// Calisthenics equipment borrows a similar drawing until its own comes in C8.
-for (const [id, from] of Object.entries(APPARATUS_DRAWING_FALLBACK)) DRAWINGS[id] ??= DRAWINGS[from];
+  // ---------- calisthenics (C8) ----------
+  wall: {
+    node: (
+      <g>
+        <rect className="pad" x={64} y={6} width={40} height={76} rx={1.5} />
+        {[18, 30, 42, 54, 66].map((y) => <path key={y} className="t" d={`M64 ${y}H104`} />)}
+        {[6, 18, 30, 42, 54, 66].map((y, i) => (
+          <path key={y} className="t" d={i % 2 ? `M76 ${y}V${y + 12}M96 ${y}V${y + 12}` : `M86 ${y}V${y + 12}`} />
+        ))}
+        <Pad x={16} y={76} w={44} h={6} r={3} />
+      </g>
+    ),
+  },
+  low_bar: {
+    node: (
+      <g>
+        <path className="f" d="M28 30V82M92 30V82M18 82H38M82 82H102" />
+        <path className="t" d="M28 34H34M92 34H86M28 64H34M92 64H86" />
+        <path className="f" d="M14 48H106" strokeWidth={4.5} />
+        <path className="t" d="M110 48V82M107 48H113M107 82H113" />
+      </g>
+    ),
+  },
+  rings: {
+    node: (
+      <g>
+        <path className="f" d="M14 8H106" strokeWidth={4.5} />
+        <path className="f" d="M42 9V48M78 9V48" />
+        <Pad x={39} y={28} w={6} h={9} r={1.5} />
+        <Pad x={75} y={28} w={6} h={9} r={1.5} />
+        <circle className="f" cx={42} cy={58} r={10} strokeWidth={4.2} />
+        <circle className="f" cx={78} cy={58} r={10} strokeWidth={4.2} />
+      </g>
+    ),
+  },
+  parallettes: {
+    node: (
+      <g>
+        <path className="t" d="M40 50V62M90 50V62" />
+        <path className="f" d="M34 50H96" strokeWidth={4.5} />
+        <Pad x={32} y={60} w={16} h={5} r={2} />
+        <Pad x={82} y={60} w={16} h={5} r={2} />
+        <path className="f" d="M24 66V77M80 66V77" />
+        <path className="f" d="M16 66H88" strokeWidth={4.5} />
+        <Pad x={14} y={76} w={20} h={6} r={2} />
+        <Pad x={70} y={76} w={20} h={6} r={2} />
+      </g>
+    ),
+  },
+  weight_vest: {
+    float: true,
+    node: (
+      <g>
+        <path className="pad" d="M38 10L50 16H70L82 10L96 22V80H24V22Z" />
+        <path className="f" d="M50 16C52 30 68 30 70 16" />
+        <path className="t" d="M60 30V80" />
+        <Plt x={31} y={38} w={22} h={14} />
+        <Plt x={67} y={38} w={22} h={14} />
+        <Plt x={31} y={58} w={22} h={14} />
+        <Plt x={67} y={58} w={22} h={14} />
+        <path className="f" d="M24 50H14M96 50H106" />
+      </g>
+    ),
+  },
+  slider: {
+    node: (
+      <g>
+        <ellipse className="pad" cx={36} cy={74} rx={22} ry={7} />
+        <ellipse className="t" cx={36} cy={72.5} rx={15} ry={4} />
+        <ellipse className="pad" cx={86} cy={74} rx={22} ry={7} />
+        <ellipse className="t" cx={86} cy={72.5} rx={15} ry={4} />
+        <path className="t" d="M8 58H24M14 50H34M64 58H80M70 50H90" />
+      </g>
+    ),
+  },
+  vertical_pole: {
+    node: (
+      <g>
+        <path className="f" d="M30 6H90" strokeWidth={4.5} />
+        <path className="f" d="M60 8V80" strokeWidth={5} />
+        <Pad x={50} y={4} w={20} h={7} r={2} />
+        <Pad x={48} y={78} w={24} h={5} r={2} />
+        <path className="t" d="M54 26H66M54 50H66" />
+      </g>
+    ),
+  },
+};

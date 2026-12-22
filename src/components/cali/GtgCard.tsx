@@ -8,6 +8,7 @@ import type { GtgState } from '@/data/caliRepo';
 import { repo } from '@/data/repo';
 import { gtgCardText } from '@/domain/cali/gtg';
 import { MAX_REPS, MAX_SECONDS } from '@/domain/constants';
+import { HelpTip } from './HelpTip';
 
 /**
  * Greasing the groove on calisthenics Home (spec 15.2): one tap logs today's set size. Hold the button, or tap Change, for one set
@@ -43,7 +44,10 @@ export function GtgCard({ today }: { today: string }) {
     <section data-day="skill" data-testid="gtg-card" aria-label="Greasing the groove" className="mt-5 rounded-2xl bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 text-[17px] font-semibold leading-snug" data-testid="gtg-text" aria-live="polite">{gtgCardText(setup, ex, done)}</p>
-        <Link to="/cali/gtg" className="-mr-2 -mt-3 inline-flex min-h-12 shrink-0 items-center px-2 text-[14px] font-semibold underline underline-offset-2">Set up</Link>
+        <div className="-mr-2 -mt-3 flex shrink-0 items-center">
+          <span className="mt-3"><HelpTip term="GTG" /></span>
+          <Link to="/cali/gtg" className="inline-flex min-h-12 items-center px-2 text-[14px] font-semibold underline underline-offset-2">Set up</Link>
+        </div>
       </div>
       <div aria-hidden className="mt-2 flex gap-1.5">
         {Array.from({ length: setup.dailySets }, (_, i) => <span key={i} className={`h-2.5 flex-1 rounded-full ${i < done ? 'bg-day' : 'bg-raised ring-1 ring-line'}`} />)}

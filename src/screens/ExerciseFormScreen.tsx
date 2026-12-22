@@ -181,7 +181,7 @@ export function ExerciseFormScreen() {
 
         {!isCali && label('Type of lift', <div className="flex gap-2">{chip(form.category === 'compound', 'Compound', () => chooseCategory('compound'))}{chip(form.category === 'isolation', 'Isolation', () => chooseCategory('isolation'))}</div>)}
 
-        {label('How it moves', <PatternPicker value={form.pattern ?? 'other'} onChange={(pattern) => patch({ pattern })} primary={form.primary} day={colourDay} />)}
+        {label('How it moves', <PatternPicker value={form.pattern ?? 'other'} onChange={(pattern) => patch({ pattern })} primary={form.primary} day={colourDay} cali={isCali} />)}
 
         {!isCali && (form.equipment || form.apparatus.length > 0) && label('Machine or station', <MachinePicker value={form.apparatus} onChange={(apparatus) => patch({ apparatus })} day={form.day} error={show('apparatus')} />)}
 

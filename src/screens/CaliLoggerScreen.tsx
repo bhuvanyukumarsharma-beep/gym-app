@@ -124,6 +124,7 @@ export function CaliLoggerScreen({ session, entry, entries, exercise }: Props) {
       <PageHeader title={exercise.name} back={`/session/${session.id}`} day={exercise.day} />
 
       <CaliLoggerHeader
+        rir={settings.rirEnabled}
         exercise={exercise}
         rxData={rxData}
         note={note}

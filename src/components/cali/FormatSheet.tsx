@@ -1,4 +1,5 @@
 import { Sheet } from '@/components/ui/Sheet';
+import { HelpTip } from './HelpTip';
 import { NumberStepper } from '@/components/ui/NumberStepper';
 import { CALI_FORMAT_MAX_MINUTES, CALI_FORMAT_MAX_ROUNDS, CALI_FORMAT_MIN_MINUTES } from '@/domain/cali/constants';
 import { FORMATS, defaultFormatPlan, type FormatChoice } from '@/domain/cali/formats';
@@ -17,10 +18,13 @@ export function FormatSheet({ open, choice, onChange, onClose }: { open: boolean
         {FORMATS.map((f) => {
           const on = f.id === format;
           return (
-            <button key={f.id} role="radio" aria-checked={on} data-format={f.id} onClick={() => !on && onChange({ format: f.id, plan: defaultFormatPlan(f.id) })} className={`block min-h-16 w-full rounded-2xl border-2 bg-raised px-4 py-2.5 text-left ${on ? 'border-day' : 'border-transparent'}`}>
-              <span className="block text-[17px] font-semibold">{f.label}</span>
-              <span className="block text-[14px] text-muted">{f.about}</span>
-            </button>
+            <div key={f.id} className="flex items-center gap-1">
+              <button role="radio" aria-checked={on} data-format={f.id} onClick={() => !on && onChange({ format: f.id, plan: defaultFormatPlan(f.id) })} className={`block min-h-16 min-w-0 flex-1 rounded-2xl border-2 bg-raised px-4 py-2.5 text-left ${on ? 'border-day' : 'border-transparent'}`}>
+                <span className="block text-[17px] font-semibold">{f.label}</span>
+                <span className="block text-[14px] text-muted">{f.about}</span>
+              </button>
+              {(f.id === 'emom' || f.id === 'amrap' || f.id === 'tabata') && <HelpTip term={f.label} />}
+            </div>
           );
         })}
       </div>

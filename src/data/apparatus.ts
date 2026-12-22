@@ -184,7 +184,7 @@ const list: Apparatus[] = [
   { id: 'wrist_roller', name: 'Wrist roller',
     spot: 'A short bar with a rope and a weight plate hanging from it. You twist the bar to wind the rope up.',
     setup: 'Hold it at arm length in front of you and roll the weight up, then down under control.' },
-  // ---- calisthenics (C0; drawings borrow a similar one until C8, see APPARATUS_DRAWING_FALLBACK) ----
+  // ---- calisthenics (C0; drawn in C8) ----
   { id: 'wall', name: 'Wall',
     spot: 'A flat, solid wall with clear floor space in front of it.',
     setup: 'Clear pictures, shelves and furniture. Put a folded mat or towel under your head for handstand work.',
@@ -221,16 +221,6 @@ export const APPARATUS_IDS = list.map((a) => a.id);
 export const CALI_APPARATUS_IDS: readonly string[] = ['wall', 'low_bar', 'rings', 'parallettes', 'weight_vest', 'slider', 'vertical_pole'];
 export const GYM_APPARATUS_IDS = APPARATUS_IDS.filter((id) => !CALI_APPARATUS_IDS.includes(id));
 
-/** Calisthenics equipment drawn with an existing drawing until its own drawing comes (C8). Key = new id, value = drawing to borrow. */
-export const APPARATUS_DRAWING_FALLBACK: Readonly<Record<string, string>> = {
-  wall: 'floor_mat',
-  low_bar: 'squat_rack',
-  rings: 'pullup_bar',
-  parallettes: 'floor_mat',
-  weight_vest: 'plates',
-  slider: 'floor_mat',
-  vertical_pole: 'pullup_bar',
-};
 
 export function getApparatus(id: string): Apparatus {
   return (

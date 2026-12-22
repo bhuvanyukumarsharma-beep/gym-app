@@ -13,6 +13,9 @@ interface SheetProps {
   day?: string;
 }
 
+/** The sheets open now, oldest first. */
+const openSheets: symbol[] = [];
+
 /** Bottom sheet. Closes on Escape, on the backdrop, and with the X. */
 export function Sheet({ open, onClose, title, subtitle, children, day }: SheetProps) {
   const titleId = useId();
@@ -27,12 +30,16 @@ export function Sheet({ open, onClose, title, subtitle, children, day }: SheetPr
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    const me = Symbol('sheet');
+    openSheets.push(me);
+    // Escape closes only the sheet on top (a glossary word opened from another sheet, C8).
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openSheets[openSheets.length - 1] === me && close.current();
     window.addEventListener('keydown', onKey);
     panel.current?.focus();
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKey);
+      openSheets.splice(openSheets.indexOf(me), 1);
     };
   }, [open]);
 

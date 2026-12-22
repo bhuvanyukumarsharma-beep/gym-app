@@ -10,7 +10,9 @@ import { useNavigate } from 'react-router-dom';
 import { BodyMap } from './bodymap/BodyMap';
 import type { BodyView } from './bodymap/shapes';
 import { getApparatus } from '@/data/apparatus';
-import { useExercises, useMachineNote, useRecentPerformances } from '@/data/hooks';
+import { useExercises, useMachineNote, useRecentPerformances, useSettings } from '@/data/hooks';
+import { resolveMovement } from './movement/resolve';
+import { usesCaliDrawings } from '@/domain/cali/mode';
 import { repo } from '@/data/repo';
 import { muscleLabel } from '@/data/seed';
 import { EQUIPMENT_LABEL } from '@/domain/constants';
@@ -33,11 +35,25 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose: close }: Pro
   const recent = useRecentPerformances(shownId, 3);
   const machineNote = useMachineNote(shownId);
   const [mapView, setMapView] = useState<BodyView>('front');
+  const settings = useSettings();
   if (!given) return null;
   const onClose = () => { setJump(null); close(); };
   const exercise = (shownId ? byId.get(shownId) : undefined) ?? given; // the live row, so Hide shows its new state straight away
   const [main, ...rest] = exercise.apparatus;
   const mainApp = getApparatus(main);
+  // Calisthenics on (C8): the skill poses and the exercises' own drawings, and the coaching straight after the pictures.
+  const caliOn = settings.trainingMode === 'cali' || settings.trainingMode === 'both';
+  const caliFirst = !!exercise.cali && caliOn;
+  const drawingProps = usesCaliDrawings(exercise, settings) ? { iconKey: exercise.iconKey, exerciseId: exercise.id } : {};
+  const isHold = resolveMovement({ pattern: exercise.pattern, ...drawingProps }).def.hold;
+  const equipmentText = (
+    <>
+      <h3 className={`${caliFirst ? '' : 'mt-3 '}font-display text-[22px] font-bold leading-tight`}>{mainApp.name}</h3>
+      {mainApp.aka && <p className="text-sm text-muted">Also called: {mainApp.aka}</p>}
+      <p className="mt-2 text-[15px]"><span className="font-semibold">How to spot it. </span>{mainApp.spot}</p>
+      <p className="mt-1.5 text-[15px]"><span className="font-semibold">Set it up. </span>{mainApp.setup}</p>
+    </>
+  );
   return (
     <Sheet open={open} onClose={onClose} title={exercise.name} subtitle={`${EQUIPMENT_LABEL[exercise.equipment]} · ${exercise.category}`} day={exercise.day}>
       <div className="space-y-6">
@@ -48,18 +64,18 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose: close }: Pro
               <figcaption className="pb-0.5 text-center text-[12px] font-semibold text-muted">The equipment</figcaption>
             </figure>
             <figure className="rounded-2xl bg-raised p-2" data-testid="how-it-moves">
-              <MovementPictogram pattern={exercise.pattern} primary={exercise.primary} day={exercise.day} className="mx-auto w-full" />
+              <MovementPictogram pattern={exercise.pattern} {...drawingProps} primary={exercise.primary} day={exercise.day} className="mx-auto w-full" />
               <figcaption className="pb-0.5 text-center text-[12px] font-semibold text-muted">How it moves</figcaption>
             </figure>
           </div>
-          <p className="mt-1.5 text-center text-[12px] text-muted">Solid figure: the end of the rep. Faint: the start. Coloured: the working muscles.</p>
-          <h3 className="mt-3 font-display text-[22px] font-bold leading-tight">{mainApp.name}</h3>
-          {mainApp.aka && <p className="text-sm text-muted">Also called: {mainApp.aka}</p>}
-          <p className="mt-2 text-[15px]"><span className="font-semibold">How to spot it. </span>{mainApp.spot}</p>
-          <p className="mt-1.5 text-[15px]"><span className="font-semibold">Set it up. </span>{mainApp.setup}</p>
+          <p className="mt-1.5 text-center text-[12px] text-muted" data-testid="pictogram-caption">
+            {isHold ? 'The figure shows the position to hold. Coloured: the working muscles.' : 'Solid figure: the end of the rep. Faint: the start. Coloured: the working muscles.'}
+          </p>
+          {!caliFirst && equipmentText}
         </section>
 
         {exercise.cali && <CaliInfo exercise={exercise} onOpen={(id) => setJump({ from: given.id, to: id })} />}
+        {caliFirst && <section data-testid="equipment-text">{equipmentText}</section>}
 
         {rest.length > 0 && (
           <section className="space-y-3">

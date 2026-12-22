@@ -7,6 +7,9 @@ import type { EntryRx } from '@/data/caliRepo';
 import { FAMILY_LABEL, difficultyWord } from '@/domain/cali/picker';
 import type { StepDirection } from '@/domain/cali/stepSwitch';
 import type { Exercise } from '@/types';
+import { HelpTip } from '@/components/cali/HelpTip';
+import { GLOSSARY } from '@/data/caliSeed';
+import { glossaryTermsIn } from '@/domain/cali/glossary';
 
 interface Props {
   exercise: Exercise;
@@ -16,12 +19,17 @@ interface Props {
   onStep: (direction: StepDirection) => void;
   onSwap: () => void;
   onBodyMap: (mode: 'felt' | 'pain') => void;
+  /** RIR chips are on: RIR gets a "?" among the words (C8). */
+  rir?: boolean;
 }
 
 /** The top of the calisthenics logger: equipment and movement, step badge, Too easy / Too hard / Swap, coaching and quick actions. */
-export function CaliLoggerHeader({ exercise, rxData, note, onInfo, onStep, onSwap, onBodyMap }: Props) {
+export function CaliLoggerHeader({ exercise, rxData, note, onInfo, onStep, onSwap, onBodyMap, rir = false }: Props) {
   const meta = exercise.cali!;
   const pill = 'h-11 rounded-full border border-line px-4 text-[15px] font-semibold';
+  const cue = meta.coaching[0] ?? exercise.cue;
+  // Words from the glossary in the name or the cue ("Tuck", "Negative", "False grip"), each with a "?" (spec 20.3).
+  const words = glossaryTermsIn(GLOSSARY, `${exercise.name}. ${cue}${rir ? '. RIR' : ''}`);
   return (
     <section className="space-y-3 px-4 pt-4">
       <div className="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -32,7 +40,7 @@ export function CaliLoggerHeader({ exercise, rxData, note, onInfo, onStep, onSwa
               <figcaption className="pb-0.5 text-center text-[11px] font-semibold text-muted">The equipment</figcaption>
             </figure>
             <figure className="rounded-xl bg-raised p-1" data-testid="how-it-moves">
-              <MovementPictogram pattern={exercise.pattern} primary={exercise.primary} day={exercise.day} className="w-full" />
+              <MovementPictogram pattern={exercise.pattern} iconKey={exercise.iconKey} exerciseId={exercise.id} primary={exercise.primary} day={exercise.day} className="w-full" />
               <figcaption className="pb-0.5 text-center text-[11px] font-semibold text-muted">How it moves</figcaption>
             </figure>
           </div>
@@ -51,13 +59,14 @@ export function CaliLoggerHeader({ exercise, rxData, note, onInfo, onStep, onSwa
         </div>
       </div>
 
-      <p className="text-[15px]">{meta.coaching[0] ?? exercise.cue}</p>
+      <p className="text-[15px]">{cue}</p>
       {note && <p className="rounded-xl bg-raised px-3 py-2 text-[14px]"><span className="font-semibold">My note: </span>{note}</p>}
       <div className="flex flex-wrap gap-2">
         <HowToLink name={exercise.name} />
         <button onClick={onInfo} className={pill}>Notes</button>
         <button onClick={() => onBodyMap('felt')} className={pill}>Felt</button>
         <button onClick={() => onBodyMap('pain')} className={pill}>Mark pain</button>
+        {words.map((w) => <HelpTip key={w.term} term={w.term} withTerm />)}
       </div>
     </section>
   );

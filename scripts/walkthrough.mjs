@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { c5Stories } from './walkthrough-c5.mjs';
 import { c6Stories } from './walkthrough-c6.mjs';
 import { c7Stories } from './walkthrough-c7.mjs';
+import { c8Stories } from './walkthrough-c8.mjs';
 
 const base = (process.argv[2] ?? 'http://localhost:4173').replace(/\/$/, '');
 const root = base + '/';
@@ -2473,6 +2474,9 @@ await c6Stories({ story, ok, base, root });
 
 // ---- C7: suggestion rules and safety ----
 await c7Stories({ story, ok, base, root });
+
+// ---- C8: drawings, info sheets and the glossary ----
+await c8Stories({ story, ok, base, root });
 
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useKit, useLadderStatuses } from '@/data/caliHooks';
 import { useSettings } from '@/data/hooks';
-import { kitLabel } from '@/data/caliSeed';
+import { GLOSSARY, kitLabel } from '@/data/caliSeed';
+import { glossaryTermsIn } from '@/domain/cali/glossary';
+import { HelpTip } from './HelpTip';
 import { missingKit } from '@/domain/cali/kit';
 import { FAMILY_LABEL, difficultyWord } from '@/domain/cali/picker';
 import { placesOf, standardSentence, stepStatusText } from '@/domain/cali/ladderView';
@@ -20,6 +22,7 @@ export function CaliInfo({ exercise, onOpen }: { exercise: Exercise; onOpen?: (e
   const c = exercise.cali;
   if (!c || (trainingMode !== 'cali' && trainingMode !== 'both')) return null;
   const missing = new Set(missingKit(exercise, kit).map((g) => g.join('|')));
+  const words = glossaryTermsIn(GLOSSARY, [exercise.name, ...c.coaching, ...c.mistakes, c.tempo ?? ''].join('. '));
   return (
     <section className="space-y-4" data-testid="cali-info">
       <p className="text-[15px]">
@@ -49,7 +52,7 @@ export function CaliInfo({ exercise, onOpen }: { exercise: Exercise; onOpen?: (e
         const step = p.ladder.steps[p.index];
         const name = (id: string) => ladderData.ctx.exercises.get(id)?.name ?? id;
         const chip = (label: string, id: string) => (
-          <button key={label} onClick={() => onOpen?.(id)} className="h-10 rounded-full border border-line px-3 text-[14px] font-semibold">{label}: {name(id)}</button>
+          <button key={label} onClick={() => onOpen?.(id)} data-testid={`ladder-${label.toLowerCase()}`} className="min-h-12 rounded-full border border-line px-4 py-2 text-left text-[14px] font-semibold">{label}: {name(id)}</button>
         );
         return (
           <div key={p.ladder.id} data-testid="on-ladder">
@@ -89,6 +92,13 @@ export function CaliInfo({ exercise, onOpen }: { exercise: Exercise; onOpen?: (e
           </ul>
         )}
       </div>
+
+      {words.length > 0 && (
+        <div data-testid="cali-words">
+          <h3 className="mb-1.5 text-sm font-semibold text-muted">Words used here</h3>
+          <div className="flex flex-wrap gap-2">{words.map((w) => <HelpTip key={w.term} term={w.term} withTerm />)}</div>
+        </div>
+      )}
 
       {c.tempo && <p className="text-[15px]"><span className="font-semibold">Tempo. </span>{c.tempo}</p>}
       {c.wristLoad === 'high' && (

@@ -7,12 +7,14 @@ export interface CaliSeedCheckInput {
   gym: { exercises: readonly Exercise[]; muscleRegions: readonly { id: string }[]; joints: readonly { id: string }[] };
   /** Ids in src/data/apparatus.ts. */
   apparatusIds: readonly string[];
-  /** Apparatus drawn with a borrowed drawing until C8 (APPARATUS_DRAWING_FALLBACK). */
-  drawingFallback: Readonly<Record<string, string>>;
-  /** Movement pattern ids with a pictogram (PATTERN_IDS). */
+  /** Apparatus ids with an equipment drawing (keys of DRAWINGS). */
+  apparatusDrawings: readonly string[];
+  /** Movement pattern ids with a pictogram (gym PATTERN_IDS and the calisthenics CALI_PATTERN_IDS). */
   patternIds: readonly string[];
   /** Pose ids for `cali.<pose>` icon keys (CALI_POSES). */
   poses: readonly string[];
+  /** Pose ids with a pictogram (keys of POSE_DRAWINGS, C8). */
+  poseDrawings: readonly string[];
 }
 
 const DISCIPLINES = new Set(['gym', 'cali', 'both']);
@@ -27,9 +29,15 @@ export function checkCaliSeed(input: CaliSeedCheckInput): string[] {
   const muscles = new Set(gym.muscleRegions.map((m) => m.id));
   const joints = new Set(gym.joints.map((j) => j.id));
   const kitIds = new Set<string>(cali.kit.map((k) => k.id));
-  const apparatus = new Set([...input.apparatusIds, ...Object.keys(input.drawingFallback)]);
-  const patterns = new Set([...input.patternIds, ...cali.newPatterns]);
+  const apparatus = new Set(input.apparatusIds);
+  const drawn = new Set(input.apparatusDrawings);
+  const patterns = new Set(input.patternIds);
   const poses = new Set(input.poses);
+  const posesDrawn = new Set(input.poseDrawings);
+  const checkApparatus = (where: string, a: string) => {
+    if (!apparatus.has(a)) fail(where, `apparatus "${a}" is not in apparatus.ts`);
+    else if (!drawn.has(a)) fail(where, `apparatus "${a}" has no drawing`);
+  };
   const gymById = new Map(gym.exercises.map((e) => [e.id, e]));
   const caliById = new Map<string, Exercise>();
   const overlayIds = new Set<string>();
@@ -48,7 +56,7 @@ export function checkCaliSeed(input: CaliSeedCheckInput): string[] {
   for (const k of cali.kit) {
     if (seenKit.has(k.id)) fail(`kit ${k.id}`, 'duplicate id');
     seenKit.add(k.id);
-    if (!apparatus.has(k.apparatus)) fail(`kit ${k.id}`, `drawing "${k.apparatus}" is not in apparatus.ts or the fallback map`);
+    checkApparatus(`kit ${k.id}`, k.apparatus);
   }
   const floor = cali.kit.find((k) => k.id === ('floor' as KitItemId));
   if (!floor?.always) fail('kit', '"floor" must exist and be always on');
@@ -71,11 +79,12 @@ export function checkCaliSeed(input: CaliSeedCheckInput): string[] {
     for (const m of [...e.primary, ...e.secondary]) if (!muscles.has(m)) fail(where, `unknown muscle "${m}"`);
     for (const j of e.jointStress ?? []) if (!joints.has(j)) fail(where, `unknown joint "${j}"`);
     if (e.apparatus.length === 0) fail(where, 'no apparatus');
-    for (const a of e.apparatus) if (!apparatus.has(a)) fail(where, `apparatus "${a}" is not in apparatus.ts or the fallback map`);
-    if (!patterns.has(e.pattern)) fail(where, `unknown pattern "${e.pattern}"`);
+    for (const a of e.apparatus) checkApparatus(where, a);
+    if (!patterns.has(e.pattern)) fail(where, `pattern "${e.pattern}" has no pictogram`);
     const [kind, rest] = e.iconKey.split('.');
     if (kind === 'cali') {
       if (!poses.has(rest)) fail(where, `icon pose "${rest}" is not in CALI_POSES`);
+      else if (!posesDrawn.has(rest)) fail(where, `icon pose "${rest}" has no pictogram`);
     } else if (!rest || !patterns.has(rest)) fail(where, `icon key "${e.iconKey}" has an unknown pattern`);
     if (e.repMin > e.repMax) fail(where, `repMin ${e.repMin} is above repMax ${e.repMax}`);
     if (!e.cali) fail(where, 'no cali metadata');

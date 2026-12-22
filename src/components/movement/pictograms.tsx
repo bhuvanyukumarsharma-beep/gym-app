@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { HEAD_R, arrowHead, joints, partsFor, type Joints, type P, type Part, type Pose } from './figure';
-import { PATTERNS, PATTERN_IDS, patternDef, type Held } from './patterns';
+import { HEAD_R, arrowHead, dir, joints, partsFor, type Joints, type P, type Part, type Pose } from './figure';
+import { PATTERN_IDS, type Held } from './patterns';
+import { resolveMovement } from './resolve';
 import type { ExerciseDay } from '@/types';
 
 export { PATTERN_IDS };
@@ -52,6 +53,14 @@ function Implement({ held, j }: { held: Held; j: Joints }) {
   }
 }
 
+/** The shoulder line of a front view: across the torso, just below the neck. Upright figures get a level line. */
+function shoulders(pose: Pose, j: Joints): string {
+  const [ax, ay] = dir(pose.torso);
+  const across: P = [-ay, ax];
+  const c: P = [j.neck[0] - ax, j.neck[1] - ay];
+  return line([c[0] - across[0] * 7, c[1] - across[1] * 7], [c[0] + across[0] * 7, c[1] + across[1] * 7]);
+}
+
 function Figure({ pose, tint, ghost, held }: { pose: Pose; tint: Set<Part>; ghost?: boolean; held?: Held }) {
   const j = joints(pose);
   const hot = (p: Part) => !ghost && tint.has(p);
@@ -66,8 +75,8 @@ function Figure({ pose, tint, ghost, held }: { pose: Pose; tint: Set<Part>; ghos
     <g>
       {far}
       <Capsule a={j.hip} b={j.neck} part="torso" hot={hot('torso')} />
-      {pose.front && <path className="o" d={line([j.neck[0] - 7, j.neck[1] + 1], [j.neck[0] + 7, j.neck[1] + 1])} strokeWidth={6} />}
-      {pose.front && <path className="b" d={line([j.neck[0] - 7, j.neck[1] + 1], [j.neck[0] + 7, j.neck[1] + 1])} strokeWidth={3.4} />}
+      {pose.front && <path className="o" d={shoulders(pose, j)} strokeWidth={6} />}
+      {pose.front && <path className="b" d={shoulders(pose, j)} strokeWidth={3.4} />}
       <Capsule a={j.hip} b={j.knee} part="thigh" hot={hot('thigh')} />
       <Capsule a={j.knee} b={j.foot} part="shin" hot={hot('shin')} />
       {j.toe && <Capsule a={j.foot} b={j.toe} part="shin" hot={hot('shin')} />}
@@ -82,6 +91,10 @@ function Figure({ pose, tint, ghost, held }: { pose: Pose; tint: Set<Part>; ghos
 interface Props {
   /** A movement pattern from the library (or "other"). Unknown patterns draw the generic figure. */
   pattern: string;
+  /** The exercise's icon key: `cali.<pose>` shows that skill pose instead of the pattern (C8). */
+  iconKey?: string;
+  /** The exercise: a few have a drawing of their own where the pattern's picture would mislead (C8). */
+  exerciseId?: string;
   /** The exercise's main muscles: their body parts are tinted with the day colour. */
   primary?: readonly string[];
   day?: ExerciseDay | 'other';
@@ -95,8 +108,8 @@ interface Props {
  * A simple figure doing the movement (spec "How it moves"): the end position solid, the start position as a faint ghost, and one
  * small arrow for the direction of effort. Drawn on the same 120 x 90 canvas and with the same colours as the equipment drawings.
  */
-export function MovementPictogram({ pattern, primary = [], day, width, className, decorative }: Props) {
-  const def = patternDef(pattern);
+export function MovementPictogram({ pattern, iconKey, exerciseId, primary = [], day, width, className, decorative }: Props) {
+  const { key, def } = resolveMovement({ pattern, iconKey, exerciseId });
   const tint = partsFor(primary);
   const start = joints(def.start);
   const end = joints(def.end);
@@ -104,7 +117,7 @@ export function MovementPictogram({ pattern, primary = [], day, width, className
   const a = start[arrowKey as keyof Joints] ?? start.hand;
   const b = end[arrowKey as keyof Joints] ?? end.hand;
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const showArrow = def.arrow !== null && len > (def.arrowMin ?? 6);
+  const showArrow = !def.hold && def.arrow !== null && len > (def.arrowMin ?? 6);
   // Stop the arrow a little short of the end so the head does not sit on the figure.
   const k = showArrow ? (len - 2) / len : 1;
   const tip: P = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -116,17 +129,21 @@ export function MovementPictogram({ pattern, primary = [], day, width, className
       height={width ? (width * 3) / 4 : undefined}
       className={`eq mv ${className ?? ''}`}
       data-day={day}
-      data-pattern={PATTERNS[pattern] ? pattern : 'other'}
+      data-pattern={key.includes('.') ? pattern : key}
+      data-drawing={key}
       role={decorative ? 'presentation' : 'img'}
       aria-label={decorative ? undefined : `How it moves: ${def.label}`}
       aria-hidden={decorative || undefined}
     >
       {!def.float && <path className="gnd" d="M6 82H114" />}
       {scenery}
-      <g className="ghost">
-        <Figure pose={def.start} tint={tint} ghost held={def.held} />
-      </g>
+      {!def.hold && (
+        <g className="ghost">
+          <Figure pose={def.start} tint={tint} ghost held={def.held} />
+        </g>
+      )}
       <Figure pose={def.end} tint={tint} held={def.held} />
+      {def.overlay?.(end, start)}
       {showArrow && (
         <g className="arrow">
           <path d={line(a, tip)} />

@@ -3,7 +3,10 @@
 import { CALI_SEED } from '../src/data/caliSeed';
 import { checkCaliSeed } from '../src/data/caliSeedCheck';
 import { SEED } from '../src/data/seed';
-import { APPARATUS_DRAWING_FALLBACK, APPARATUS_IDS } from '../src/data/apparatus';
+import { APPARATUS_IDS } from '../src/data/apparatus';
+import { DRAWINGS } from '../src/components/equipment/drawings';
+import { CALI_PATTERN_IDS } from '../src/components/movement/caliPatterns';
+import { POSE_DRAWINGS } from '../src/components/movement/caliPoseDrawings';
 import { PATTERN_IDS } from '../src/components/movement/patterns';
 import { CALI_POSES } from '../src/components/movement/caliPoses';
 
@@ -11,9 +14,10 @@ const problems = checkCaliSeed({
   cali: CALI_SEED,
   gym: SEED,
   apparatusIds: APPARATUS_IDS,
-  drawingFallback: APPARATUS_DRAWING_FALLBACK,
-  patternIds: PATTERN_IDS,
+  apparatusDrawings: Object.keys(DRAWINGS),
+  patternIds: [...PATTERN_IDS, ...CALI_PATTERN_IDS],
   poses: CALI_POSES,
+  poseDrawings: Object.keys(POSE_DRAWINGS),
 });
 
 const c = CALI_SEED;

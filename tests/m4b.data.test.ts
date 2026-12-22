@@ -1,5 +1,8 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// These build whole databases in fake IndexedDB: well inside 5 s alone, but over it when several suites run at once (C8).
+vi.setConfig({ testTimeout: 20_000 });
 import { GymDB } from '@/data/db';
 import { createRepo, type Repo } from '@/data/repo';
 import { loadSampleData } from '@/dev/loadSample';
