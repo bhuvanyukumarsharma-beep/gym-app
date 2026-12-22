@@ -94,6 +94,13 @@ The build writes the file addresses, the service worker, the install manifest (`
 ## 6. Updating
 `netlify deploy --prod` (or, without the Coach, build and upload `dist` again). Data is not touched.
 
+**Releasing 1.1.0 (calisthenics, C10).** The database is still version 3 (since C0), so nothing on the phone changes shape.
+1. On the phone: Settings → **Save a backup** and keep the file somewhere safe.
+2. On the computer, in the `gym-app` folder: `npm test`, `npm run build`, `npm run check:build`, `npm run check:secrets`.
+3. `netlify deploy --prod` (publishes the app and the Coach function together).
+4. On the phone: open the app, close it, open it again. Home shows **New version ready**: tap **Reload**. Settings → About says **Gym App version 1.1.0**. Your workouts, plans and equipment are all there.
+5. Settings → Coach → **Test connection** → "Connected".
+
 **After calisthenics C9 (the Coach learned calisthenics): the function changed, so deploy the app and the function together, to the same site.**
 ```powershell
 netlify deploy --prod    # builds first (netlify.toml), then publishes the app and the new function
@@ -109,8 +116,11 @@ Until you do, a phone with the new app gets "The server did not accept the data.
 | Walkthrough, dark and light | `npm run e2e` and `SCHEME=light npm run e2e` (preview running, Chrome installed) |
 | Colour contrast of every token pair | `node scripts/check-contrast.mjs` |
 | Accessibility scan (names, tap targets, headings, focus) | `node scripts/a11y.mjs` (`VW=360 VH=740` for a small phone) |
-| Works offline | `node scripts/offline.mjs` |
+| Works offline (gym, then a calisthenics phone: every screen and a whole workout) | `node scripts/offline.mjs` |
 | Speed with 750 workouts | `node scripts/perf-big.mjs` (dev server on 5173 and preview on 4173) |
+| Speed with 750 gym and 250 calisthenics workouts (Progress, calisthenics Home, picker, ladder, skill tree, plan) | `node scripts/perf-cali.mjs` |
+| Speed of the calisthenics logic (prescription, all ladders, a whole plan; each under 50 ms) | `npx tsx scripts/perf-cali-domain.ts` |
+| Calisthenics screen pass: no cut-off names or targets, no sideways scrolling, both themes, 390 and 360 px | `node scripts/cali-shots.mjs [previewUrl] [outDir]` |
 | Lighthouse | `npx lighthouse@12 http://localhost:4173/ --only-categories=performance,accessibility,best-practices,seo` |
 
 ## 8. If something goes wrong

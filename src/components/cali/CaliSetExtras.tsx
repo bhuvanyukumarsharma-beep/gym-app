@@ -34,7 +34,7 @@ export function CaliSetExtras({ exercise, kit, gym, draft: d, onWeightKeypad }: 
           {kit.addedWeightsKg.length > 0 && (
             <div className="flex flex-wrap gap-2" aria-label="Your weights">
               {kit.addedWeightsKg.map((w) => (
-                <button key={w} onClick={() => d.setWeight(w)} aria-pressed={d.weight === w} className={`num h-10 rounded-full px-3 text-[15px] font-semibold ${d.weight === w ? 'bg-btn text-on-btn' : 'border border-line'}`}>+{formatKg(w)}</button>
+                <button key={w} onClick={() => d.setWeight(w)} aria-pressed={d.weight === w} className={`num h-12 rounded-full px-3 text-[15px] font-semibold ${d.weight === w ? 'bg-btn text-on-btn' : 'border border-line'}`}>+{formatKg(w)}</button>
               ))}
             </div>
           )}

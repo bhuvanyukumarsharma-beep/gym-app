@@ -10,9 +10,12 @@ interface Props {
   subtitle?: string;
   /** Tint the title strip with the day colour. */
   day?: string;
+  /** Let a long title and subtitle wrap instead of cutting them off (calisthenics screens, C10). Gym screens keep one line. */
+  wrap?: boolean;
 }
 
-export function PageHeader({ title, back, right, subtitle, day }: Props) {
+export function PageHeader({ title, back, right, subtitle, day, wrap = false }: Props) {
+  const line = wrap ? 'break-words' : 'truncate';
   const nav = useNavigate();
   return (
     <header className="safe-top sticky top-0 z-20 border-b border-line bg-bg/95 backdrop-blur" data-day={day}>
@@ -22,9 +25,10 @@ export function PageHeader({ title, back, right, subtitle, day }: Props) {
             <IconBack />
           </button>
         )}
-        <div className={`min-w-0 flex-1 ${back ? '' : 'pl-2'}`}>
-          <h1 className="truncate font-display text-[28px] font-bold leading-none">{title}</h1>
-          {subtitle && <p className="mt-0.5 truncate text-[13px] text-muted">{subtitle}</p>}
+        <div className={`min-w-0 flex-1 ${back ? '' : 'pl-2'} ${wrap ? 'py-2' : ''}`}>
+          {/* leading-[1.15]: with truncate (overflow hidden), leading-none cut the tails of g, y and p. */}
+          <h1 className={`${line} font-display text-[28px] font-bold leading-[1.15]`}>{title}</h1>
+          {subtitle && <p className={`mt-0.5 ${line} text-[13px] text-muted`}>{subtitle}</p>}
         </div>
         {right}
       </div>

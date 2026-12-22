@@ -42,9 +42,10 @@ export function PickerRow({ exercise: e, selected, inWorkout, hasNote, lastText,
             {showDay && <span className="ml-2 rounded-full bg-raised px-2 py-px align-middle text-[11px] font-semibold text-muted">{DAY_LABEL[e.day]}</span>}
             {tags?.map((t) => <span key={t} className="ml-2 rounded-full bg-raised px-2 py-px align-middle text-[11px] font-semibold text-muted">{t}</span>)}
           </span>
-          {stepText && <span className="block truncate text-[13px] font-semibold" data-testid="row-step">{stepText}</span>}
+          {/* C10: wraps instead of cutting off "Step 3 of 6 · Your step" at 360 px. */}
+          {stepText && <span className="block text-[13px] font-semibold leading-snug" data-testid="row-step">{stepText}</span>}
           <span className="flex items-center gap-1 text-[13px] text-muted">
-            <span className="truncate">{lastText}</span>
+            <span className="min-w-0">{lastText}</span>
             {hasNote && (
               <>
                 <IconNote size={14} className="shrink-0" />

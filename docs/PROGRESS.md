@@ -39,7 +39,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C7 | Suggestion rules and safety | Done | 2026-12-21 | 1310 |
 | C8 | Drawings, info sheets and glossary | Done | 2026-12-22 | 1356 |
 | C9 | Coach for calisthenics and privacy for others | Done | 2026-12-22 | 1380 |
-| C10 | Polish, performance, docs and release | not started | | |
+| C10 | Polish, performance, docs and release | Done (1.1.0) | 2026-12-23 | 1384 |
 
 ## Checklist
 
@@ -301,6 +301,56 @@ M5b:
 - [x] No new tables, kv keys, settings, libraries or requests
 - [x] Tests: `tests/cali/c9.coach.test.ts` (21: block, payload, schema, prompt and function), `c9.data.test.ts` (3, CA-33). Walkthrough: `scripts/walkthrough-c9.mjs` (fresh phone with every request recorded; owner phone restored from `scripts/c9-backups.ts`). `docs/COACH.md` and `docs/DEPLOY.md` say how to deploy the changed function
 
+### C10 — Calisthenics: polish, performance, docs and release (1.1.0)
+- [x] Screen pass (CA-35): `scripts/cali-shots.mjs` saves 50 screens (17 on a fresh phone, 33 with a history using the longest names in the seed, from `scripts/c10-backups.ts`) in light and dark at 390 and 360 px, and fails on cut-off text or sideways scrolling. Fixed: picker step and last-time lines wrap, long calisthenics exercise names, the plan name and the skill tree subtitle wrap in the header (`PageHeader` `wrap`)
+- [x] Speed: `scripts/perf-cali.mjs` adds calisthenics Home, the picker, a ladder page, the skill tree and the plan (all under 500 ms with 750 gym and 250 calisthenics workouts; slowest is the Body weight tab, 436 ms); `scripts/perf-cali-domain.ts`: a prescription 0.1 ms, all 19 ladders 4.7 ms, a whole plan 5.6 ms (medians, target 50 ms)
+- [x] Accessibility: hold timer announces only the count-in, running, "Target reached" and the stop (one live line), and hides the ring with reduced motion; skill tree Tree / List buttons 48 px; `a11y.mjs` covers the calisthenics screens and the hold timer and is clean at 390 and 360 px with no exceptions left. The strength radar already had its text list, the skill tree its List view
+- [x] Offline (CA-34): `offline.mjs` restores a calisthenics phone, goes offline, opens 14 calisthenics screens and logs and finishes a workout
+- [x] The four gym fixes approved in C10: page header line height (tails of g and y), Front / Back and Strength / Volume 48 px, rep range steppers stacked so the boxes are full width, joints on top in the gym pain map
+- [x] Release: version 1.1.0; database still version 3; a phone on the C9 build kept every row when updated to this build and showed "New version ready" (checked in the browser); DEPLOY has the release steps
+- [x] Docs: `docs/calisthenics/USER-GUIDE.md`, README (calisthenics, sharing with friends), DEPLOY (checks, release), CLAUDE-CODE-GUIDE, CODE-MAP
+- [x] Tests: `tests/cali/c10.a11y.test.ts` (4)
+- [x] Walkthrough: 631 checks in each theme, no console errors. Gym screenshots against C9 change only where C10 meant them to: page titles (taller line, tails of g and y show), Front / Back and Strength / Volume, the rep range editor, plus dates and clock times
+
+#### Acceptance checks CA-1 to CA-35
+| Check | Proven by | Result |
+| --- | --- | --- |
+| CA-1 upgrade, Home as before, What's new once | tests/cali/c0.data.test.ts (version 2 → 3 keeps every row), c1a.data.test.ts (What's new once), gym screenshots vs `tests/baseline/gym/` | pass |
+| CA-2 calisthenics never in gym Last done, usual, suggested, same as last, Other | tests/cali/gymRegression.test.ts ("adding calisthenics sessions … leaves every gym-only output unchanged") | pass |
+| CA-3 weekly sets and heat map shared; GTG 0, circuit 0.5 | gymRegression.test.ts, c0.domain.test.ts | pass |
+| CA-4 export → delete → import round trip; Dexie upgrade | c0.data.test.ts (round trip, upgrade, old file) | pass |
+| CA-5 126 exercises, 30 overlays, ids, hidden and overrides kept | c0.data.test.ts, `npm run check:cali-seed` | pass |
+| CA-6 kit filter, greyed search with the reason | c1a.domain.test.ts, walkthrough (C1a) | pass |
+| CA-7 three sets, three taps | walkthrough.mjs (CA-7) | pass |
+| CA-8 hold timer count-in, Stop, Log | c1b.domain.test.ts, walkthrough.mjs (CA-8) | pass |
+| CA-9 Too hard replaces or adds | c1b.domain.test.ts, c1b.data.test.ts | pass |
+| CA-10 calisthenics swap | c1b.domain.test.ts | pass |
+| CA-11 LOGIC 14.1–14.5 examples | c2.domain.test.ts | pass |
+| CA-12 per-side graduation | c2.domain.test.ts | pass |
+| CA-13 band sets never graduate the pull-up step | c2.domain.test.ts | pass |
+| CA-14 ladder chart one point per session, new steps labelled | c2b.domain.test.ts ("labels the first workout on each new step"), walkthrough (C2b) | pass |
+| CA-15 Set my step | c2.domain.test.ts, c2.data.test.ts | pass |
+| CA-16 welcome flow to a plan with only available exercises | c4b.domain.test.ts, walkthrough.mjs (CA-16) | pass |
+| CA-17 LOGIC 14.7 test example | c3.domain.test.ts, c3.data.test.ts, walkthrough | pass |
+| CA-18 Move up, never down | c3.domain.test.ts, c3.data.test.ts, walkthrough | pass |
+| CA-19 every goal × days × kit × level makes a valid plan | c4a.domain.test.ts | pass |
+| CA-20 Next up follows the rotation | c4a.domain.test.ts, c4b tests, walkthrough | pass |
+| CA-21 week 4 deload, C7/C8 after week 4 | c4a.domain.test.ts, c7.rules.test.ts | pass |
+| CA-22 editing copies once, Reset to template | c4b.domain.test.ts, c4b.data.test.ts, walkthrough | pass |
+| CA-23 EMOM phases | c5.domain.test.ts | pass |
+| CA-24 AMRAP to sets | c5.domain.test.ts, c5.data.test.ts, walkthrough-c5.mjs | pass |
+| CA-25 GTG one tap, per-day session | c5.domain.test.ts, c5.data.test.ts, walkthrough-c5.mjs | pass |
+| CA-26 PR wall, badges and recap agree | c6.domain.test.ts, c6.data.test.ts | pass |
+| CA-27 weekly report has calisthenics and ladders | c6 tests, walkthrough-c6.mjs | pass |
+| CA-28 every C rule positive, negative and message snapshot | c7.rules.test.ts and its snapshot | pass |
+| CA-29 wrist pain → C5 and swap excludes wrist work 14 days | c7.rules.test.ts, c7.safety.test.ts, walkthrough-c7.mjs | pass |
+| CA-30 planche locked, override with feed event | c7.safety.test.ts, walkthrough-c7.mjs | pass |
+| CA-31 every exercise drawn, 32 distinct poses | c8.drawings.test.ts, `check:cali-seed`, contact sheet in both themes | pass |
+| CA-32 no passcode: private, no request to the function | walkthrough-c9.mjs (every request recorded) | pass |
+| CA-33 owner payload with the calisthenics block validates, reply renders | c9.coach.test.ts, c9.data.test.ts, walkthrough-c9.mjs | pass |
+| CA-34 offline, every calisthenics screen works | scripts/offline.mjs (14 screens and a whole workout) | pass |
+| CA-35 walkthrough light and dark, no console errors; nothing cut off at 360 px | walkthrough.mjs (631 checks in each theme, no console errors), scripts/cali-shots.mjs (200 screenshots) | pass |
+
 ## Decisions log
 
 | Date | Decision | Reason |
@@ -554,21 +604,26 @@ M5b:
 | 2026-12-22 | Version 2 sends calisthenics workouts with day `cali` instead of `other` | Approved in the C9 plan (3) |
 | 2026-12-22 | The on/off switch stays for everyone; without a passcode it reads "private to the app owner" and the passcode box shows while the Coach is off. The card needs the Coach on and a passcode | Hiding the switch would break the M11 order (turn on, then type the passcode); the card rule keeps it off other people's Home |
 | 2026-12-22 | The function answers in the payload's version (instruction, schema and check), and the app refuses a reply in another version | A phone that has not updated never gets a reply it cannot show; a half-updated server shows as "wrong shape" instead of a broken review |
+| 2026-12-23 | Version 1.1.0 | Approved in the C10 plan (1): a big addition, nothing breaks, same database version |
+| 2026-12-23 | The four waiting gym fixes are done: header line height, 48 px Front / Back and Strength / Volume, rep range steppers stacked, joints on top in the gym pain map | Approved in the C10 plan (2); the gym screenshots change only there |
+| 2026-12-23 | The test and timer screens are not loaded on demand | Approved in the C10 plan (3): about 60 KB for some offline risk |
+| 2026-12-23 | Long titles wrap only where you opt in (`PageHeader` `wrap`: calisthenics exercise page, plan, skill tree); gym headers keep one line | Calisthenics names are the longest in the app (up to 39 characters); a wrap everywhere would change gym screens nobody asked to change |
+| 2026-12-23 | The picker's step and last-time lines wrap instead of cutting off (shared `PickerRow`) | "Step 3 of 6 · Your step" lost its ending at 360 px. Gym rows are one short line, so they look the same |
+| 2026-12-23 | The hold timer's live line uses its own words ("Count-in started", "Timer running", "Target reached", "Stopped at 21 seconds") | Announcing every second is noise; repeating the visible "Get ready" would read it twice |
+| 2026-12-23 | The comma lists of exercise names on History and the Last session card still stop at the edge | They are summaries; the workout lists every name. `cali-shots.mjs` skips them |
+| 2026-12-23 | The ladder chart keeps short step names on its axis | It has 84 px for them; its label for screen readers and the step list below give the full names |
 
 ## Known issues
-- Pain map in gym workouts (since M3): the muscle areas cover most joint dots. Wrists, shoulders, hips and the back of the elbows can hardly be tapped on the body; the List tab has them all. Calisthenics workouts have the fix (`jointsOnTop`); the gym side waits for an OK.
 - Calisthenics (C7): with about 1,000 workouts, the suggestion cards are up to date about 3.5 s after opening the app in headless Chrome (4.2 s before C7, with fewer rules). The rules read each table once; the rest of the wait is Home reading the same tables. The screens themselves show at once.
 - Calisthenics (C5): beeps, vibration and keeping the screen on during the timer and the warm-up player can't be tested here. Check them on the phone, also with the ringer on silent.
 - Calisthenics (C5): in the plan editor, the sets and rest of a circuit, EMOM or AMRAP come from its rounds, so they can't be changed per exercise.
-- The shared page header cuts the tails of letters such as g and y in titles (since M1, gym and calisthenics). A fix touches every gym screen, so it waits for an OK.
-- Exercise page: the Front / Back buttons of Where you feel it and the gym Strength / Volume buttons are 40 px high, under the 48 px rule. They are gym components, so a fix waits for an OK. `a11y.mjs` lists Front / Back without failing.
 - Calisthenics (C3): free workouts still use the beginner set count; plans use your training level.
+- Calisthenics (LOGIC 4.3, seen in C10): a session with fewer sets than the step's standard scores 0, because missing sets count as 0. Three 12-second front lever holds on a 4-set standard read "below 5 s for two sessions (0 s and 0 s)" in the step-down card. It follows the spec; the wording could say "only 3 of 4 sets" if you want it changed.
 - Calisthenics (C2b): putting an exercise you already logged on a ladder updates its "new step" record at the next stats rebuild (finishing or editing a workout, or Settings → Rebuild statistics).
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
-- Settings → Exercises, rep range: the Lowest and Highest boxes are 41 px wide, under the 48 px rule (gym component, waits for an OK). `a11y.mjs` lists them without failing.
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
 - The Coach function changed in C9: until it is deployed again (`netlify deploy --prod`), reviews on the updated app say "The server did not accept the data".
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's to 1,324 KB (352 KB gzipped) with C6's to 1,348 KB (362 KB gzipped) with C7's, to 1,376 KB (370 KB gzipped) with C8's drawings and to 1,381 KB with C9's; the test screens could load on demand if it matters.
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's to 1,324 KB (352 KB gzipped) with C6's to 1,348 KB (362 KB gzipped) with C7's, to 1,376 KB (370 KB gzipped) with C8's drawings to 1,381 KB with C9's, and stayed at 1,381 KB (370 KB gzipped) in C10; the test screens could load on demand if it matters (decided against in C10).
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

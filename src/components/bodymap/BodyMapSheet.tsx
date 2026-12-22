@@ -20,7 +20,7 @@ interface Props {
   initialMode?: 'felt' | 'pain';
   /** The set in progress, offered on the pain sheet. */
   setOrder?: number;
-  /** Calisthenics workouts: joint dots win a tap over the muscles around them. */
+  /** Joint dots win a tap over the muscles around them (calisthenics since C7, gym since C10). On unless turned off. */
   jointsOnTop?: boolean;
 }
 
@@ -30,7 +30,7 @@ const seg = (on: boolean) => `h-12 flex-1 rounded-xl text-[15px] font-semibold $
  * The body map in a sheet: Felt and Pain modes, Front / Back, List, and Looks right / Save / Skip (spec 3.2, 2.5).
  * Felt starts from what the exercise should work. Skip saves nothing and costs nothing.
  */
-export function BodyMapSheet({ open, onClose, sessionId, exercise, entryId, initialMode = 'felt', setOrder, jointsOnTop }: Props) {
+export function BodyMapSheet({ open, onClose, sessionId, exercise, entryId, initialMode = 'felt', setOrder, jointsOnTop = true }: Props) {
   const canFelt = !!exercise && !!entryId;
   const saved = useFelt(open && canFelt ? entryId : undefined);
   const marks = usePainMarks(open ? sessionId : undefined);

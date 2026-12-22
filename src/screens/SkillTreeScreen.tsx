@@ -21,7 +21,7 @@ export function SkillTreeScreen() {
   const toggle = (
     <div role="radiogroup" aria-label="View" className="flex gap-1 rounded-full bg-raised p-1">
       {(['tree', 'list'] as const).map((v) => (
-        <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={`h-10 rounded-full px-3 text-[14px] font-semibold ${view === v ? 'bg-btn text-on-btn' : ''}`}>{v === 'tree' ? 'Tree' : 'List'}</button>
+        <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={`h-12 rounded-full px-3 text-[14px] font-semibold ${view === v ? 'bg-btn text-on-btn' : ''}`}>{v === 'tree' ? 'Tree' : 'List'}</button>
       ))}
     </div>
   );
@@ -54,7 +54,7 @@ export function SkillTreeScreen() {
 
   return (
     <div className="pb-10">
-      <PageHeader title="Skill tree" back="/" subtitle="Every ladder, easiest step at the bottom" right={toggle} />
+      <PageHeader title="Skill tree" back="/" wrap subtitle="Every ladder, easiest step at the bottom" right={toggle} />
       <div className="space-y-6 px-4 pt-4" data-testid="skill-tree" data-view={view}>
         {sections.map((s) => (
           <section key={s.area} data-day={s.area} aria-label={AREA_LABEL[s.area]}>

@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { useWakeLock } from '@/data/hooks';
-import { HOLD_TIMER_IDLE, holdTimerCues, holdTimerReducer, holdTimerView, type HoldTimerConfig, type HoldTimerEvent, type HoldTimerState } from '@/domain/cali/holdTimer';
+import { HOLD_TIMER_IDLE, holdTimerCues, holdTimerReducer, holdTimerView, type HoldTimerConfig, type HoldTimerEvent, type HoldTimerState, holdTimerAnnouncement } from '@/domain/cali/holdTimer';
 import { formatHold } from '@/domain/cali/format';
 import { playCue, unlockAudio } from '@/state/beeps';
 
@@ -106,7 +106,8 @@ export function HoldTimerSheet({ open, exerciseName, config, sounds, vibration, 
     <Sheet open={open} onClose={() => (running ? finish(false) : onClose())} title="Hold timer" subtitle={exerciseName} day={day}>
       <div className="flex flex-col items-center gap-4 pb-2" data-testid="hold-timer">
         <div className="relative grid size-56 place-items-center">
-          <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+          {/* With reduced motion: no moving ring, the numbers only (SPEC 21). */}
+          <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90 motion-reduce:hidden" aria-hidden data-testid="hold-ring">
             <circle cx="100" cy="100" r={R} fill="none" strokeWidth="12" className="stroke-raised" />
             <circle
               cx="100" cy="100" r={R} fill="none" strokeWidth="12" strokeLinecap="round"
@@ -114,7 +115,8 @@ export function HoldTimerSheet({ open, exerciseName, config, sounds, vibration, 
               strokeDasharray={CIRC} strokeDashoffset={CIRC * (1 - view.progress)}
             />
           </svg>
-          <div className="text-center" aria-live="polite">
+          <p className="sr-only" aria-live="polite" data-testid="hold-announce">{holdTimerAnnouncement(view)}</p>
+          <div className="text-center">
             <p className="text-[14px] font-semibold text-muted">{label}</p>
             <p className="num text-[76px] font-bold leading-none" data-testid="hold-seconds">{view.shownS}</p>
             <p className="text-[13px] text-muted">{view.phase === 'countIn' ? 'starting…' : 'seconds'}</p>

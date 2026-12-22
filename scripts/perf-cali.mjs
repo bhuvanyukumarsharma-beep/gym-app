@@ -1,5 +1,5 @@
-// Speed check with about 750 gym and 250 calisthenics workouts (C6): every Progress tab, an exercise page, the weekly report and the
-// recap, in the production build. Needs: npm run build && npm run preview -- --port 4173
+// Speed check with about 750 gym and 250 calisthenics workouts (C6, C10): every Progress tab, an exercise page, the weekly report, the
+// recap, and (C10) calisthenics Home, the picker, a ladder page, the skill tree and the plan screen, in the production build. Needs: npm run build && npm run preview -- --port 4173
 // Run: node scripts/perf-cali.mjs [previewUrl]       Exit code 2 when a screen is over its target.
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
@@ -40,6 +40,9 @@ for (const [tab, ready] of [
 for (const [name, path, ready] of [
   ['Exercise page (calisthenics)', '/progress/exercise/pull_up', '[data-testid="detail-bests"] .recharts-wrapper'], ['Weekly report', '/report', '[data-testid="report-ladders"]'],
   ['Monthly recap', '/recap/' + new Date().toISOString().slice(0, 7), '[data-testid="recap-poster"]'],
+  ['Calisthenics Home', '/', '[data-testid="next-up"]'], ['Calisthenics picker', '/cali/start/pull', 'li:has(button)'],
+  ['Ladder page', '/cali/ladder/pull_up_ladder', '[data-testid="ladder-steps"]'], ['Skill tree', '/cali/skills', '[data-testid="skill-tree"]'],
+  ['Plan', '/cali/plan', '[data-testid="week-strip"]'],
 ]) { await settle(); await timed(name, 500, go(path), ready); }
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

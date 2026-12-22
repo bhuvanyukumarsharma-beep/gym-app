@@ -45,6 +45,8 @@ Read CLAUDE.md and docs/build-spec.md Part 7. Tell me in five lines what is alre
 
 > **Use `docs/prompts/START-HERE.md`.** It has a ready kickoff message for every milestone (M1.5 to M10), and the detailed brief Claude Code follows is in `docs/prompts/MASTER-PROMPT.md`. Or simply type `/milestone M2` in Claude Code. The template below is the long-hand version, kept for reference.
 
+**Calisthenics (C0–C10, done in 1.1.0).** The brief is `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`, the spec, logic, code map and user guide are in `docs/calisthenics/`, and `/cmilestone C<n>` runs one milestone. For changes after 1.1.0, use `/change` as below; the calisthenics rules in `CLAUDE.md` still apply (the gym side does not change unless you say so, no new network requests, seed data is read-only). Before publishing a change that touches calisthenics screens, run `node scripts/cali-shots.mjs` and look at the screenshots at 360 px.
+
 Work on **one milestone per session**, and start a fresh session for the next one. The milestone list is at the end of `docs/build-spec.md`. Use this template, changing only the parts in angle brackets:
 
 ```text

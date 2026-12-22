@@ -93,7 +93,7 @@ export function FeelSection({ exercise, personal, count }: { exercise: Exercise;
         <h2 className="font-display text-[22px] font-bold">How it feels</h2>
         <div role="tablist" aria-label="View" className="flex gap-1 rounded-xl bg-raised p-1">
           {(['front', 'back'] as const).map((v) => (
-            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`h-10 rounded-lg px-4 text-[14px] font-semibold ${view === v ? 'bg-btn text-on-btn' : 'text-muted'}`}>{v === 'front' ? 'Front' : 'Back'}</button>
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`h-12 rounded-lg px-4 text-[14px] font-semibold ${view === v ? 'bg-btn text-on-btn' : 'text-muted'}`}>{v === 'front' ? 'Front' : 'Back'}</button>
           ))}
         </div>
       </div>

@@ -220,7 +220,6 @@ export function SummaryScreen() {
       </div>
 
       <BodyMapSheet
-        jointsOnTop={session.day === 'cali'}
         open={bm !== null}
         onClose={() => setBm(null)}
         sessionId={session.id}

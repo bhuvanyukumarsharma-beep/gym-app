@@ -286,3 +286,19 @@ No new tables, kv keys, settings, libraries or requests. Payload and reply `sche
 | Versions | coachSchema.ts (`COACH_SCHEMA_VERSIONS`, `replyJsonSchema`, `validateReply(raw, version?)`), coachPrompt.ts (`coachInstruction(version)`), netlify/lib/gemini.ts asks in the payload's version |
 | Others | CoachSettings.tsx (`COACH_PRIVATE_TEXT`), CoachCard.tsx (needs a passcode), CaliHome.tsx (the card) |
 | Tests | tests/cali/c9.coach.test.ts, c9.data.test.ts; scripts/walkthrough-c9.mjs, c9-backups.ts |
+
+## Built in C10 (2026-12-23)
+
+No new tables, kv keys, settings, libraries or requests. Version 1.1.0 (`package.json`, shown in Settings → About).
+
+| What | Where |
+| --- | --- |
+| Hold timer for screen readers and reduced motion | holdTimer.ts `holdTimerAnnouncement` (one live line: count-in, running, target reached, stopped); HoldTimerSheet.tsx hides the ring with `motion-reduce:hidden` |
+| Long names wrap instead of cutting off | PageHeader.tsx `wrap` (calisthenics exercise page, plan, skill tree; gym screens keep one line); PickerRow.tsx step and last lines wrap |
+| Gym fixes approved in C10 | PageHeader line height (tails of g and y), Front/Back and Strength/Volume 48 px, RepRangeEditor steppers stacked, `BodyMap` `jointsOnTop` on by default |
+| Screen pass (CA-35) | scripts/cali-shots.mjs with scripts/c10-backups.ts (the longest names in the seed) |
+| Speed | scripts/perf-cali.mjs (calisthenics Home, picker, ladder, skill tree, plan), scripts/perf-cali-domain.ts (prescription, all ladders, a plan; each under 50 ms) |
+| Offline (CA-34) | scripts/offline.mjs, second part: a calisthenics phone |
+| Accessibility | scripts/a11y.mjs: calisthenics screens and the hold timer; no "known" exceptions left |
+| Docs | docs/calisthenics/USER-GUIDE.md, README (calisthenics, sharing), DEPLOY (release steps, checks) |
+| Tests | tests/cali/c10.a11y.test.ts |

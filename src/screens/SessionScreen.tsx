@@ -158,7 +158,7 @@ export function SessionScreen() {
         </div>
       </div>
 
-      <BodyMapSheet jointsOnTop={isCali} open={markPain} onClose={() => setMarkPain(false)} sessionId={session.id} />
+      <BodyMapSheet open={markPain} onClose={() => setMarkPain(false)} sessionId={session.id} />
       <SwapSheet cali={isCali} open={!!swapFor} onClose={() => setSwapFor(undefined)} entry={swapFor} sessionEntries={entries} onSwapped={() => setSwapFor(undefined)} />
       {isCali && <StepSwitchSheet request={stepFor} sessionEntries={entries} onClose={() => setStepFor(undefined)} onSwitched={() => setStepFor(undefined)} />}
       <ExerciseInfoSheet exercise={info} open={!!info} onClose={() => setInfo(undefined)} />

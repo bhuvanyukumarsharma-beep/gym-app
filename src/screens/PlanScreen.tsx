@@ -53,6 +53,7 @@ export function PlanScreen() {
     <div className="pb-10" data-day="full">
       <PageHeader
         title={plan.name}
+        wrap
         back="/"
         subtitle={[view.goal?.label, block].filter(Boolean).join(' · ')}
         right={<button onClick={() => setMenu(true)} aria-label="Plan options" className="grid size-12 place-items-center rounded-full"><IconMore /></button>}

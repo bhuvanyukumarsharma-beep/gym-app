@@ -83,3 +83,16 @@ export function holdTimerCues(before: HoldTimerView, after: HoldTimerView): Hold
   if (after.phase === 'done' && before.phase === 'running') cues.push('end');
   return cues;
 }
+
+/**
+ * What a screen reader says (C10): only when something changes (get ready, go, target reached, the time held), never every
+ * second. The big counter itself is not announced.
+ */
+export function holdTimerAnnouncement(view: Pick<HoldTimerView, 'phase' | 'reachedTarget' | 'heldS'>): string {
+  switch (view.phase) {
+    case 'countIn': return 'Count-in started';
+    case 'running': return view.reachedTarget ? 'Target reached' : 'Timer running';
+    case 'done': return `Stopped at ${view.heldS} ${view.heldS === 1 ? 'second' : 'seconds'}`;
+    default: return '';
+  }
+}

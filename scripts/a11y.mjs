@@ -209,6 +209,15 @@ for (const scheme of ['light', 'dark']) {
     await page.locator(ready).first().waitFor();
     await look('C7 ' + path);
   }
+  // C10: the calisthenics screens with a history behind them (SPEC 21): Home, a ladder, the skill tree, the plan, the test, the kit.
+  for (const [path, ready] of [
+    ['/', '[data-testid="next-up"]'], ['/cali/ladder/pull_up_ladder', '[data-testid="ladder-steps"]'], ['/cali/skills', '[data-testid="skill-tree"]'],
+    ['/cali/plan', '[data-testid="week-strip"]'], ['/cali/test', '[data-testid="intro-tests"]'], ['/settings/kit', 'h1'], ['/settings/calisthenics', 'h1'], ['/cali/gtg', 'h1'],
+  ]) {
+    await page.goto(prod + path);
+    await page.locator(ready).first().waitFor();
+    await look('C10 ' + path);
+  }
   // C8: an info sheet with a skill pose, the ladder chips and the words used.
   await page.goto(prod + '/cali/start/pull');
   await page.getByLabel('Search exercises').fill('Tuck Front Lever');
@@ -216,16 +225,31 @@ for (const scheme of ['light', 'dark']) {
   await page.getByTestId('cali-words').waitFor();
   await look('C8 info sheet');
   await page.keyboard.press('Escape');
+
+  // The hold timer: with reduced motion the ring is gone and only the numbers show; one live line says start, target and stop.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(prod + '/cali/start/core');
+  await page.getByLabel('Search exercises').fill('Hollow Body Hold');
+  await page.locator('li:has(button[aria-label="About Hollow Body Hold"]) button[aria-pressed]').first().click();
+  await page.getByRole('button', { name: /^Start workout/ }).click();
+  await page.waitForURL(/\/session\/[^/]+$/);
+  await page.getByRole('link', { name: /Hollow Body Hold/ }).first().click();
+  await page.getByTestId('open-hold-timer').click();
+  await page.getByTestId('hold-timer').waitFor();
+  await look('C10 hold timer');
+  if (await page.getByTestId('hold-ring').isVisible()) note(`${scheme} hold timer`, 'the moving ring still shows with reduced motion');
+  await page.getByTestId('hold-timer').getByRole('button', { name: 'Start' }).click();
+  const said = await page.getByTestId('hold-announce').textContent();
+  if (said !== 'Count-in started') note(`${scheme} hold timer`, `the live line says "${said}" at the start`);
+  if ((await page.locator('[data-testid="hold-timer"] [aria-live]').count()) !== 1) note(`${scheme} hold timer`, 'more than one live region in the hold timer');
+  await page.getByTestId('hold-timer').getByRole('button', { name: 'Stop' }).click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await ctx.close();
 }
 
 await browser.close();
-// The Front / Back buttons of Where you feel it are a gym component from before this check saw the page: listed, not failed.
-// So is the rep range editor in the info sheet (first scanned in C8): its number boxes sit between − and + in half a row.
-const known = (p) => /small tap target \d+x40: .*"(Front|Back)"$/.test(p) || /small tap target \d+x56: <input .*"(Lowest|Highest) \((reps|seconds)\)"$/.test(p);
 const all = [...new Set(problems)];
-const unique = all.filter((p) => !known(p));
-if (all.length > unique.length) console.log(`known (docs/PROGRESS.md): Front / Back are 40 px high and the rep range boxes are narrow, seen ${all.length - unique.length} times`);
+const unique = all;
 if (unique.length) {
   console.log(`${unique.length} accessibility problem(s):`);
   for (const p of unique) console.log(' - ' + p);

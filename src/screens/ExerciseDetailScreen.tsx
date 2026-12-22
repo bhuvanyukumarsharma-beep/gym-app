@@ -80,6 +80,7 @@ export function ExerciseDetailScreen() {
     <div className="pb-10" data-day={exercise.day}>
       <PageHeader
         title={exercise.name}
+        wrap={exercise.discipline === 'cali'}
         back={`/progress/exercises${kindQuery(kind)}`}
         subtitle={`${DAY_LABEL[exercise.day]} day`}
         right={<button onClick={() => setInfo(true)} aria-label={`About ${exercise.name}`} className="grid size-11 place-items-center rounded-full text-muted"><IconInfo /></button>}
@@ -100,7 +101,7 @@ export function ExerciseDetailScreen() {
             <h2 className="font-display text-[22px] font-bold">{mode === 'volume' ? 'Volume per session' : METRIC_TITLE[metric]}</h2>
             <div role="radiogroup" aria-label="Chart" className="flex gap-1 rounded-xl bg-raised p-1">
               {([['strength', metric === 'e1rm' ? 'Strength' : 'Best'], ['volume', 'Volume']] as const).map(([m, label]) => (
-                <button key={m} role="radio" aria-checked={mode === m} onClick={() => { setMode(m); setSelected(null); }} className={`h-10 rounded-lg px-3 text-[14px] font-semibold ${mode === m ? 'bg-btn text-on-btn' : 'text-muted'}`}>{label}</button>
+                <button key={m} role="radio" aria-checked={mode === m} onClick={() => { setMode(m); setSelected(null); }} className={`h-12 rounded-lg px-3 text-[14px] font-semibold ${mode === m ? 'bg-btn text-on-btn' : 'text-muted'}`}>{label}</button>
               ))}
             </div>
           </div>

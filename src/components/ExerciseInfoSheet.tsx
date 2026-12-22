@@ -114,7 +114,7 @@ export function ExerciseInfoSheet({ exercise: given, open, onClose: close }: Pro
             <h3 className="text-sm font-semibold text-muted">Where it works</h3>
             <div role="tablist" aria-label="View" className="flex gap-1 rounded-xl bg-raised p-1">
               {(['front', 'back'] as const).map((v) => (
-                <button key={v} role="tab" aria-selected={mapView === v} onClick={() => setMapView(v)} className={`h-10 rounded-lg px-4 text-[14px] font-semibold ${mapView === v ? 'bg-btn text-on-btn' : 'text-muted'}`}>{v === 'front' ? 'Front' : 'Back'}</button>
+                <button key={v} role="tab" aria-selected={mapView === v} onClick={() => setMapView(v)} className={`h-12 rounded-lg px-4 text-[14px] font-semibold ${mapView === v ? 'bg-btn text-on-btn' : 'text-muted'}`}>{v === 'front' ? 'Front' : 'Back'}</button>
               ))}
             </div>
           </div>

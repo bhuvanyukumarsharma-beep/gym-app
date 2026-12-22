@@ -25,7 +25,8 @@ export function RepRangeEditor({ exercise }: { exercise: Pick<Exercise, 'id' | '
   return (
     <section data-testid="rep-range" className="space-y-3">
       <h3 className="text-sm font-semibold text-muted">Rep range for targets {exercise.repRangeOverride && <span className="font-normal">(yours)</span>}</h3>
-      <div className="grid grid-cols-2 gap-3">
+      {/* One under the other: side by side, the number boxes were 41 px wide at 390 px. */}
+      <div className="grid gap-3">
         <NumberStepper label={`Lowest (${unit})`} value={min} step={1} integer max={200} onChange={setMin} />
         <NumberStepper label={`Highest (${unit})`} value={max} step={1} integer max={200} onChange={setMax} />
       </div>
