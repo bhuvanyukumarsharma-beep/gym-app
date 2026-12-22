@@ -38,7 +38,7 @@ Brief: `docs/prompts/CALISTHENICS-MASTER-PROMPT.md`. Spec and logic: `docs/calis
 | C6 | Progress, records, feed, weekly report and recap | Done | 2026-12-20 | 1235 |
 | C7 | Suggestion rules and safety | Done | 2026-12-21 | 1310 |
 | C8 | Drawings, info sheets and glossary | Done | 2026-12-22 | 1356 |
-| C9 | Coach for calisthenics and privacy for others | not started | | |
+| C9 | Coach for calisthenics and privacy for others | Done | 2026-12-22 | 1380 |
 | C10 | Polish, performance, docs and release | not started | | |
 
 ## Checklist
@@ -291,6 +291,16 @@ M5b:
 - [x] No new tables, settings or libraries
 - [x] Tests: `tests/cali/c8.drawings.test.ts` (29, CA-31), `c8.glossary.test.ts` (17); the seed check fails when an apparatus, pattern or pose has no drawing. Walkthrough: 605 checks in each theme (`scripts/walkthrough-c8.mjs`). Contact sheet: `npx tsx scripts/contact-sheet.tsx light cali`. The slow m4b, m8 and gym regression tests get 20 s each
 
+### C9 — Calisthenics: the Coach for calisthenics, and privacy for others
+- [x] Payload version 2: workouts can be `cali`, and in Calisthenics or Both mode a calisthenics block (plan, up to 8 ladders with step, standard, next step, progress and last 3 scores, latest test with changes, GTG and working sets this week) and the C findings. Gym mode: the same payload as before apart from the version number
+- [x] Custom calisthenics exercises are sent as "Custom exercise"; gym custom names as before
+- [x] Reply version 2 with the "skill" area; the function answers each payload in its own version, so phones that have not updated keep working, and the app refuses a reply in another version
+- [x] Version 2 instruction: talk in steps, move up only when ready, never skip foundations, deload week is lighter, never contradict a C finding
+- [x] Without a passcode: Settings → Coach says "AI review — private to the app owner. If you were given a passcode, enter it here.", the card never shows, and nothing is sent (CA-32)
+- [x] The Coach card on calisthenics Home too; "What gets sent" and the explanation mention the calisthenics data
+- [x] No new tables, kv keys, settings, libraries or requests
+- [x] Tests: `tests/cali/c9.coach.test.ts` (21: block, payload, schema, prompt and function), `c9.data.test.ts` (3, CA-33). Walkthrough: `scripts/walkthrough-c9.mjs` (fresh phone with every request recorded; owner phone restored from `scripts/c9-backups.ts`). `docs/COACH.md` and `docs/DEPLOY.md` say how to deploy the changed function
+
 ## Decisions log
 
 | Date | Decision | Reason |
@@ -539,6 +549,11 @@ M5b:
 | 2026-12-22 | An exercise in both sides (`cali` set, gym exercise too) shows the calisthenics drawing only when the training mode is Calisthenics or Both (`usesCaliDrawings`); the gym logger is unchanged | Approved in the C8 plan (B) |
 | 2026-12-22 | The RIR "?" sits with the other words in the calisthenics logger header, not in the RIR chip row | The extra button pushed the 4+ chip off the row at 360 px; RirChips is shared with the gym |
 | 2026-12-22 | Escape closes only the topmost sheet (`Sheet.tsx`) | A help sheet opens on top of the format sheet; one press closed both. Only matters when sheets are stacked |
+| 2026-12-22 | Custom calisthenics exercises go to the Coach as "Custom exercise"; gym custom names are sent as before | Approved in the C9 plan (1); the gym review stays as specific as it was |
+| 2026-12-22 | The Coach card also shows on calisthenics Home, in Calisthenics and Both mode | Approved in the C9 plan (2) |
+| 2026-12-22 | Version 2 sends calisthenics workouts with day `cali` instead of `other` | Approved in the C9 plan (3) |
+| 2026-12-22 | The on/off switch stays for everyone; without a passcode it reads "private to the app owner" and the passcode box shows while the Coach is off. The card needs the Coach on and a passcode | Hiding the switch would break the M11 order (turn on, then type the passcode); the card rule keeps it off other people's Home |
+| 2026-12-22 | The function answers in the payload's version (instruction, schema and check), and the app refuses a reply in another version | A phone that has not updated never gets a reply it cannot show; a half-updated server shows as "wrong shape" instead of a broken review |
 
 ## Known issues
 - Pain map in gym workouts (since M3): the muscle areas cover most joint dots. Wrists, shoulders, hips and the back of the elbows can hardly be tapped on the body; the List tab has them all. Calisthenics workouts have the fix (`jointsOnTop`); the gym side waits for an OK.
@@ -552,8 +567,8 @@ M5b:
 - Workout screen (since M1.5): tapping Finish in the instant before the sets load counts 0 sets and offers to discard the workout. The walkthrough waits for the sets; a fix touches the shared screen, so it waits for a milestone that may change it.
 - Settings → Exercises, rep range: the Lowest and Highest boxes are 41 px wide, under the 48 px rule (gym component, waits for an OK). `a11y.mjs` lists them without failing.
 - Calisthenics (C0): a pairs (superset) workout counts its sets fully for muscle volume, like straight sets. LOGIC 7.1 only halves circuit, EMOM, AMRAP and Tabata.
-- Calisthenics (C0): the Coach sends a calisthenics workout as day "other" until C9.
-- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's to 1,324 KB (352 KB gzipped) with C6's to 1,348 KB (362 KB gzipped) with C7's and to 1,376 KB (370 KB gzipped) with C8's drawings; the test screens could load on demand if it matters.
+- The Coach function changed in C9: until it is deployed again (`netlify deploy --prod`), reviews on the updated app say "The server did not accept the data".
+- The main bundle grew from 843 KB to 1,001 KB (263 KB gzipped) with the calisthenics seed, which is read at start like the gym seed, to 1,041 KB (274 KB gzipped) with C1a's screens, to 1,067 KB with C1b's, to 1,102 KB (293 KB gzipped) with C2a's, to 1,130 KB (300 KB gzipped) with C2b's (the ladder chart loads on its own) to 1,158 KB (307 KB gzipped) with C3a's, to 1,203 KB (320 KB gzipped) with C4a's to 1,247 KB (331 KB gzipped) with C4b's to 1,299 KB (345 KB gzipped) with C5's to 1,324 KB (352 KB gzipped) with C6's to 1,348 KB (362 KB gzipped) with C7's, to 1,376 KB (370 KB gzipped) with C8's drawings and to 1,381 KB with C9's; the test screens could load on demand if it matters.
 - Items that tie on the same date are ordered by random ids, so they can swap places between runs: the Progress exercise list, feed lines, and the joints named in the swap sheet ("neck and right knee" or "right knee and neck"). This existed before calisthenics. The walkthrough screenshots show it.
 - The Coach has only been tested against mocks: the fake Gemini answers in the Interactions response shape read from Google's docs (`steps[].content[].text`). The first real review on the phone is the real test. If Google's answer shape differs, the function answers `bad_reply` and nothing breaks; the fix is in `outputText` in `netlify/lib/gemini.ts`.
 - Whether Google sends a safety block as an HTTP error or inside `errors[]` is not stated in its docs; both are handled as `blocked`.

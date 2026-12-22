@@ -92,7 +92,13 @@ The build writes the file addresses, the service worker, the install manifest (`
 `localhost`, the Wi-Fi address and the https address each have their own empty database. Before switching address: **Settings → Save a backup** on the old one, then **Restore from a backup** on the new one. Keep a backup file in Drive or email every few weeks; it is the only copy if the phone is lost. Photos are never in the backup file; **Settings → Photos** saves them as a separate zip. The Coach passcode is never in the backup either: type it again on a new phone.
 
 ## 6. Updating
-`netlify deploy --prod` (or, without the Coach, build and upload `dist` again). Data is not touched. Installed copies show **New version ready** on Home on the next open; tap it to update. Schema changes always use a new database version with an upgrade, so older data opens in newer builds.
+`netlify deploy --prod` (or, without the Coach, build and upload `dist` again). Data is not touched.
+
+**After calisthenics C9 (the Coach learned calisthenics): the function changed, so deploy the app and the function together, to the same site.**
+```powershell
+netlify deploy --prod    # builds first (netlify.toml), then publishes the app and the new function
+```
+Until you do, a phone with the new app gets "The server did not accept the data. Update the app and try again." from the old function (it only knows payload version 1). The new function still answers phones that have not updated yet, in their version. After the deploy: Settings → Coach → Test connection → "Connected", then Get today's review. Your passcode and key do not change. Installed copies show **New version ready** on Home on the next open; tap it to update. Schema changes always use a new database version with an upgrade, so older data opens in newer builds.
 
 ## 7. Checks before you publish
 | Check | Command |

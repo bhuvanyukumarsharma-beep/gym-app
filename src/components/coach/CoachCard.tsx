@@ -36,7 +36,7 @@ export function outcomeText(o: ReviewOutcome | null): string | null {
   }
 }
 
-/** Home: today's headline and one improvement, or a one-tap "Get today's review". Only when the Coach is on. */
+/** Home (gym and calisthenics): today's headline and one improvement, or a one-tap "Get today's review". Only when the Coach is on and has a passcode. */
 export function CoachCard() {
   const state = useCoachState();
   const loading = useCoach((s) => s.loading);
@@ -45,7 +45,8 @@ export function CoachCard() {
   const inputs = useProgressInputs();
   // Leaving Home cancels a request started from here; it never holds anything else up.
   useEffect(() => () => useCoach.getState().cancel('home'), []);
-  if (!state?.enabled) return null;
+  // Owner-only (C9): without a passcode on this phone the card never shows, even if the Coach was turned on.
+  if (!state?.enabled || !state.passcode) return null;
   const today = isoDateLocal(new Date());
   const latest = state.latest?.date === today ? state.latest : null;
   const message = outcomeText(outcome);

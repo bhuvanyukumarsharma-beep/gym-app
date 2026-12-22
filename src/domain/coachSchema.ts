@@ -2,12 +2,16 @@
 // Pure and self-contained (no imports from the app), because the Netlify function imports this file too:
 // the function and the app check the same rules with the same code.
 
-export const COACH_SCHEMA_VERSION = 1;
+/** The version the app sends (C9: 2, with calisthenics). The function still accepts 1 from phones that have not updated yet. */
+export const COACH_SCHEMA_VERSION = 2;
+export type CoachSchemaVersion = 1 | 2;
+export const COACH_SCHEMA_VERSIONS: readonly CoachSchemaVersion[] = [1, 2];
 
 export type CoachIsoDate = string; // YYYY-MM-DD, never a time
 export type CoachWeekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 export type CoachGoal = 'gain' | 'lose' | 'maintain' | 'unspecified';
-export type CoachDay = 'push' | 'pull' | 'legs' | 'other';
+/** 'cali' only from version 2; version 1 sent calisthenics workouts as 'other'. */
+export type CoachDay = 'push' | 'pull' | 'legs' | 'other' | 'cali';
 export type CoachSetType = 'warmup' | 'drop' | 'failure';
 export type CoachPainType = 'strain' | 'joint' | 'tingling';
 
@@ -37,8 +41,53 @@ export interface CoachLift {
   prInLast14Days: boolean;
 }
 
+/** One ladder you trained in the last 28 days (C9). Names come from the seed; a custom exercise is "Custom exercise". */
+export interface CoachCaliLadder {
+  name: string;
+  step: string;
+  /** 1-based, of `steps`. */
+  stepNumber: number;
+  steps: number;
+  /** The standard that moves you up from this step: `sets` clean sets of `value` reps or seconds, in `sessions` of the last 3 workouts. */
+  standard: { sets: number; value: number; unit: 'reps' | 's'; sessions: number; perSide: boolean };
+  /** The step after this one, or null at the top. */
+  nextStep: string | null;
+  /** 0–100: how far you are towards the standard. */
+  progressPct: number;
+  readyToMoveUp: boolean;
+  stalled: boolean;
+  /** Session scores on this step, newest first, at most 3 (the standard's value is what counts as done). */
+  lastScores: number[];
+  lastTrained: CoachIsoDate;
+}
+
+export type CoachCaliArea = 'push' | 'pull' | 'legs' | 'core' | 'skills';
+
+/** The calisthenics part of the payload (C9). Only sent in Calisthenics or Both mode. */
+export interface CoachCali {
+  trainingMode: 'cali' | 'both';
+  plan: null | {
+    template: string;
+    block: number;
+    /** Week of the block (4 is the deload and retest week; over 4 when the block has ended). */
+    week: number;
+    deload: boolean;
+    workoutsThisWeek: number;
+    plannedPerWeek: number;
+  };
+  ladders: CoachCaliLadder[];
+  latestTest: null | {
+    date: CoachIsoDate;
+    /** Levels 1–5 from the test; `change` against the test before, null when there was none. */
+    areas: { area: CoachCaliArea; level: number; change: number | null }[];
+  };
+  gtgThisWeek: { sets: number; reps: number; seconds: number };
+  /** Working sets in calisthenics workouts this week (not GTG and not level tests). */
+  workingSetsThisWeek: number;
+}
+
 export interface CoachPayload {
-  schemaVersion: 1;
+  schemaVersion: CoachSchemaVersion;
   today: CoachIsoDate;
   weekday: CoachWeekday;
   goal: CoachGoal;
@@ -51,10 +100,15 @@ export interface CoachPayload {
   pain: { kind: 'muscle' | 'joint'; location: string; side: 'l' | 'r' | 'both' | null; severity: 1 | 2 | 3; type: CoachPainType | null; date: CoachIsoDate }[];
   ruleSuggestions: { ruleId: string; title: string; reason: string }[];
   limits: { sessionsInLast28Days: number; sessionsTotal: number; daysIntoWeek: number; setsTruncated: boolean; painTruncated: boolean };
+  /** Version 2 only, and only in Calisthenics or Both mode. */
+  cali?: CoachCali;
 }
 
-export const COACH_AREAS = ['load', 'volume', 'balance', 'recovery', 'form', 'consistency', 'bodyweight'] as const;
+/** Version 1 areas; version 2 adds 'skill'. */
+export const COACH_AREAS_V1 = ['load', 'volume', 'balance', 'recovery', 'form', 'consistency', 'bodyweight'] as const;
+export const COACH_AREAS = [...COACH_AREAS_V1, 'skill'] as const;
 export type CoachArea = (typeof COACH_AREAS)[number];
+export const areasFor = (v: CoachSchemaVersion): readonly CoachArea[] => (v === 1 ? COACH_AREAS_V1 : COACH_AREAS);
 
 export interface CoachImprovement {
   title: string;
@@ -64,7 +118,8 @@ export interface CoachImprovement {
 }
 
 export interface CoachReply {
-  schemaVersion: 1;
+  /** The same version as the payload it answers. The app shows both. */
+  schemaVersion: CoachSchemaVersion;
   headline: string;
   summary: string;
   wins: string[];
@@ -87,6 +142,9 @@ export const PAYLOAD_CAPS = {
   ruleText: 200,
   exercises: 30,
   marksPerExercise: 46,
+  ladders: 8,
+  ladderScores: 3,
+  testAreas: 5,
 } as const;
 
 /** Reply limits (characters and list sizes), from the M11 brief. */
@@ -138,7 +196,9 @@ function list(v: unknown, max: number, where: string, min = 0): unknown[] {
 
 const WEEKDAYS: readonly CoachWeekday[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const GOALS: readonly CoachGoal[] = ['gain', 'lose', 'maintain', 'unspecified'];
-const DAYS: readonly CoachDay[] = ['push', 'pull', 'legs', 'other'];
+const DAYS_V1: readonly CoachDay[] = ['push', 'pull', 'legs', 'other'];
+const DAYS_V2: readonly CoachDay[] = [...DAYS_V1, 'cali'];
+const CALI_AREAS: readonly CoachCaliArea[] = ['push', 'pull', 'legs', 'core', 'skills'];
 const SET_TYPES: readonly CoachSetType[] = ['warmup', 'drop', 'failure'];
 const PAIN_TYPES: readonly CoachPainType[] = ['strain', 'joint', 'tingling'];
 const KG_MAX = 1000;
@@ -161,8 +221,10 @@ function checkPainType(v: unknown): boolean {
 
 function checkPayload(p: unknown): asserts p is CoachPayload {
   need(isObj(p), 'payload must be an object');
-  keys(p, ['schemaVersion', 'today', 'weekday', 'goal', 'bodyweight', 'lastSession', 'last14Days', 'lifts', 'weeklySets', 'heatmap', 'pain', 'ruleSuggestions', 'limits']);
-  need(p.schemaVersion === COACH_SCHEMA_VERSION, 'payload.schemaVersion must be 1');
+  need(p.schemaVersion === 1 || p.schemaVersion === 2, 'payload.schemaVersion must be 1 or 2');
+  const v2 = p.schemaVersion === 2;
+  keys(p, ['schemaVersion', 'today', 'weekday', 'goal', 'bodyweight', 'lastSession', 'last14Days', 'lifts', 'weeklySets', 'heatmap', 'pain', 'ruleSuggestions', 'limits'], v2 ? ['cali'] : []);
+  const DAYS = v2 ? DAYS_V2 : DAYS_V1;
   need(isDate(p.today), 'payload.today must be a date');
   need(oneOf(p.weekday, WEEKDAYS), 'payload.weekday is not valid');
   need(oneOf(p.goal, GOALS), 'payload.goal is not valid');
@@ -260,7 +322,7 @@ function checkPayload(p: unknown): asserts p is CoachPayload {
     const w = `payload.ruleSuggestions[${i}]`;
     need(isObj(r), `${w} must be an object`);
     keys(r, ['ruleId', 'title', 'reason'], [], w);
-    need(typeof r.ruleId === 'string' && /^[A-Z]\d$/.test(r.ruleId), `${w}.ruleId is not valid`);
+    need(typeof r.ruleId === 'string' && /^[A-Z]\d{1,2}$/.test(r.ruleId), `${w}.ruleId is not valid`);
     need(isText(r.title, PAYLOAD_CAPS.ruleText) && isText(r.reason, PAYLOAD_CAPS.ruleText, 0), `${w} text is not valid`);
   });
 
@@ -269,6 +331,56 @@ function checkPayload(p: unknown): asserts p is CoachPayload {
   keys(lim, ['sessionsInLast28Days', 'sessionsTotal', 'daysIntoWeek', 'setsTruncated', 'painTruncated'], [], 'payload.limits');
   need(isInt(lim.sessionsInLast28Days, 0, 200) && isInt(lim.sessionsTotal, 0, 100_000) && isInt(lim.daysIntoWeek, 1, 7), 'payload.limits has a number out of range');
   need(typeof lim.setsTruncated === 'boolean' && typeof lim.painTruncated === 'boolean', 'payload.limits flags must be true or false');
+
+  if ('cali' in p) checkCali(p.cali);
+}
+
+const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
+
+function checkCali(c: unknown): void {
+  const w = 'payload.cali';
+  need(isObj(c), `${w} must be an object`);
+  keys(c, ['trainingMode', 'plan', 'ladders', 'latestTest', 'gtgThisWeek', 'workingSetsThisWeek'], [], w);
+  need(c.trainingMode === 'cali' || c.trainingMode === 'both', `${w}.trainingMode is not valid`);
+  if (c.plan !== null) {
+    const pl = c.plan;
+    need(isObj(pl), `${w}.plan must be an object or null`);
+    keys(pl, ['template', 'block', 'week', 'deload', 'workoutsThisWeek', 'plannedPerWeek'], [], `${w}.plan`);
+    need(isText(pl.template, PAYLOAD_CAPS.name), `${w}.plan.template is not valid`);
+    need(isInt(pl.block, 1, 1000) && isInt(pl.week, 1, 1000) && isBool(pl.deload), `${w}.plan block or week is not valid`);
+    need(isInt(pl.workoutsThisWeek, 0, 50) && isInt(pl.plannedPerWeek, 1, 7), `${w}.plan has a number out of range`);
+  }
+  list(c.ladders, PAYLOAD_CAPS.ladders, `${w}.ladders`).forEach((l, i) => {
+    const ww = `${w}.ladders[${i}]`;
+    need(isObj(l), `${ww} must be an object`);
+    keys(l, ['name', 'step', 'stepNumber', 'steps', 'standard', 'nextStep', 'progressPct', 'readyToMoveUp', 'stalled', 'lastScores', 'lastTrained'], [], ww);
+    need(isText(l.name, PAYLOAD_CAPS.name) && isText(l.step, PAYLOAD_CAPS.name), `${ww} name or step is not valid`);
+    need(l.nextStep === null || isText(l.nextStep, PAYLOAD_CAPS.name), `${ww}.nextStep is not valid`);
+    need(isInt(l.steps, 1, 50) && isInt(l.stepNumber, 1, l.steps as number), `${ww} step number is not valid`);
+    need(isInt(l.progressPct, 0, 100) && isBool(l.readyToMoveUp) && isBool(l.stalled) && isDate(l.lastTrained), `${ww} is not valid`);
+    const st = l.standard;
+    need(isObj(st), `${ww}.standard must be an object`);
+    keys(st, ['sets', 'value', 'unit', 'sessions', 'perSide'], [], `${ww}.standard`);
+    need(isInt(st.sets, 1, 20) && isNum(st.value, 1, 3600) && (st.unit === 'reps' || st.unit === 's') && isInt(st.sessions, 1, 10) && isBool(st.perSide), `${ww}.standard is not valid`);
+    list(l.lastScores, PAYLOAD_CAPS.ladderScores, `${ww}.lastScores`).forEach((x) => need(isNum(x, 0, 3600), `${ww}.lastScores has a number out of range`));
+  });
+  if (c.latestTest !== null) {
+    const t = c.latestTest;
+    need(isObj(t), `${w}.latestTest must be an object or null`);
+    keys(t, ['date', 'areas'], [], `${w}.latestTest`);
+    need(isDate(t.date), `${w}.latestTest.date must be a date`);
+    list(t.areas, PAYLOAD_CAPS.testAreas, `${w}.latestTest.areas`).forEach((a, i) => {
+      const ww = `${w}.latestTest.areas[${i}]`;
+      need(isObj(a), `${ww} must be an object`);
+      keys(a, ['area', 'level', 'change'], [], ww);
+      need(oneOf(a.area, CALI_AREAS) && isInt(a.level, 1, 5) && (a.change === null || isInt(a.change, -4, 4)), `${ww} is not valid`);
+    });
+  }
+  const g = c.gtgThisWeek;
+  need(isObj(g), `${w}.gtgThisWeek must be an object`);
+  keys(g, ['sets', 'reps', 'seconds'], [], `${w}.gtgThisWeek`);
+  need(isInt(g.sets, 0, 1000) && isInt(g.reps, 0, 100_000) && isInt(g.seconds, 0, 1_000_000), `${w}.gtgThisWeek has a number out of range`);
+  need(isInt(c.workingSetsThisWeek, 0, 2000), `${w}.workingSetsThisWeek is out of range`);
 }
 
 /** Checks a payload. Used by the app before sending and by the function before anything reaches Gemini. */
@@ -285,7 +397,8 @@ export function validatePayload(raw: unknown): Check<CoachPayload> {
 function checkReply(r: unknown): asserts r is CoachReply {
   need(isObj(r), 'reply must be an object');
   keys(r, ['schemaVersion', 'headline', 'summary', 'wins', 'improvements', 'watchOut', 'dataNote'], [], 'reply');
-  need(r.schemaVersion === COACH_SCHEMA_VERSION, 'reply.schemaVersion must be 1');
+  need(r.schemaVersion === 1 || r.schemaVersion === 2, 'reply.schemaVersion must be 1 or 2');
+  const areas = areasFor(r.schemaVersion);
   need(isText(r.headline, REPLY_LIMITS.headline), `reply.headline must be 1 to ${REPLY_LIMITS.headline} characters`);
   need(isText(r.summary, REPLY_LIMITS.summary), `reply.summary must be 1 to ${REPLY_LIMITS.summary} characters`);
   list(r.wins, REPLY_LIMITS.wins, 'reply.wins').forEach((w, i) => need(isText(w, REPLY_LIMITS.win), `reply.wins[${i}] must be 1 to ${REPLY_LIMITS.win} characters`));
@@ -296,16 +409,20 @@ function checkReply(r: unknown): asserts r is CoachReply {
     need(isText(m.title, REPLY_LIMITS.title), `${w}.title must be 1 to ${REPLY_LIMITS.title} characters`);
     need(isText(m.why, REPLY_LIMITS.why), `${w}.why must be 1 to ${REPLY_LIMITS.why} characters`);
     need(isText(m.action, REPLY_LIMITS.action), `${w}.action must be 1 to ${REPLY_LIMITS.action} characters`);
-    need(oneOf(m.area, COACH_AREAS), `${w}.area is not valid`);
+    need(oneOf(m.area, areas), `${w}.area is not valid`);
   });
   need(r.watchOut === null || isText(r.watchOut, REPLY_LIMITS.watchOut), `reply.watchOut must be null or 1 to ${REPLY_LIMITS.watchOut} characters`);
   need(r.dataNote === null || isText(r.dataNote, REPLY_LIMITS.dataNote), `reply.dataNote must be null or 1 to ${REPLY_LIMITS.dataNote} characters`);
 }
 
-/** Checks a reply. Used by the function on Gemini's output and again by the app on what the function returns. */
-export function validateReply(raw: unknown): Check<CoachReply> {
+/**
+ * Checks a reply. Used by the function on Gemini's output and again by the app on what the function returns. With `version`,
+ * the reply must also be that version (the function asks for the payload's version).
+ */
+export function validateReply(raw: unknown, version?: CoachSchemaVersion): Check<CoachReply> {
   try {
     checkReply(raw);
+    if (version != null && raw.schemaVersion !== version) return { ok: false, reason: `reply.schemaVersion must be ${version}` };
     return { ok: true, value: raw };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, reason: e.message };
@@ -313,11 +430,11 @@ export function validateReply(raw: unknown): Check<CoachReply> {
   }
 }
 
-/** The JSON schema Gemini is asked to answer in. Length limits are also checked by `validateReply`, because the model may ignore them. */
-export const REPLY_JSON_SCHEMA = {
+/** The JSON schema Gemini is asked to answer in, for a payload's version. Length limits are also checked by `validateReply`, because the model may ignore them. */
+export const replyJsonSchema = (version: CoachSchemaVersion) => ({
   type: 'object',
   properties: {
-    schemaVersion: { type: 'integer', enum: [1] },
+    schemaVersion: { type: 'integer', enum: [version] },
     headline: { type: 'string', description: `Plain, specific, at most ${REPLY_LIMITS.headline} characters.` },
     summary: { type: 'string', description: `At most ${REPLY_LIMITS.summary} characters.` },
     wins: { type: 'array', maxItems: REPLY_LIMITS.wins, items: { type: 'string', description: `At most ${REPLY_LIMITS.win} characters.` } },
@@ -331,7 +448,7 @@ export const REPLY_JSON_SCHEMA = {
           title: { type: 'string', description: `At most ${REPLY_LIMITS.title} characters.` },
           why: { type: 'string', description: `At most ${REPLY_LIMITS.why} characters. Cite a number or fact from the data.` },
           action: { type: 'string', description: `At most ${REPLY_LIMITS.action} characters. One thing to do next session.` },
-          area: { type: 'string', enum: [...COACH_AREAS] },
+          area: { type: 'string', enum: [...areasFor(version)] },
         },
         required: ['title', 'why', 'action', 'area'],
         additionalProperties: false,
@@ -342,7 +459,9 @@ export const REPLY_JSON_SCHEMA = {
   },
   required: ['schemaVersion', 'headline', 'summary', 'wins', 'improvements', 'watchOut', 'dataNote'],
   additionalProperties: false,
-} as const;
+});
+/** The schema for the version the app sends. */
+export const REPLY_JSON_SCHEMA = replyJsonSchema(COACH_SCHEMA_VERSION);
 
 /** The tiny request "Test connection" sends. The function checks its settings, the passcode and the counter store, and never calls Gemini. */
 export const PING_BODY = { ping: true } as const;

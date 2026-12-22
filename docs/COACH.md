@@ -1,4 +1,4 @@
-# The Coach (M11): daily AI review
+# The Coach (M11, calisthenics in C9): daily AI review
 
 An optional review of your training written by Google's Gemini. It sits on top of the app's own rule-based suggestions and never replaces them, never edits your data, and never overrides a pain or safety rule. It is **off by default**: nothing is sent until you turn it on in Settings → Coach and ask for a review.
 
@@ -14,7 +14,7 @@ Phone app (PWA)  --POST /.netlify/functions/coach-->  Netlify Function  --HTTPS-
 | --- | --- |
 | Summary builder (pure) | `src/domain/coach.ts` (`buildCoachPayload`, cache rules, messages) |
 | Payload and reply types, both validators, the reply JSON schema | `src/domain/coachSchema.ts` (imported by the app **and** the function, so they check the same rules) |
-| Server instructions to Gemini | `src/domain/coachPrompt.ts` (sent by the function only) |
+| Server instructions to Gemini | `src/domain/coachPrompt.ts` (`coachInstruction(version)`; version 2 adds calisthenics: talk in steps, move up only when ready, never skip foundations, never contradict a C finding) |
 | The only network code in the app | `src/data/coachClient.ts` |
 | Request rules (off, passcode, thin data, once a day, one at a time, cancel) | `src/state/coach.ts` |
 | Server function | `netlify/functions/coach.mts`, `netlify/lib/coachHandler.ts`, `netlify/lib/gemini.ts`, `netlify/lib/limit.ts` |
@@ -28,7 +28,7 @@ Text only, built on the phone. Open **Settings → Coach → What gets sent** to
 
 ```ts
 interface CoachPayload {
-  schemaVersion: 1;
+  schemaVersion: 2;             // 1 is still accepted from phones that have not updated (no `cali`, no 'cali' day)
   today: string;                // YYYY-MM-DD
   weekday: 'Mon' | … | 'Sun';
   goal: 'gain' | 'lose' | 'maintain' | 'unspecified';
@@ -43,8 +43,19 @@ interface CoachPayload {
   pain: { kind; location; side; severity; type; date }[];    // last 14 days, newest first
   ruleSuggestions: { ruleId; title; reason }[];              // the app's own findings, so the Coach does not contradict them
   limits: { sessionsInLast28Days; sessionsTotal; daysIntoWeek; setsTruncated; painTruncated };
+  cali?: {                                                   // version 2, only in Calisthenics or Both mode (C9)
+    trainingMode: 'cali' | 'both';
+    plan: null | { template; block; week; deload; workoutsThisWeek; plannedPerWeek };
+    ladders: { name; step; stepNumber; steps; standard: { sets; value; unit: 'reps' | 's'; sessions; perSide };
+               nextStep; progressPct; readyToMoveUp; stalled; lastScores /* newest first, ≤ 3 */; lastTrained }[]; // ≤ 8, trained in 28 days
+    latestTest: null | { date; areas: { area: 'push' | 'pull' | 'legs' | 'core' | 'skills'; level: 1–5; change: number | null }[] };
+    gtgThisWeek: { sets; reps; seconds };
+    workingSetsThisWeek: number;
+  };
 }
 ```
+
+Calisthenics (C9): a calisthenics workout's `day` is `'cali'`. Exercise names are seed names; an exercise you made yourself in calisthenics is sent as "Custom exercise" (your own gym exercises keep their names, as before). In Calisthenics or Both mode the app's calisthenics findings (C1–C12) are in `ruleSuggestions` too; in Gym mode the payload has no calisthenics at all. The block is built by `src/domain/cali/coachBlock.ts`.
 
 Caps, always cut the same way: 60 sets in the last workout (cut from the end), 6 main lifts (compound first, most done in 56 days), 14 pain marks (newest kept), 10 rule findings (most important kept). With fewer than 3 workouts in the last 28 days the app does not call the server and says "Log a few more workouts first."
 
@@ -52,12 +63,12 @@ Caps, always cut the same way: 60 sets in the last workout (cut from the end), 6
 
 ```ts
 interface CoachReply {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;        // the payload's version: the function asks Gemini for that version, and the app refuses any other
   headline: string;            // ≤ 90 characters
   summary: string;             // ≤ 400
   wins: string[];              // 0 to 3, each ≤ 120
   improvements: { title: string /* ≤ 60 */; why: string /* ≤ 200, cites a number or fact */; action: string /* ≤ 160 */;
-                  area: 'load' | 'volume' | 'balance' | 'recovery' | 'form' | 'consistency' | 'bodyweight' }[]; // 1 to 4
+                  area: 'load' | 'volume' | 'balance' | 'recovery' | 'form' | 'consistency' | 'bodyweight' | 'skill' }[]; // 1 to 4; 'skill' in version 2 only
   watchOut: string | null;     // ≤ 160
   dataNote: string | null;     // ≤ 120
 }
@@ -116,3 +127,9 @@ This app is set up for the **free tier only**: do not link a billing account to 
 | `coach.history` | the last 14 reviews (date and reply) | yes |
 
 Settings → Coach → **Delete Coach history** removes `coach.latest` and `coach.history`.
+
+## Other people (C9)
+
+Anyone can install the app, but the Coach is the owner's. With no passcode on the phone, Settings → Coach reads "AI review — private to the app owner. If you were given a passcode, enter it here." The Coach card never shows on either Home without a passcode, and asking for a review on `/coach` stops at "Add the passcode" before anything is sent. The walkthrough (`scripts/walkthrough-c9.mjs`) records every request on a fresh phone through the welcome flow, a plan workout and the level test, and checks there are none to the function or to any other site (CA-32).
+
+Deploying after C9: the function changed, so run `netlify deploy --prod` (see `docs/DEPLOY.md` section 6).

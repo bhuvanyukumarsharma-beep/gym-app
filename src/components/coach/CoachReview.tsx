@@ -10,6 +10,7 @@ export const AREA_LABEL: Record<CoachArea, string> = {
   form: 'Form',
   consistency: 'Consistency',
   bodyweight: 'Body weight',
+  skill: 'Skills',
 };
 
 export const COACH_DISCLAIMER = 'AI-written from your logged data. Not medical advice.';

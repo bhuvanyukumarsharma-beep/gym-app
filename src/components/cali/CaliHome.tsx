@@ -6,6 +6,7 @@ import { InstallCard, UpdateCard } from '@/components/PwaCards';
 import { SuggestionCard } from '@/components/SuggestionCard';
 import { WeighInSheet } from '@/components/WeighInSheet';
 import { ModeSwitch } from './ModeSwitch';
+import { CoachCard } from '@/components/coach/CoachCard';
 import { GtgCard } from './GtgCard';
 import { LaddersStrip } from './LaddersStrip';
 import { MakePlanCard, NextUpCard } from './NextUpCard';
@@ -105,6 +106,8 @@ export function CaliHome({ both }: { both: boolean }) {
       )}
 
       <LaddersStrip hasHistory={caliRows.length > 0} />
+      {/* The owner's daily AI review, as on gym Home (C9). Never shows without a passcode. */}
+      <CoachCard />
       <GtgCard today={today} />
 
       {rows.length > 0 && <div className="mt-5"><ThisWeekCard kind="cali" /></div>}

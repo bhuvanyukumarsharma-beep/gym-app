@@ -118,7 +118,7 @@ export function suggestion(id: string, over: Partial<Suggestion> = {}): Suggesti
 }
 
 export const VALID_REPLY: CoachReply = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   headline: 'Bench press is moving: 62.5 kg × 10 on Monday',
   summary: 'Three weeks of steady push, pull and legs. Bench went from 60 kg to 62.5 kg for 10. Legs got two sessions in 14 days.',
   wins: ['Bench press 62.5 kg × 10, up from 8 reps on 5 November.'],

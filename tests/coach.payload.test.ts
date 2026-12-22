@@ -9,7 +9,7 @@ const json = (x: unknown) => JSON.stringify(x);
 describe('buildCoachPayload', () => {
   it('has the versioned shape and passes its own validator', () => {
     const p = buildCoachPayload(history(PPL), TODAY);
-    expect(p.schemaVersion).toBe(1);
+    expect(p.schemaVersion).toBe(2);
     expect(p.today).toBe(TODAY);
     expect(p.weekday).toBe('Wed');
     expect(p.goal).toBe('gain');

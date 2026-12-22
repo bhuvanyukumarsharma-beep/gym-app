@@ -9,9 +9,10 @@ import {
   COACH_HISTORY_DAYS, COACH_LIFT_SESSIONS, COACH_LIFT_WINDOW_DAYS, COACH_MAX_LIFTS, COACH_MAX_PAIN, COACH_MAX_RULES, COACH_MAX_SETS,
   COACH_MIN_SESSIONS_28D, COACH_RECENT_DAYS, COACH_REFRESHES_PER_DAY,
 } from './constants';
-import { PAYLOAD_CAPS, type CoachDay, type CoachExercise, type CoachLift, type CoachPayload, type CoachReply, type CoachSet, type CoachWeekday } from './coachSchema';
+import { buildCaliCoachBlock, coachExerciseName, type CaliCoachInput } from './cali/coachBlock';
+import { COACH_SCHEMA_VERSION, PAYLOAD_CAPS, type CoachDay, type CoachExercise, type CoachLift, type CoachPayload, type CoachReply, type CoachSet, type CoachWeekday } from './coachSchema';
 import type { Goal } from './profile';
-import type { BodyLog, EntryStat, Exercise, FeltMark, IsoDate, MuscleRegion, PainMark, SessionDay, SetRow, Suggestion } from '@/types';
+import type { BodyLog, EntryStat, Exercise, FeltMark, IsoDate, MuscleRegion, PainMark, SessionDay, SetRow, Suggestion, TrainingMode } from '@/types';
 
 /** What the payload is built from. The repo reads it; only the fields listed here are ever looked at. */
 export interface CoachInput {
@@ -24,11 +25,16 @@ export interface CoachInput {
   felt: readonly FeltMark[];
   pain: readonly PainMark[];
   logs: readonly Pick<BodyLog, 'date' | 'weightKg'>[];
-  exercises: ReadonlyMap<string, Pick<Exercise, 'name' | 'primary' | 'secondary' | 'category'>>;
+  /** `source` and `discipline` only decide whether a name is sent: a custom calisthenics exercise goes as "Custom exercise". */
+  exercises: ReadonlyMap<string, Pick<Exercise, 'name' | 'primary' | 'secondary' | 'category'> & Partial<Pick<Exercise, 'source' | 'discipline'>>>;
   regions: readonly MuscleRegion[];
   goal: Goal | null;
   suggestions: readonly Suggestion[];
   personal?: PersonalWeights;
+  /** Missing = gym. In Calisthenics or Both mode the payload gains the calisthenics block and the C findings (C9). */
+  mode?: TrainingMode;
+  /** What the calisthenics block is built from; only read outside Gym mode. */
+  cali?: Omit<CaliCoachInput, 'mode'> | null;
 }
 
 const WEEKDAYS: CoachWeekday[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -37,8 +43,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const cut = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`);
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The Coach's day names. A calisthenics workout is sent as 'other' until the Coach learns calisthenics (C9). */
-const coachDay = (d: SessionDay): CoachDay => (d === 'cali' ? 'other' : d);
+/** The Coach's day names; a calisthenics workout is 'cali' (version 2). */
+const coachDay = (d: SessionDay): CoachDay => d;
 
 export function weekdayOf(date: IsoDate): CoachWeekday {
   return WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
@@ -74,7 +80,8 @@ export function buildCoachPayload(input: CoachInput, today: IsoDate): CoachPaylo
   const entryById = new Map(entries.map((e) => [e.id, e]));
   const stats = input.stats.filter((s) => entryById.has(s.entryId) && s.date <= today);
   const statByEntry = new Map(stats.map((s) => [s.entryId, s]));
-  const nameOf = (id: string) => cut(input.exercises.get(id)?.name?.trim() || 'Exercise', PAYLOAD_CAPS.name);
+  const nameOf = (id: string) => coachExerciseName(input.exercises.get(id));
+  const mode: TrainingMode = input.mode ?? 'gym';
   const recentFrom = addDays(today, -(COACH_RECENT_DAYS - 1));
 
   // ---- last session ----
@@ -181,8 +188,8 @@ export function buildCoachPayload(input: CoachInput, today: IsoDate): CoachPaylo
 
   // ---- rule findings, most important first ----
   const ruleSuggestions = input.suggestions
-    // Calisthenics cards join with the calisthenics part of the review (C9).
-    .filter((s) => !isSnoozed(s, today) && !isCaliRule(s.ruleId))
+    // Calisthenics cards (C1–C12) only show in Calisthenics and Both mode, so only then are they sent.
+    .filter((s) => !isSnoozed(s, today) && (mode !== 'gym' || !isCaliRule(s.ruleId)))
     .sort((a, b) => a.priority - b.priority || cmp(b.createdAt, a.createdAt) || cmp(a.id, b.id))
     .slice(0, COACH_MAX_RULES)
     .map((s) => ({
@@ -200,8 +207,9 @@ export function buildCoachPayload(input: CoachInput, today: IsoDate): CoachPaylo
   const avg = bodyweightOn(today, input.logs);
 
   const from28 = addDays(today, -27);
+  const cali = mode !== 'gym' && input.cali ? buildCaliCoachBlock({ ...input.cali, mode }, today) : null;
   return {
-    schemaVersion: 1,
+    schemaVersion: COACH_SCHEMA_VERSION,
     today,
     weekday: weekdayOf(today),
     goal: input.goal ?? 'unspecified',
@@ -220,6 +228,7 @@ export function buildCoachPayload(input: CoachInput, today: IsoDate): CoachPaylo
       setsTruncated,
       painTruncated: recentPain.length > COACH_MAX_PAIN,
     },
+    ...(cali ? { cali } : {}),
   };
 }
 

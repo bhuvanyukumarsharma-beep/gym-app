@@ -34,7 +34,7 @@ export async function runReview({ repo, send, now, mode, signal }: RunDeps): Pro
   const decision = decideRequest(state.latest, today, mode);
   if (!decision.call) return { kind: decision.reason, latest: state.latest as CoachLatest };
   if (!state.passcode) return { kind: 'no_passcode' };
-  const payload = buildCoachPayload(await repo.coachPayloadInputs(), today);
+  const payload = buildCoachPayload(await repo.coachPayloadInputs(now), today);
   if (isThinData(payload)) return { kind: 'thin' };
   const res = await send(payload, state.passcode, signal);
   if (!res.ok) return res.problem === 'aborted' ? { kind: 'aborted' } : { kind: 'error', problem: res.problem };

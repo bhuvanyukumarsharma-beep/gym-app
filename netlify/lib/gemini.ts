@@ -1,8 +1,8 @@
 // One call to Google's Gemini API (Interactions API), with the key in a header and storage turned off.
 // Checked against the Gemini docs on 2026-11-18: model gemini-3.8-flash (stable), POST /v1beta/interactions,
 // response text in steps[].content[] (type "text"), `store: false` turns off server-side storage of the request.
-import { REPLY_JSON_SCHEMA, validateReply, type CoachPayload, type CoachReply } from '../../src/domain/coachSchema';
-import { COACH_SYSTEM_INSTRUCTION, coachUserInput } from '../../src/domain/coachPrompt';
+import { replyJsonSchema, validateReply, type CoachPayload, type CoachReply } from '../../src/domain/coachSchema';
+import { coachInstruction, coachUserInput } from '../../src/domain/coachPrompt';
 
 export const GEMINI_MODEL = 'gemini-3.8-flash';
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -16,13 +16,15 @@ export type GeminiResult = { ok: true; reply: CoachReply } | { ok: false; error:
 const BLOCK_CODES: ReadonlySet<string> = new Set(['safety', 'recitation', 'language', 'prohibited_content', 'spii', 'blocklist', 'content_blocked']);
 const isBlockCode = (code: unknown) => typeof code === 'string' && (BLOCK_CODES.has(code) || BLOCK_CODES.has(code.split('/').pop() ?? ''));
 
-/** The request body. Temperature is not sent: Gemini 3.6 and later ignore it and Google has said it will become an error. */
+/**
+ * The request body, in the payload's version: a version 1 payload (a phone that has not updated) gets the version 1 instruction and
+ * reply schema, so that phone never receives a reply it would refuse. Temperature is not sent: Gemini 3.6 and later ignore it and Google has said it will become an error. */
 export function geminiRequestBody(payload: CoachPayload) {
   return {
     model: GEMINI_MODEL,
-    system_instruction: COACH_SYSTEM_INSTRUCTION,
+    system_instruction: coachInstruction(payload.schemaVersion),
     input: coachUserInput(JSON.stringify(payload)),
-    response_format: { type: 'text', mime_type: 'application/json', schema: REPLY_JSON_SCHEMA },
+    response_format: { type: 'text', mime_type: 'application/json', schema: replyJsonSchema(payload.schemaVersion) },
     generation_config: { max_output_tokens: MAX_OUTPUT_TOKENS, thinking_level: 'low' },
     store: false,
   };
@@ -90,6 +92,6 @@ export async function callGemini(fetchFn: typeof fetch, apiKey: string, payload:
   } catch {
     return { ok: false, error: 'bad_reply', detail: 'not json' };
   }
-  const check = validateReply(parsed);
+  const check = validateReply(parsed, payload.schemaVersion);
   return check.ok ? { ok: true, reply: check.value } : { ok: false, error: 'bad_reply', detail: 'schema' };
 }

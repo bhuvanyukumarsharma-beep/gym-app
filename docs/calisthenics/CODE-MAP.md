@@ -68,8 +68,8 @@ Generated in C0 on 2026-12-12 from the code at commit `17a6fc9` (M11 done, 720 t
 
 | Concept in the brief | Real file | Real export / type | Notes |
 | --- | --- | --- | --- |
-| Coach payload builder | src/domain/coach.ts | `buildCoachPayload(input: CoachInput, today)`, `payloadHash`, `decideRequest`; `repo.coachPayloadInputs()` | Casts `s.day as CoachDay`. |
-| Payload / reply validator | src/domain/coachSchema.ts | `validatePayload`, `validateReply`, `CoachDay = 'push'\|'pull'\|'legs'\|'other'`, `PAYLOAD_CAPS` | Shared with the function. A `'cali'` day would fail validation, so until C9 the builder maps `'cali'` to `'other'`. |
+| Coach payload builder | src/domain/coach.ts | `buildCoachPayload(input: CoachInput, today)`, `payloadHash`, `decideRequest`; `repo.coachPayloadInputs(now)` | Since C9: version 2, `mode` and `cali` inputs, `'cali'` days. |
+| Payload / reply validator | src/domain/coachSchema.ts | `validatePayload`, `validateReply`, `CoachDay = 'push'\|'pull'\|'legs'\|'other'`, `PAYLOAD_CAPS` | Shared with the function. Versions 1 and 2 (C9); `replyJsonSchema(version)`, `areasFor(version)`. |
 | Client | src/data/coachClient.ts | `requestReview`, `pingCoach` | The only Coach `fetch`. |
 | Function | netlify/functions/coach.mts, netlify/lib/coachHandler.ts, gemini.ts, limit.ts | `createCoachHandler`, `DAILY_LIMIT` | |
 
@@ -274,3 +274,15 @@ No new tables, kv keys, settings or libraries. `PatternDef` gains optional `hold
 | Help | src/components/cali/HelpTip.tsx; `HELP_TERMS`, `glossaryEntry`, `glossaryTermsIn` in domain/cali/glossary.ts; used in FormatSheet, PlanScreen, GtgCard, CaliLoggerHeader, CaliInfo |
 | Seed check | caliSeedCheck.ts checks every apparatus, pattern and icon pose has a drawing |
 | Tests | tests/cali/c8.drawings.test.ts, c8.glossary.test.ts; scripts/walkthrough-c8.mjs; contact sheet `cali` mode |
+
+## Built in C9 (2026-12-22)
+
+No new tables, kv keys, settings, libraries or requests. Payload and reply `schemaVersion` 2 (1 still accepted by the function).
+
+| What | Where |
+| --- | --- |
+| Calisthenics block (pure) | src/domain/cali/coachBlock.ts (`buildCaliCoachBlock`, `coachExerciseName`, `CUSTOM_EXERCISE_NAME`); types `CoachCali`, `CoachCaliLadder` in coachSchema.ts |
+| Inputs | `repo.cali.coachInput(now)`; `repo.coachPayloadInputs(now)` adds `mode` and `cali` |
+| Versions | coachSchema.ts (`COACH_SCHEMA_VERSIONS`, `replyJsonSchema`, `validateReply(raw, version?)`), coachPrompt.ts (`coachInstruction(version)`), netlify/lib/gemini.ts asks in the payload's version |
+| Others | CoachSettings.tsx (`COACH_PRIVATE_TEXT`), CoachCard.tsx (needs a passcode), CaliHome.tsx (the card) |
+| Tests | tests/cali/c9.coach.test.ts, c9.data.test.ts; scripts/walkthrough-c9.mjs, c9-backups.ts |

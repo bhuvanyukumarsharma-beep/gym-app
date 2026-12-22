@@ -1239,11 +1239,12 @@ export function createRepo(d: GymDB) {
       await d.kv.bulkDelete(['coach.latest', 'coach.history']);
     },
     /** What the Coach summary is built from (see domain/coach.ts). Only the newest workout's sets and felt marks are read. */
-    async coachPayloadInputs(): Promise<CoachInput> {
+    async coachPayloadInputs(now = new Date()): Promise<CoachInput> {
       const [stats, finished, entries, pain, logs, exercises, suggestions, settings, profile] = await Promise.all([
         d.entryStats.toArray(), d.sessions.where('status').equals('finished').toArray(), d.entries.toArray(), d.pain.toArray(), d.bodyLogs.toArray(),
         d.exercises.toArray(), d.suggestions.toArray(), this.getSettings(), this.getProfile(),
       ]);
+      const mode = settings.trainingMode ?? 'gym';
       const withStats = new Set(stats.map((s) => s.entryId));
       const okEntries = entries.filter((e) => withStats.has(e.id));
       const okSessions = new Set(okEntries.map((e) => e.sessionId));
@@ -1260,11 +1261,14 @@ export function createRepo(d: GymDB) {
         felt,
         pain,
         logs: logs.map((l) => ({ date: l.date, weightKg: l.weightKg })),
-        exercises: new Map(exercises.map((e) => [e.id, { name: e.name, primary: e.primary, secondary: e.secondary, category: e.category }])),
+        exercises: new Map(exercises.map((e) => [e.id, { name: e.name, primary: e.primary, secondary: e.secondary, category: e.category, source: e.source, discipline: e.discipline }])),
         regions: effectiveRegions(MUSCLES, settings.targetOverrides),
         goal: profile?.goal ?? null,
         suggestions,
         personal: settings.countVolumeByFelt ? personalMuscleWeights(await d.felt.toArray(), stats) : undefined,
+        // C9: in Calisthenics or Both mode the payload gains the calisthenics block. Gym mode reads nothing more.
+        mode,
+        cali: mode === 'gym' ? null : await cali.coachInput(now),
       };
     },
 

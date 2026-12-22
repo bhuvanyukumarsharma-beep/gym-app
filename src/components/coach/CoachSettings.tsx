@@ -8,6 +8,9 @@ import { coachProblemText, isThinData } from '@/domain/coach';
 import { isoDateLocal } from '@/domain/time';
 import { testConnection, useCoach } from '@/state/coach';
 
+/** The Coach row for someone who has never entered a passcode (SPEC 17.4, 20.2). */
+export const COACH_PRIVATE_TEXT = 'AI review — private to the app owner. If you were given a passcode, enter it here.';
+
 /** The Coach's server only exists on the deployed https address. */
 function onDeployedAddress(): boolean {
   if (typeof location === 'undefined') return true;
@@ -52,7 +55,7 @@ export function CoachSettings() {
       <div className="divide-y divide-line overflow-hidden rounded-2xl bg-surface">
         <Toggle
           label="Daily AI review"
-          hint={state.enabled ? 'On. Sends a text summary of your training to Google Gemini when you ask for a review.' : 'Off. Nothing is sent. Turn on to get a short written review of your training.'}
+          hint={!state.passcode ? COACH_PRIVATE_TEXT : state.enabled ? 'On. Sends a text summary of your training to Google Gemini when you ask for a review.' : 'Off. Nothing is sent. Turn on to get a short written review of your training.'}
           on={state.enabled}
           onChange={(on) => (on ? setExplaining(true) : void turnOff())}
         />
@@ -72,11 +75,12 @@ export function CoachSettings() {
         </p>
       )}
 
-      {state.enabled && (
+      {/* Someone without a passcode can enter one here without turning anything on (SPEC 17.4). */}
+      {(state.enabled || !state.passcode) && (
         <div className="mt-3 space-y-3 rounded-2xl bg-surface p-3">
           <div>
             <label htmlFor="coach-passcode" className="block text-[15px] font-semibold">Passcode</label>
-            <p className="text-[13px] text-muted">The one you set as COACH_PASSCODE in Netlify. Saved on this phone only.</p>
+            <p className="text-[13px] text-muted">{state.passcode || state.enabled ? 'The one you set as COACH_PASSCODE in Netlify. Saved on this phone only.' : 'Only if the app’s owner gave you one. Saved on this phone only.'}</p>
             <div className="mt-1.5 flex gap-2">
               <input
                 id="coach-passcode"
@@ -141,7 +145,7 @@ function CoachExplainSheet({ open, onClose, onTurnOn, onShow }: { open: boolean;
   return (
     <Sheet open={open} onClose={onClose} title="Turn on the Coach?" subtitle="Read this first">
       <ul className="space-y-2.5 text-[15px] leading-snug">
-        <li><strong>What is sent:</strong> when you ask for a review, a text summary of the last few weeks goes to your app’s server and on to Google Gemini: dates, exercise names, kg, reps, sets per muscle, felt and pain marks, body weight and the app’s own suggestions. No name, no email, no notes, no times of day.</li>
+        <li><strong>What is sent:</strong> when you ask for a review, a text summary of the last few weeks goes to your app’s server and on to Google Gemini: dates, exercise names, kg, reps, sets per muscle, felt and pain marks, body weight and the app’s own suggestions. In Calisthenics or Both mode, also your ladder steps and scores, your plan’s week and your level test levels; exercises you made yourself go as “Custom exercise”. No name, no email, no notes, no times of day.</li>
         <li><strong>Photos are never sent.</strong> Progress photos stay on this phone.</li>
         <li><strong>Google’s free tier:</strong> Google may use what is sent to improve its products.</li>
         <li><strong>Offline:</strong> the app works exactly as before. Only the review needs a connection.</li>

@@ -38,7 +38,7 @@ describe('validateReply', () => {
     expect(reason(validateReply(noSummary))).toMatch(/summary is missing/);
     expect(reason(validateReply({ ...VALID_REPLY, extra: 'hi' }))).toMatch(/extra is not allowed/);
     expect(reason(validateReply(reply({ improvements: [{ ...VALID_REPLY.improvements[0], link: 'http://x' }] })))).toMatch(/link is not allowed/);
-    expect(validateReply(reply({ schemaVersion: 2 })).ok).toBe(false);
+    expect(validateReply(reply({ schemaVersion: 3 })).ok).toBe(false);
     expect(validateReply(null).ok).toBe(false);
     expect(validateReply('{"headline":"x"}').ok).toBe(false);
   });
@@ -83,7 +83,7 @@ describe('validatePayload', () => {
 
   it('refuses times of day, wrong versions, long names and too many items', () => {
     expect(validatePayload({ ...good(), today: '2026-11-18T10:00:00' }).ok).toBe(false);
-    expect(validatePayload({ ...good(), schemaVersion: 2 }).ok).toBe(false);
+    expect(validatePayload({ ...good(), schemaVersion: 3 }).ok).toBe(false);
     const p = good();
     (p.lifts as { name: string }[])[0].name = long(81);
     expect(validatePayload(p).ok).toBe(false);

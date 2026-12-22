@@ -19,6 +19,7 @@ import {
 import { prescribe, type Prescription } from '@/domain/cali/prescribe';
 import { openLadders, stepLocker, type GateOpts } from '@/domain/cali/safety';
 import type { CaliRuleData } from '@/domain/rules/cali';
+import type { CaliCoachInput } from '@/domain/cali/coachBlock';
 import {
   SKILL_PRACTICE_KEY, blockOver, blockStartFor, blockWeek, breakSince, generatePlan, isDeloadWeek, isEditedSession, lastDone, nextUp, placeOn, planRotation,
   prescribeSlot, skillPracticeDue, skillPracticeSession, weekStrip, type Break, type PlanEnv, type WeekDay,
@@ -381,8 +382,18 @@ export function createCaliRepo(d: GymDB, { startSession, logSet, logSides, refre
     };
   }
 
+  /** What the Coach's calisthenics block is built from (C9). Read-only; the block itself is built by the pure domain. */
+  async function coachInput(now: Date, rows?: LoadedRows): Promise<Omit<CaliCoachInput, 'mode'>> {
+    const [env, plan] = await Promise.all([ladderEnv(now, rows), activePlan()]);
+    return {
+      ladders: env.ladders, statuses: ladderStatuses(env.ladders, env.ctx), ctx: env.ctx, testEnv: env.testEnv,
+      plan: plan ? { plan, template: TEMPLATE_BY_ID.get(plan.templateId)?.name ?? plan.name, deload: await deloadOn(plan, env.ctx.today) } : null,
+    };
+  }
+
   return {
     ruleData,
+    coachInput,
     // ---------- training mode and the Home cards ----------
     /** On app start (spec 3.1, 3.4): an owner with data gets 'gym' and the What's new card; a fresh install is remembered. */
     async applyStartupMode(): Promise<void> {

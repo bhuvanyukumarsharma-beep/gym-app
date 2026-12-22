@@ -8,6 +8,7 @@ import { c5Stories } from './walkthrough-c5.mjs';
 import { c6Stories } from './walkthrough-c6.mjs';
 import { c7Stories } from './walkthrough-c7.mjs';
 import { c8Stories } from './walkthrough-c8.mjs';
+import { c9Stories } from './walkthrough-c9.mjs';
 
 const base = (process.argv[2] ?? 'http://localhost:4173').replace(/\/$/, '');
 const root = base + '/';
@@ -1110,8 +1111,9 @@ const requests = [];
 page.on('request', (r) => requests.push(r.url()));
 const coachCalls = [];
 const STUB_PASS = 'walk-pass-123';
+// The app sends version 2 since C9, and the reply must be in the same version.
 const STUB_REPLY = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   headline: 'Pull day is moving: lat pulldown 60 kg for 3 sets today',
   summary: 'You trained several times today. Pulldown went to 60 kg. Legs have had less work this week than push and pull.',
   wins: ['Lat pulldown 60 kg for 3 sets.'],
@@ -1166,7 +1168,7 @@ ok(coachCalls.length === 0, 'turning it on sends nothing by itself');
 await page.getByRole('button', { name: 'What gets sent' }).click();
 await page.getByTestId('coach-payload').waitFor();
 const sent = JSON.parse((await page.getByTestId('coach-payload').textContent()) ?? '{}');
-ok(sent.schemaVersion === 1 && typeof sent.today === 'string' && Array.isArray(sent.weeklySets), 'What gets sent shows the versioned JSON for today');
+ok(sent.schemaVersion === 2 && typeof sent.today === 'string' && Array.isArray(sent.weeklySets), 'What gets sent shows the versioned JSON for today');
 ok(!/T\d\d:\d\d/.test(JSON.stringify(sent)) && !JSON.stringify(sent).includes('"note'), 'and it has no times of day and no notes');
 await page.waitForTimeout(250);
 await shot('coach-what-gets-sent');
@@ -1196,7 +1198,7 @@ await page.getByTestId('coach-card').waitFor();
 await page.getByRole('button', { name: 'Get today’s review' }).click();
 await page.getByTestId('coach-card-headline').waitFor();
 const review = coachCalls[coachCalls.length - 1];
-ok(review.body?.schemaVersion === 1 && review.body.lastSession !== undefined, 'Get today’s review sends the payload');
+ok(review.body?.schemaVersion === 2 && review.body.lastSession !== undefined, 'Get today’s review sends the payload');
 ok(!JSON.stringify(review.body).includes(STUB_PASS), 'the passcode is not in the body');
 ok(/lat pulldown 60 kg/.test((await page.getByTestId('coach-card-headline').textContent()) ?? ''), 'the Home card shows today’s headline and one improvement');
 if ((await idbCount('pain')) > 0) {
@@ -2477,6 +2479,9 @@ await c7Stories({ story, ok, base, root });
 
 // ---- C8: drawings, info sheets and the glossary ----
 await c8Stories({ story, ok, base, root });
+
+// ---- C9: the Coach for calisthenics, and no requests for other people ----
+await c9Stories({ story, ok, base, root });
 
 await browser.close();
 if (problems.length) { console.log('PROBLEMS:\n' + problems.join('\n')); process.exit(1); }

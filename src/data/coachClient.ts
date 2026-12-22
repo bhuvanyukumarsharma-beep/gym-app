@@ -77,7 +77,8 @@ async function post(deps: CoachClientDeps, body: unknown, passcode: string, sign
 export async function requestReview(deps: CoachClientDeps, payload: CoachPayload, passcode: string, signal?: AbortSignal): Promise<ReviewResult> {
   const r = await post(deps, payload, passcode, signal);
   if (!r.ok) return r;
-  const check = validateReply((r.json as { reply?: unknown } | null)?.reply);
+  // The reply must be in the version that was sent (an old reply shape is refused, so a half-updated server shows as bad_reply).
+  const check = validateReply((r.json as { reply?: unknown } | null)?.reply, payload.schemaVersion);
   return check.ok ? { ok: true, reply: check.value } : { ok: false, problem: 'bad_reply' };
 }
 
